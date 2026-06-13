@@ -1,13 +1,203 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ── Users ─────────────────────────────────────────────────────────
+model User {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  name       String?
+  avatarUrl  String?
+  provider   Provider @default(EMAIL)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  maps           Map[]
+  collaborations Collaborator[]
+  quizSessions   QuizSession[]
+  comments       Comment[]
+
+  @@map("users")
+}
+
+enum Provider {
+  EMAIL
+  GOOGLE
+}
+
+// ── Maps ──────────────────────────────────────────────────────────
+model Map {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  isPublic    Boolean  @default(false)
+  forkOf      String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  nodes          Node[]
+  edges          Edge[]
+  collaborators  Collaborator[]
+  flashcards     Flashcard[]
+  quizSessions   QuizSession[]
+  documents      Document[]
+
+  @@map("maps")
+}
+
+// ── Nodes ─────────────────────────────────────────────────────────
+model Node {
+  id           String   @id @default(uuid())
+  mapId        String
+  label        String
+  summary      String?
+  positionX    Float    @default(0)
+  positionY    Float    @default(0)
+  positionZ    Float    @default(0)
+  color        String?
+  aiGenerated  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  map        Map             @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  embedding  NodeEmbedding?
+  comments   Comment[]
+  flashcards Flashcard[]
+  edgesFrom  Edge[]          @relation("SourceNode")
+  edgesTo    Edge[]          @relation("TargetNode")
+
+  @@map("nodes")
+}
+
+// ── Edges ─────────────────────────────────────────────────────────
+model Edge {
+  id           String  @id @default(uuid())
+  mapId        String
+  sourceNodeId String
+  targetNodeId String
+  label        String?
+  aiGenerated  Boolean @default(false)
+  createdAt    DateTime @default(now())
+
+  map        Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  sourceNode Node @relation("SourceNode", fields: [sourceNodeId], references: [id], onDelete: Cascade)
+  targetNode Node @relation("TargetNode", fields: [targetNodeId], references: [id], onDelete: Cascade)
+
+  @@map("edges")
+}
+
+// ── Collaborators ─────────────────────────────────────────────────
+model Collaborator {
+  id       String          @id @default(uuid())
+  mapId    String
+  userId   String
+  role     CollaboratorRole @default(VIEWER)
+  joinedAt DateTime        @default(now())
+
+  map  Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([mapId, userId])
+  @@map("collaborators")
+}
+
+enum CollaboratorRole {
+  VIEWER
+  EDITOR
+}
+
+// ── Flashcards ────────────────────────────────────────────────────
+model Flashcard {
+  id           String  @id @default(uuid())
+  mapId        String
+  nodeId       String?
+  question     String
+  answer       String
+  aiGenerated  Boolean @default(false)
+  createdAt    DateTime @default(now())
+
+  map         Map          @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  node        Node?        @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  quizAnswers QuizAnswer[]
+
+  @@map("flashcards")
+}
+
+// ── Quiz Sessions ─────────────────────────────────────────────────
+model QuizSession {
+  id          String   @id @default(uuid())
+  userId      String
+  mapId       String
+  score       Int      @default(0)
+  total       Int      @default(0)
+  completedAt DateTime @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  map     Map          @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@map("quiz_sessions")
+}
+
+// ── Quiz Answers ──────────────────────────────────────────────────
+model QuizAnswer {
+  id          String   @id @default(uuid())
+  sessionId   String
+  flashcardId String
+  isCorrect   Boolean
+  answeredAt  DateTime @default(now())
+
+  session   QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  flashcard Flashcard   @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_answers")
+}
+
+// ── Node Embeddings ───────────────────────────────────────────────
+model NodeEmbedding {
+  id        String   @id @default(uuid())
+  nodeId    String   @unique
+  model     String   @default("text-embedding-3-small")
+  createdAt DateTime @default(now())
+
+  // Vector stored as raw string; pgvector handles it via raw SQL
+  node Node @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@map("node_embeddings")
+}
+
+// ── Comments ──────────────────────────────────────────────────────
+model Comment {
+  id        String   @id @default(uuid())
+  nodeId    String
+  userId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  node Node @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+// ── Documents ─────────────────────────────────────────────────────
+model Document {
+  id          String   @id @default(uuid())
+  mapId       String
+  filename    String
+  fileUrl     String
+  processed   Boolean  @default(false)
+  uploadedAt  DateTime @default(now())
+
+  map Map @relation(fields: [mapId], references: [id], onDelete: Cascade)
+
+  @@map("documents")
 }
