@@ -12,24 +12,25 @@ async function getHeaders() {
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = await getHeaders();
-  const res     = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers: { ...headers, ...options?.headers },
-  });
-  const data = await res.json();
+  const res     = await fetch(`${BASE}${path}`, { ...options, headers: { ...headers, ...options?.headers } });
+  const data    = await res.json();
   if (!res.ok) throw new Error(data.error ?? "Request failed");
   return data as T;
 }
 
-export const getMaps       = ()             => apiFetch<{ maps: any[] }>("/api/maps");
-export const getMap        = (id: string)   => apiFetch<{ map: any }>(`/api/maps/${id}`);
-export const getFlashcards = (mapId: string)=> apiFetch<{ flashcards: any[] }>(`/api/flashcards?mapId=${mapId}`);
+export const getMaps       = ()       => apiFetch<{ maps: any[] }>("/api/maps");
+export const getMap        = (id: string) => apiFetch<{ map: any }>(`/api/maps/${id}`);
+
+export const getFlashcards = (mapId: string) =>
+  apiFetch<{ flashcards: any[] }>(`/api/flashcards?mapId=${mapId}`);
+
 export const generateQuiz  = (mapId: string, count = 10) =>
   apiFetch<{ flashcards: any[] }>("/api/ai/quiz", {
     method: "POST",
     body:   JSON.stringify({ mapId, count }),
   });
-export const saveSession = (payload: any) =>
+
+export const saveSession   = (payload: any) =>
   apiFetch("/api/quiz-sessions", { method: "POST", body: JSON.stringify(payload) });
 
 export async function streamChat(payload: {
@@ -48,9 +49,11 @@ export async function streamChat(payload: {
       nodeLabels: payload.nodeLabels,
     }),
   });
+
   const reader  = res.body?.getReader();
   const decoder = new TextDecoder();
   if (!reader) return;
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
