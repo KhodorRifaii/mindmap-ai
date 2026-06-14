@@ -14,7 +14,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#080C14"
-      }
+      },
+      "package": "com.mindmapai.app"
     },
     "ios": {
       "supportsTablet": true,
