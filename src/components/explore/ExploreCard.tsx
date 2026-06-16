@@ -1,116 +1,59 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { GitFork, Star, Eye, Loader2 } from "lucide-react";
-import { formatDate } from "@/lib/utils";
+import { gsap } from "gsap";
+import { GitFork, Globe, Users } from "lucide-react";
 
-interface Props {
-  map: {
-    id:          string;
-    title:       string;
-    description: string | null;
-    forks:       number;
-    createdAt:   string;
-    _count:      { nodes: number; collaborators: number };
-    owner:       { id: string; name: string | null; avatarUrl: string | null };
-  };
-  onFork: (id: string) => Promise<void>;
-}
+const border = "rgba(139,92,246,.14)";
+const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 
-export default function ExploreCard({ map, onFork }: Props) {
-  const [forking, setForking] = useState(false);
-  const [forked,  setForked]  = useState(false);
-  const [rating,  setRating]  = useState(0);
-  const [hoveredStar, setHoveredStar] = useState(0);
-
-  const handleFork = async (e: React.MouseEvent) => {
-    e.preventDefault();
-    setForking(true);
-    await onFork(map.id);
-    setForked(true);
-    setForking(false);
-  };
-
-  const handleRate = async (value: number) => {
-    setRating(value);
-    await fetch(`/api/maps/${map.id}/rate`, {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ value }),
-    });
-  };
-
-  const initials = (map.owner.name ?? "?")
-    .split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase();
+export default function ExploreCard({
+  map, onFork,
+}: {
+  map: any;
+  onFork: (id: string) => void;
+}) {
+  const ownerName = map.owner?.name ?? "Anonymous";
+  const initials = ownerName.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
+  const nodeCount = map._count?.nodes ?? map.nodes?.length ?? 0;
+  const collabCount = map._count?.collaborators ?? map.collaborators ?? 0;
 
   return (
-    <div className="group rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-md transition-all flex flex-col">
-      <Link href={`/explore/${map.id}`} className="flex-1 p-5 block">
-        <div className="flex items-start justify-between gap-2 mb-2">
-          <h3 className="font-semibold text-sm leading-snug line-clamp-2 flex-1">{map.title}</h3>
-        </div>
-
-        {map.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mb-3">
-            {map.description}
-          </p>
-        )}
-
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1">
-            <Eye className="w-3 h-3" /> {map._count.nodes} nodes
-          </span>
-          <span className="flex items-center gap-1">
-            <GitFork className="w-3 h-3" /> {map.forks}
-          </span>
-          <span className="ml-auto">{formatDate(map.createdAt)}</span>
+    <div
+      style={{ borderRadius: 16, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", backdropFilter: "blur(8px)", padding: "1.25rem", display: "flex", flexDirection: "column", height: "100%", transition: "border-color .2s, transform .2s" }}
+      onMouseEnter={(e) => gsap.to(e.currentTarget, { y: -3, borderColor: "rgba(139,92,246,.32)", duration: .25 })}
+      onMouseLeave={(e) => gsap.to(e.currentTarget, { y: 0, borderColor: border, duration: .3 })}
+    >
+      <Link href={`/explore/${map.id}`} style={{ textDecoration: "none", flex: 1 }}>
+        <h3 style={{ fontSize: ".95rem", fontWeight: 700, color: "#f0ebff", letterSpacing: "-.01em" }}>{map.title}</h3>
+        <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.45)", marginTop: ".35rem", lineHeight: 1.5, minHeight: "2.25rem", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+          {map.description || "No description provided."}
+        </p>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: ".85rem", fontSize: ".7rem", color: "rgba(196,181,253,.4)" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Globe className="w-3 h-3" /> {nodeCount} nodes</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Users className="w-3 h-3" /> {collabCount}</span>
         </div>
       </Link>
 
-      <div className="px-5 py-3 border-t border-border flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          {map.owner.avatarUrl ? (
-            <img src={map.owner.avatarUrl} alt={map.owner.name ?? ""}
-              className="w-5 h-5 rounded-full object-cover shrink-0" />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "1rem", paddingTop: "1rem", borderTop: `1px solid ${border}` }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {map.owner?.avatarUrl ? (
+            <img src={map.owner.avatarUrl} alt="" style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} />
           ) : (
-            <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-[9px] font-semibold shrink-0">
+            <div style={{ width: 24, height: 24, borderRadius: "50%", background: gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: ".6rem", fontWeight: 700, color: "#0a0118" }}>
               {initials}
             </div>
           )}
-          <span className="text-xs text-muted-foreground truncate">{map.owner.name ?? "Anonymous"}</span>
-        </div>
-
-        <div className="flex items-center gap-0.5 shrink-0">
-          {[1, 2, 3, 4, 5].map((s) => (
-            <button key={s}
-              onMouseEnter={() => setHoveredStar(s)}
-              onMouseLeave={() => setHoveredStar(0)}
-              onClick={() => handleRate(s)}
-              className="p-0.5"
-            >
-              <Star className={`w-3 h-3 transition-colors ${
-                s <= (hoveredStar || rating)
-                  ? "text-amber-400 fill-amber-400"
-                  : "text-muted-foreground"
-              }`} />
-            </button>
-          ))}
+          <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.5)" }}>{ownerName}</span>
         </div>
 
         <button
-          onClick={handleFork}
-          disabled={forking || forked}
-          className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors shrink-0 ${
-            forked
-              ? "bg-green-500/10 text-green-600 border border-green-500/20"
-              : "border border-input hover:bg-accent disabled:opacity-50"
-          }`}
+          onClick={() => onFork(map.id)}
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 8, padding: ".35rem .7rem", fontSize: ".72rem", fontWeight: 600, color: "#a78bfa", background: "rgba(139,92,246,.1)", border: `1px solid ${border}`, cursor: "pointer", transition: "background .2s" }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.2)")}
+          onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.1)")}
         >
-          {forking
-            ? <Loader2 className="w-3 h-3 animate-spin" />
-            : <GitFork className="w-3 h-3" />}
-          {forked ? "Forked!" : "Fork"}
+          <GitFork className="w-3 h-3" /> Fork
         </button>
       </div>
     </div>

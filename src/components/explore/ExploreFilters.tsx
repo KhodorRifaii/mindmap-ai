@@ -1,48 +1,52 @@
 "use client";
 
-import { Search, TrendingUp, Clock, GitFork } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Search } from "lucide-react";
 
-interface Props {
-  query:    string;
-  sort:     string;
-  onQuery:  (q: string) => void;
-  onSort:   (s: string) => void;
-}
+const border = "rgba(139,92,246,.14)";
 
-const sorts = [
-  { id: "popular", label: "Popular",  icon: TrendingUp },
-  { id: "recent",  label: "Recent",   icon: Clock      },
-  { id: "forks",   label: "Most forked", icon: GitFork },
+const SORTS = [
+  { id: "popular", label: "Popular" },
+  { id: "recent",  label: "Recent"  },
+  { id: "nodes",   label: "Most nodes" },
 ];
 
-export default function ExploreFilters({ query, sort, onQuery, onSort }: Props) {
+export default function ExploreFilters({
+  query, sort, onQuery, onSort,
+}: {
+  query: string;
+  sort: string;
+  onQuery: (v: string) => void;
+  onSort: (v: string) => void;
+}) {
   return (
-    <div className="flex flex-col sm:flex-row gap-3">
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+      {/* search */}
+      <div style={{ position: "relative", flex: 1, minWidth: 220 }}>
+        <Search className="w-4 h-4" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "rgba(167,139,250,.5)" }} />
         <input
-          type="text"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
-          placeholder="Search public maps..."
-          className="w-full rounded-md border border-input bg-background pl-9 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+          placeholder="Search knowledge maps..."
+          style={{ width: "100%", borderRadius: 10, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", padding: ".6rem .75rem .6rem 2.25rem", fontSize: ".85rem", color: "#f0ebff", outline: "none", backdropFilter: "blur(8px)" }}
+          onFocus={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; }}
+          onBlur={(e) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; }}
         />
       </div>
 
-      <div className="flex items-center gap-1 bg-muted rounded-md p-1 shrink-0">
-        {sorts.map(({ id, label, icon: Icon }) => (
-          <button key={id} onClick={() => onSort(id)}
-            className={cn(
-              "flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors",
-              sort === id
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            )}>
-            <Icon className="w-3 h-3" />
-            {label}
-          </button>
-        ))}
+      {/* sort segmented control */}
+      <div style={{ display: "flex", gap: 4, background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, borderRadius: 10, padding: 3 }}>
+        {SORTS.map((s) => {
+          const active = sort === s.id;
+          return (
+            <button
+              key={s.id}
+              onClick={() => onSort(s.id)}
+              style={{ borderRadius: 8, padding: ".4rem .85rem", fontSize: ".78rem", fontWeight: 600, border: "none", cursor: "pointer", whiteSpace: "nowrap", transition: "all .2s", ...(active ? { background: "rgba(139,92,246,.2)", color: "#f0ebff" } : { background: "transparent", color: "rgba(196,181,253,.45)" }) }}
+            >
+              {s.label}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

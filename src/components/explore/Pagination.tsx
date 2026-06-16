@@ -1,65 +1,71 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-interface Props {
-  page:       number;
+const border = "rgba(139,92,246,.14)";
+const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
+
+export default function Pagination({
+  page, totalPages, onPage,
+}: {
+  page: number;
   totalPages: number;
-  onPage:     (p: number) => void;
-}
-
-export default function Pagination({ page, totalPages, onPage }: Props) {
+  onPage: (p: number) => void;
+}) {
   if (totalPages <= 1) return null;
 
-  const pages = Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-    if (totalPages <= 5) return i + 1;
-    if (page <= 3) return i + 1;
-    if (page >= totalPages - 2) return totalPages - 4 + i;
-    return page - 2 + i;
-  });
+  // windowed page numbers around the current page
+  const pages: number[] = [];
+  const from = Math.max(1, page - 2);
+  const to   = Math.min(totalPages, page + 2);
+  for (let i = from; i <= to; i++) pages.push(i);
+
+  const navBtn = (disabled: boolean) => ({
+    width: 34, height: 34, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center",
+    border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", color: "rgba(196,181,253,.55)",
+    cursor: disabled ? "default" : "pointer", opacity: disabled ? .4 : 1, transition: "all .2s",
+  }) as React.CSSProperties;
 
   return (
-    <div className="flex items-center justify-center gap-1">
-      <button onClick={() => onPage(page - 1)} disabled={page === 1}
-        className="p-2 rounded-md border border-input hover:bg-accent disabled:opacity-30 transition-colors">
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+      <button onClick={() => page > 1 && onPage(page - 1)} disabled={page <= 1} style={navBtn(page <= 1)}>
         <ChevronLeft className="w-4 h-4" />
       </button>
 
-      {pages[0] > 1 && (
+      {from > 1 && (
         <>
-          <button onClick={() => onPage(1)}
-            className="w-9 h-9 rounded-md border border-input text-sm hover:bg-accent transition-colors">1</button>
-          {pages[0] > 2 && <span className="text-muted-foreground text-sm px-1">…</span>}
+          <PageNum n={1} active={page === 1} onPage={onPage} />
+          {from > 2 && <span style={{ color: "rgba(196,181,253,.35)", padding: "0 2px" }}>…</span>}
         </>
       )}
 
-      {pages.map((p) => (
-        <button key={p} onClick={() => onPage(p)}
-          className={cn(
-            "w-9 h-9 rounded-md border text-sm transition-colors",
-            p === page
-              ? "border-primary bg-primary text-primary-foreground"
-              : "border-input hover:bg-accent"
-          )}>
-          {p}
-        </button>
-      ))}
+      {pages.map((n) => <PageNum key={n} n={n} active={n === page} onPage={onPage} />)}
 
-      {pages[pages.length - 1] < totalPages && (
+      {to < totalPages && (
         <>
-          {pages[pages.length - 1] < totalPages - 1 && <span className="text-muted-foreground text-sm px-1">…</span>}
-          <button onClick={() => onPage(totalPages)}
-            className="w-9 h-9 rounded-md border border-input text-sm hover:bg-accent transition-colors">
-            {totalPages}
-          </button>
+          {to < totalPages - 1 && <span style={{ color: "rgba(196,181,253,.35)", padding: "0 2px" }}>…</span>}
+          <PageNum n={totalPages} active={page === totalPages} onPage={onPage} />
         </>
       )}
 
-      <button onClick={() => onPage(page + 1)} disabled={page === totalPages}
-        className="p-2 rounded-md border border-input hover:bg-accent disabled:opacity-30 transition-colors">
+      <button onClick={() => page < totalPages && onPage(page + 1)} disabled={page >= totalPages} style={navBtn(page >= totalPages)}>
         <ChevronRight className="w-4 h-4" />
       </button>
     </div>
+  );
+}
+
+function PageNum({ n, active, onPage }: { n: number; active: boolean; onPage: (p: number) => void }) {
+  return (
+    <button
+      onClick={() => onPage(n)}
+      style={{
+        minWidth: 34, height: 34, borderRadius: 8, fontSize: ".8rem", fontWeight: 600, padding: "0 .5rem",
+        border: active ? "1px solid transparent" : `1px solid ${border}`, cursor: "pointer", transition: "all .2s",
+        ...(active ? { background: gradient, color: "#0a0118" } : { background: "rgba(255,255,255,.03)", color: "rgba(196,181,253,.55)" }),
+      }}
+    >
+      {n}
+    </button>
   );
 }
