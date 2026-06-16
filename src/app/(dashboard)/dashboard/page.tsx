@@ -1,4 +1,3 @@
-// src/app/(dashboard)/dashboard/page.tsx
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -18,7 +17,7 @@ function makeRng(seed: number) {
   return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
 }
 
-/* ─── Three.js ambient background ─────────────────────────────────── */
+/* ─── Three.js ambient background (sized to its own canvas box) ───── */
 function useThreeBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
   const initedRef = useRef(false);
 
@@ -27,12 +26,14 @@ function useThreeBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     initedRef.current = true;
 
     const canvas = canvasRef.current;
-    const W = () => window.innerWidth;
-    const H = () => window.innerHeight;
+    // Size to the canvas's own box, not the viewport — so it fits the
+    // content pane (sidebar/navbar are outside this element).
+    const W = () => canvas.clientWidth || 1;
+    const H = () => canvas.clientHeight || 1;
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(W(), H());
+    renderer.setSize(W(), H(), false);
     renderer.setClearColor(0x050410, 1);
 
     const scene  = new THREE.Scene();
@@ -98,7 +99,11 @@ function useThreeBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     scene.add(parts);
 
     let mx = 0, my = 0, tx = 0, ty = 0, angle = 0;
-    const onMouse = (e: MouseEvent) => { mx = (e.clientX / W() - 0.5) * 2; my = (e.clientY / H() - 0.5) * 2; };
+    const onMouse = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      mx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      my = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    };
     window.addEventListener("mousemove", onMouse);
 
     const clock = new THREE.Clock();
@@ -122,13 +127,22 @@ function useThreeBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     };
     tick();
 
-    const onResize = () => { renderer.setSize(W(), H()); camera.aspect = W() / H(); camera.updateProjectionMatrix(); };
+    // Observe the canvas box so the renderer tracks layout changes
+    // (sidebar collapse, window resize) without overflowing the pane.
+    const onResize = () => {
+      renderer.setSize(W(), H(), false);
+      camera.aspect = W() / H();
+      camera.updateProjectionMatrix();
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(canvas);
     window.addEventListener("resize", onResize);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("mousemove", onMouse);
       window.removeEventListener("resize", onResize);
+      ro.disconnect();
       renderer.dispose();
       initedRef.current = false;
     };
@@ -210,7 +224,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetch("/api/dashboard")
-      .then(r => r.ok ? r.json() : Promise.reject(new Error("Failed to load dashboard")))
+      .then(r => r.ok ? r.json() : Promise.reject(new Error("Couldn't load your dashboard. Try refreshing.")))
       .then(setData)
       .catch(e => setError(e.message));
   }, []);
@@ -224,14 +238,14 @@ export default function DashboardPage() {
   }, [data]);
 
   if (error) return (
-    <div style={{ minHeight: "100vh", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ minHeight: "100%", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <span style={{ fontSize: ".85rem", color: "rgba(248,113,113,.7)" }}>{error}</span>
     </div>
   );
 
   if (!data) return (
-    <div style={{ minHeight: "100vh", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <canvas ref={canvasRef} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
+    <div style={{ position: "relative", minHeight: "100%", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
       <div style={{ position: "relative", zIndex: 10, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
         <Loader2 className="w-5 h-5 animate-spin" style={{ color: "rgba(167,139,250,.6)" }} />
         <span style={{ fontSize: ".75rem", color: "rgba(139,92,246,.4)", letterSpacing: ".05em" }}>Loading dashboard…</span>
@@ -240,8 +254,8 @@ export default function DashboardPage() {
   );
 
   return (
-    <div style={{ minHeight: "100vh", background: "#050410", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif", position: "relative" }}>
-      <canvas ref={canvasRef} style={{ position: "fixed", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
+    <div style={{ minHeight: "100%", background: "#050410", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif", position: "relative" }}>
+      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
 
       <div style={{ position: "relative", zIndex: 10, maxWidth: 960, margin: "0 auto", padding: "2rem 1.5rem 3.5rem" }}>
 
