@@ -1,117 +1,117 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Loader2, Check, Shield } from "lucide-react";
+import { gsap } from "gsap";
+import { Loader2, Shield } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const schema = z.object({
   current:  z.string().min(1, "Required"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   confirm:  z.string(),
-}).refine((d) => d.password === d.confirm, {
-  message: "Passwords do not match",
-  path:    ["confirm"],
-});
-
+}).refine((d) => d.password === d.confirm, { message: "Passwords do not match", path: ["confirm"] });
 type FormValues = z.infer<typeof schema>;
+
+const border  = "rgba(139,92,246,.14)";
+const fieldBg = "rgba(255,255,255,.03)";
+const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
+const cardStyle: React.CSSProperties = {
+  background: "rgba(255,255,255,0.03)", border: `1px solid ${border}`, borderRadius: 16,
+  padding: "1.5rem", backdropFilter: "blur(8px)", position: "relative", overflow: "hidden",
+  transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
+};
+const fieldStyle: React.CSSProperties = {
+  width: "100%", borderRadius: 10, border: `1px solid ${border}`, background: fieldBg,
+  padding: ".55rem .75rem", fontSize: ".85rem", color: "#f0ebff", outline: "none",
+};
+const labelStyle: React.CSSProperties = { fontSize: ".8rem", fontWeight: 500, color: "rgba(196,181,253,.55)", display: "block", marginBottom: ".4rem" };
+const focus = {
+  onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; },
+  onBlur:  (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; },
+};
+const cardHover = {
+  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.32)", duration: .25 }),
+  onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 }),
+};
 
 export default function SecuritySettingsPage() {
   const supabase = createClient();
-  const [saved,  setSaved]  = useState(false);
-  const [error,  setError]  = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    gsap.to(["#sec-0", "#sec-1"], { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", delay: .05 });
+  }, []);
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
     useForm<FormValues>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (values: FormValues) => {
-    setError(null);
-    setSaved(false);
-
+    setError(null); setSaved(false);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.email) return;
-
-    const { error: signInErr } = await supabase.auth.signInWithPassword({
-      email:    user.email,
-      password: values.current,
-    });
+    const { error: signInErr } = await supabase.auth.signInWithPassword({ email: user.email, password: values.current });
     if (signInErr) { setError("Current password is incorrect."); return; }
-
     const { error: updateErr } = await supabase.auth.updateUser({ password: values.password });
     if (updateErr) { setError(updateErr.message); return; }
-
-    reset();
-    setSaved(true);
+    reset(); setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-card p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Shield className="w-4 h-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">Change password</h2>
-        </div>
+  const fields = [
+    { name: "current",  label: "Current password",     ph: "••••••••" },
+    { name: "password", label: "New password",         ph: "Min. 8 characters" },
+    { name: "confirm",  label: "Confirm new password", ph: "••••••••" },
+  ] as const;
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {[
-            { name: "current",  label: "Current password",  ph: "••••••••" },
-            { name: "password", label: "New password",       ph: "Min. 8 characters" },
-            { name: "confirm",  label: "Confirm new password", ph: "••••••••" },
-          ].map(({ name, label, ph }) => (
-            <div key={name} className="space-y-1.5">
-              <label className="text-sm font-medium">{label}</label>
-              <input
-                type="password"
-                placeholder={ph}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                {...register(name as keyof FormValues)}
-              />
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div id="sec-0" style={cardStyle} {...cardHover}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: ".75rem" }}>
+          <Shield className="w-4 h-4" style={{ color: "#a78bfa" }} />
+          <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Change password</h2>
+        </div>
+        <form onSubmit={handleSubmit(onSubmit)} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {fields.map(({ name, label, ph }) => (
+            <div key={name}>
+              <label style={labelStyle}>{label}</label>
+              <input type="password" placeholder={ph} style={fieldStyle} {...focus} {...register(name as keyof FormValues)} />
               {errors[name as keyof FormValues] && (
-                <p className="text-xs text-destructive">{errors[name as keyof FormValues]?.message}</p>
+                <p style={{ fontSize: ".72rem", color: "#f87171", marginTop: ".35rem" }}>{errors[name as keyof FormValues]?.message}</p>
               )}
             </div>
           ))}
-
           {error && (
-            <div className="rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-sm text-destructive">
-              {error}
-            </div>
+            <div style={{ borderRadius: 10, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.2)", padding: ".55rem .75rem", fontSize: ".8rem", color: "#f87171" }}>{error}</div>
           )}
-
-          <div className="flex items-center gap-3">
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="submit" disabled={isSubmitting}
-              className="flex items-center gap-2 rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors">
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".82rem", fontWeight: 600, color: "#0a0118", background: gradient, border: "none", cursor: isSubmitting ? "default" : "pointer", opacity: isSubmitting ? .5 : 1 }}>
               {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Update password
             </button>
-            {saved && (
-              <span className="flex items-center gap-1.5 text-sm text-green-600">
-                <Check className="w-3.5 h-3.5" /> Password updated
-              </span>
-            )}
+            {saved && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", color: "#4ade80" }}>Password updated</span>}
           </div>
         </form>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="text-sm font-semibold mb-1">Active sessions</h2>
-        <p className="text-xs text-muted-foreground mb-4">Devices currently signed in to your account.</p>
-        <div className="rounded-md bg-muted px-4 py-3 flex items-center justify-between">
+      <div id="sec-1" style={cardStyle} {...cardHover}>
+        <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Active sessions</h2>
+        <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Devices currently signed in to your account.</p>
+        <div style={{ borderRadius: 10, background: fieldBg, border: `1px solid ${border}`, padding: ".75rem 1rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
-            <p className="text-sm font-medium">Current session</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Browser · Active now</p>
+            <p style={{ fontSize: ".85rem", fontWeight: 600, color: "#f0ebff" }}>Current session</p>
+            <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".15rem" }}>Browser · Active now</p>
           </div>
-          <span className="text-xs text-green-600 font-medium flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" /> Active
+          <span style={{ fontSize: ".72rem", color: "#4ade80", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ade80", display: "inline-block" }} /> Active
           </span>
         </div>
-        <button
-          onClick={async () => { await supabase.auth.signOut({ scope: "global" }); }}
-          className="mt-3 text-xs text-destructive hover:underline"
-        >
+        <button onClick={async () => { await supabase.auth.signOut({ scope: "global" }); }}
+          style={{ marginTop: ".75rem", fontSize: ".72rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
           Sign out of all devices
         </button>
       </div>

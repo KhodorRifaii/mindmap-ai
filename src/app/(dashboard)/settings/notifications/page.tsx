@@ -1,78 +1,70 @@
 "use client";
 
-import { useState } from "react";
-import { Check } from "lucide-react";
+import { useState, useEffect } from "react";
+import { gsap } from "gsap";
 
-interface Toggle {
-  id:      string;
-  label:   string;
-  desc:    string;
-  default: boolean;
-}
-
+interface Toggle { id: string; label: string; desc: string; default: boolean; }
 const toggles: Toggle[] = [
-  { id: "collab_invite",    label: "Collaboration invites",   desc: "When someone invites you to edit a map",              default: true  },
-  { id: "map_forked",       label: "Map forked",              desc: "When someone forks one of your public maps",          default: true  },
-  { id: "study_reminder",   label: "Study reminders",         desc: "Daily nudge to review your flashcards",              default: true  },
-  { id: "quiz_result",      label: "Quiz results",            desc: "Summary after a collaborator completes a quiz",       default: false },
-  { id: "ai_complete",      label: "AI map ready",            desc: "When PDF-to-map generation finishes",                default: true  },
-  { id: "weekly_report",    label: "Weekly study report",     desc: "Your progress summary every Monday morning",         default: false },
+  { id: "collab_invite",  label: "Collaboration invites", desc: "When someone invites you to edit a map",        default: true  },
+  { id: "map_forked",     label: "Map forked",            desc: "When someone forks one of your public maps",    default: true  },
+  { id: "study_reminder", label: "Study reminders",       desc: "Daily nudge to review your flashcards",         default: true  },
+  { id: "quiz_result",    label: "Quiz results",          desc: "Summary after a collaborator completes a quiz", default: false },
+  { id: "ai_complete",    label: "AI map ready",          desc: "When PDF-to-map generation finishes",           default: true  },
+  { id: "weekly_report",  label: "Weekly study report",   desc: "Your progress summary every Monday morning",    default: false },
 ];
 
+const border = "rgba(139,92,246,.14)";
+const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
+const cardStyle: React.CSSProperties = {
+  background: "rgba(255,255,255,0.03)", border: `1px solid ${border}`, borderRadius: 16,
+  padding: "1.5rem", backdropFilter: "blur(8px)", position: "relative", overflow: "hidden",
+  transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
+};
+
 export default function NotificationsSettingsPage() {
-  const [prefs, setPrefs]  = useState<Record<string, boolean>>(
+  const [prefs, setPrefs] = useState<Record<string, boolean>>(
     Object.fromEntries(toggles.map((t) => [t.id, t.default]))
   );
   const [saved, setSaved] = useState(false);
 
-  const toggle = (id: string) =>
-    setPrefs((p) => ({ ...p, [id]: !p[id] }));
+  useEffect(() => {
+    gsap.to("#ntf-0", { opacity: 1, y: 0, duration: .6, ease: "power3.out", delay: .05 });
+  }, []);
 
-  const save = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
-  };
+  const toggle = (id: string) => setPrefs((p) => ({ ...p, [id]: !p[id] }));
+  const save = () => { setSaved(true); setTimeout(() => setSaved(false), 2500); };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-border bg-card p-6">
-        <h2 className="text-sm font-semibold mb-1">Email & push notifications</h2>
-        <p className="text-xs text-muted-foreground mb-5">Choose what you want to be notified about.</p>
+    <div id="ntf-0" style={cardStyle}
+      onMouseEnter={(e) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.32)", duration: .25 })}
+      onMouseLeave={(e) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 })}>
+      <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Email &amp; push notifications</h2>
+      <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Choose what you want to be notified about.</p>
 
-        <div className="space-y-1">
-          {toggles.map((t) => (
-            <div key={t.id}
-              className="flex items-center justify-between py-3 border-b border-border last:border-0">
-              <div className="flex-1 min-w-0 pr-4">
-                <p className="text-sm font-medium">{t.label}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{t.desc}</p>
+      <div>
+        {toggles.map((t, i) => {
+          const on = prefs[t.id];
+          return (
+            <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: ".85rem 0", borderBottom: i === toggles.length - 1 ? "none" : `1px solid ${border}` }}>
+              <div style={{ flex: 1, minWidth: 0, paddingRight: "1rem" }}>
+                <p style={{ fontSize: ".85rem", fontWeight: 600, color: "#f0ebff" }}>{t.label}</p>
+                <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".15rem" }}>{t.desc}</p>
               </div>
-              <button
-                onClick={() => toggle(t.id)}
-                className={`relative w-10 h-5.5 rounded-full transition-colors shrink-0 ${
-                  prefs[t.id] ? "bg-primary" : "bg-muted-foreground/30"
-                }`}
-                style={{ height: 22, width: 40 }}
-              >
-                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                  prefs[t.id] ? "translate-x-5" : "translate-x-0.5"
-                }`} style={{ transform: prefs[t.id] ? "translateX(18px)" : "translateX(2px)" }} />
+              <button onClick={() => toggle(t.id)} aria-pressed={on}
+                style={{ position: "relative", width: 40, height: 22, borderRadius: 99, border: "none", cursor: "pointer", flexShrink: 0, background: on ? gradient : "rgba(255,255,255,.1)", transition: "background .25s" }}>
+                <span style={{ position: "absolute", top: 3, left: 3, width: 16, height: 16, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transform: on ? "translateX(18px)" : "translateX(0)", transition: "transform .25s cubic-bezier(.4,0,.2,1)" }} />
               </button>
             </div>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
-        <div className="flex items-center gap-3 mt-5">
-          <button onClick={save}
-            className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90 transition-colors">
-            Save preferences
-          </button>
-          {saved && (
-            <span className="flex items-center gap-1.5 text-sm text-green-600">
-              <Check className="w-3.5 h-3.5" /> Saved
-            </span>
-          )}
-        </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: "1.25rem" }}>
+        <button onClick={save}
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".82rem", fontWeight: 600, color: "#0a0118", background: gradient, border: "none", cursor: "pointer" }}>
+          Save preferences
+        </button>
+        {saved && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", color: "#4ade80" }}>Saved</span>}
       </div>
     </div>
   );
