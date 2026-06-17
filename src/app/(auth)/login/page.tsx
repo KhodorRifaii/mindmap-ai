@@ -16,7 +16,6 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-/* ─── tiny seeded RNG ─────────────────────────────────────────────── */
 function makeRng(seed: number) {
   let s = seed;
   return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
@@ -28,8 +27,7 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword,  setShowPassword]  = useState(false);
 
-  const canvasRef  = useRef<HTMLCanvasElement>(null);
-  const initedRef  = useRef(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } =
     useForm<FormValues>({ resolver: zodResolver(schema) });
@@ -45,194 +43,188 @@ export default function LoginPage() {
     await signInWithGoogle();
   };
 
-  /* ── Three.js background ──────────────────────────────────────────── */
   useEffect(() => {
-    if (initedRef.current || !canvasRef.current) return;
-    initedRef.current = true;
+    const timeout = setTimeout(() => {
+      if (!canvasRef.current) return;
 
-    const canvas = canvasRef.current;
-    const W = () => window.innerWidth;
-    const H = () => window.innerHeight;
+      const canvas = canvasRef.current;
+      const W = () => window.innerWidth;
+      const H = () => window.innerHeight;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(W(), H());
-    renderer.setClearColor(0x06040f, 1);
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(W(), H());
+      renderer.setClearColor(0x06040f, 1);
 
-    const scene  = new THREE.Scene();
-    scene.fog    = new THREE.FogExp2(0x06040f, 0.028);
-    const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 500);
-    camera.position.set(0, 0, 22);
+      const scene  = new THREE.Scene();
+      scene.fog    = new THREE.FogExp2(0x06040f, 0.028);
+      const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 500);
+      camera.position.set(0, 0, 22);
 
-    const rand = makeRng(77);
-    const N    = 55;
+      const rand = makeRng(77);
+      const N    = 55;
 
-    const nPos:   THREE.Vector3[]             = [];
-    const nPh:    number[]                    = [];
-    const nMats:  THREE.MeshBasicMaterial[]   = [];
-    const nMeshes: THREE.Mesh[]               = [];
-    const sGeo = new THREE.SphereGeometry(0.1, 8, 8);
+      const nPos:   THREE.Vector3[]           = [];
+      const nPh:    number[]                  = [];
+      const nMats:  THREE.MeshBasicMaterial[] = [];
+      const nMeshes: THREE.Mesh[]             = [];
+      const sGeo = new THREE.SphereGeometry(0.1, 8, 8);
 
-    for (let i = 0; i < N; i++) {
-      const theta = rand() * Math.PI * 2;
-      const phi   = Math.acos(2 * rand() - 1);
-      const r     = 4 + rand() * 10;
-      nPos.push(new THREE.Vector3(
-        r * Math.sin(phi) * Math.cos(theta),
-        r * Math.sin(phi) * Math.sin(theta),
-        r * Math.cos(phi),
-      ));
-      nPh.push(rand() * Math.PI * 2);
-      const col = new THREE.Color().setHSL(0.73 - (i / N) * 0.2, 0.85, 0.7);
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 });
-      nMats.push(mat);
-      const m = new THREE.Mesh(sGeo, mat);
-      m.position.copy(nPos[i]);
-      scene.add(m);
-      nMeshes.push(m);
-    }
+      for (let i = 0; i < N; i++) {
+        const theta = rand() * Math.PI * 2;
+        const phi   = Math.acos(2 * rand() - 1);
+        const r     = 4 + rand() * 10;
+        nPos.push(new THREE.Vector3(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.sin(phi) * Math.sin(theta),
+          r * Math.cos(phi),
+        ));
+        nPh.push(rand() * Math.PI * 2);
+        const col = new THREE.Color().setHSL(0.73 - (i / N) * 0.2, 0.85, 0.7);
+        const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 });
+        nMats.push(mat);
+        const m = new THREE.Mesh(sGeo, mat);
+        m.position.copy(nPos[i]);
+        scene.add(m);
+        nMeshes.push(m);
+      }
 
-    /* sprite glow */
-    const spTex = (() => {
-      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
-      const g = c.getContext("2d")!;
-      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0,    "rgba(167,139,250,1)");
-      gr.addColorStop(0.35, "rgba(109,40,217,.35)");
-      gr.addColorStop(1,    "rgba(34,211,238,0)");
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-      return new THREE.CanvasTexture(c);
-    })();
-    nPos.forEach(p => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, opacity: 0.3, depthWrite: false }));
-      s.position.copy(p);
-      const sc = 0.7 + rand() * 0.9;
-      s.scale.set(sc, sc, 1);
-      scene.add(s);
-    });
-
-    /* edges */
-    const ePts: number[] = [];
-    for (let i = 0; i < N; i++)
-      for (let j = i + 1; j < N; j++)
-        if (nPos[i].distanceTo(nPos[j]) < 6.5)
-          ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
-    const eGeo = new THREE.BufferGeometry();
-    eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
-    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.15 });
-    scene.add(new THREE.LineSegments(eGeo, eMat));
-
-    /* divider plane */
-    const divMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.04, 30),
-      new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
-    );
-    divMesh.position.set(0, 0, 5);
-    scene.add(divMesh);
-
-    /* core */
-    const core = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(2.5, 1),
-      new THREE.MeshBasicMaterial({ color: 0x6d28d9, wireframe: true, transparent: true, opacity: 0.07 }),
-    );
-    scene.add(core);
-
-    /* stars */
-    const pPos = new Float32Array(500 * 3);
-    for (let i = 0; i < 500; i++) {
-      pPos[i * 3]     = (rand() - 0.5) * 50;
-      pPos[i * 3 + 1] = (rand() - 0.5) * 50;
-      pPos[i * 3 + 2] = (rand() - 0.5) * 50;
-    }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.055, transparent: true, opacity: 0.35 }));
-    scene.add(parts);
-
-    let mx = 0, my = 0, tx = 0, ty = 0, angle = 0;
-    const onMouse = (e: MouseEvent) => { mx = (e.clientX / W() - 0.5) * 2; my = (e.clientY / H() - 0.5) * 2; };
-    window.addEventListener("mousemove", onMouse);
-
-    const clock = new THREE.Clock();
-    let raf = 0;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const t = clock.getElapsedTime();
-      tx += (mx * 0.6 - tx) * 0.04; ty += (-my * 0.4 - ty) * 0.04;
-      camera.position.x = tx; camera.position.y = ty; camera.lookAt(0, 0, 0);
-      angle += 0.0015;
-      scene.rotation.y = angle;
-      scene.rotation.x = Math.sin(angle * 0.4) * 0.1;
-      nMeshes.forEach((m, i) => {
-        m.scale.setScalar(1 + 0.22 * Math.sin(t * 1.1 + nPh[i]));
-        nMats[i].opacity = 0.55 + 0.4 * Math.sin(t * 0.9 + nPh[i]);
+      const spTex = (() => {
+        const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+        const g = c.getContext("2d")!;
+        const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0,    "rgba(167,139,250,1)");
+        gr.addColorStop(0.35, "rgba(109,40,217,.35)");
+        gr.addColorStop(1,    "rgba(34,211,238,0)");
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      })();
+      nPos.forEach(p => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, opacity: 0.3, depthWrite: false }));
+        s.position.copy(p);
+        const sc = 0.7 + rand() * 0.9;
+        s.scale.set(sc, sc, 1);
+        scene.add(s);
       });
-      core.rotation.y = t * 0.12; core.rotation.z = t * 0.07;
-      core.scale.setScalar(1 + 0.05 * Math.sin(t * 0.45));
-      parts.rotation.y = t * 0.008; parts.rotation.x = t * 0.004;
-      eMat.opacity = 0.1 + 0.07 * Math.sin(t * 0.5);
-      renderer.render(scene, camera);
-    };
-    tick();
 
-    const onResize = () => { renderer.setSize(W(), H()); camera.aspect = W() / H(); camera.updateProjectionMatrix(); };
-    window.addEventListener("resize", onResize);
+      const ePts: number[] = [];
+      for (let i = 0; i < N; i++)
+        for (let j = i + 1; j < N; j++)
+          if (nPos[i].distanceTo(nPos[j]) < 6.5)
+            ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
+      const eGeo = new THREE.BufferGeometry();
+      eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
+      const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.15 });
+      scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    /* ── GSAP entrance ── */
-    const tl = gsap.timeline({ delay: 0.1 });
-    tl.from("#mm-lt",   { opacity: 0, y: -12,  duration: 0.7, ease: "power3.out" })
-      .from("#mm-mid",  { opacity: 0, x: -20,  duration: 0.9, ease: "power3.out" }, "-=0.4")
-      .from("#mm-lf",   { opacity: 0, y:  8,   duration: 0.6, ease: "power2.out" }, "-=0.3")
-      .to("#mm-fh",     { opacity: 1, y:  0,   duration: 0.75, ease: "power3.out" }, "-=0.5")
-      .to("#mm-gb",     { opacity: 1, y:  0,   duration: 0.65, ease: "power3.out" }, "-=0.4")
-      .to("#mm-dv",     { opacity: 1,           duration: 0.5,  ease: "power2.out" }, "-=0.3")
-      .to("#mm-f1",     { opacity: 1, y:  0,   duration: 0.55, ease: "power3.out" }, "-=0.2")
-      .to("#mm-f2",     { opacity: 1, y:  0,   duration: 0.55, ease: "power3.out" }, "-=0.35")
-      .to("#mm-sb",     { opacity: 1, y:  0,   duration: 0.6,  ease: "power3.out" }, "-=0.3")
-      .to("#mm-rl",     { opacity: 1,           duration: 0.5,  ease: "power2.out" }, "-=0.2");
+      const divMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.04, 30),
+        new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.22, side: THREE.DoubleSide }),
+      );
+      divMesh.position.set(0, 0, 5);
+      scene.add(divMesh);
 
-    gsap.to(eMat, { opacity: 0.25, duration: 1.8, yoyo: true, repeat: -1, ease: "sine.inOut" });
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.5, 1),
+        new THREE.MeshBasicMaterial({ color: 0x6d28d9, wireframe: true, transparent: true, opacity: 0.07 }),
+      );
+      scene.add(core);
 
-    /* magnetic buttons */
-    document.querySelectorAll<HTMLElement>(".mm-mag").forEach(btn => {
-      btn.addEventListener("mousemove", e => {
-        const r = btn.getBoundingClientRect();
-        gsap.to(btn, { x: (e.clientX - r.left - r.width / 2) * 0.1, y: (e.clientY - r.top - r.height / 2) * 0.1, duration: 0.22, ease: "power2.out" });
+      const pPos = new Float32Array(500 * 3);
+      for (let i = 0; i < 500; i++) {
+        pPos[i * 3]     = (rand() - 0.5) * 50;
+        pPos[i * 3 + 1] = (rand() - 0.5) * 50;
+        pPos[i * 3 + 2] = (rand() - 0.5) * 50;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+      const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.055, transparent: true, opacity: 0.35 }));
+      scene.add(parts);
+
+      let mx = 0, my = 0, tx = 0, ty = 0, angle = 0;
+      const onMouse = (e: MouseEvent) => { mx = (e.clientX / W() - 0.5) * 2; my = (e.clientY / H() - 0.5) * 2; };
+      window.addEventListener("mousemove", onMouse);
+
+      const clock = new THREE.Clock();
+      let raf = 0;
+      const tick = () => {
+        raf = requestAnimationFrame(tick);
+        const t = clock.getElapsedTime();
+        tx += (mx * 0.6 - tx) * 0.04; ty += (-my * 0.4 - ty) * 0.04;
+        camera.position.x = tx; camera.position.y = ty; camera.lookAt(0, 0, 0);
+        angle += 0.0015;
+        scene.rotation.y = angle;
+        scene.rotation.x = Math.sin(angle * 0.4) * 0.1;
+        nMeshes.forEach((m, i) => {
+          m.scale.setScalar(1 + 0.22 * Math.sin(t * 1.1 + nPh[i]));
+          nMats[i].opacity = 0.55 + 0.4 * Math.sin(t * 0.9 + nPh[i]);
+        });
+        core.rotation.y = t * 0.12; core.rotation.z = t * 0.07;
+        core.scale.setScalar(1 + 0.05 * Math.sin(t * 0.45));
+        parts.rotation.y = t * 0.008; parts.rotation.x = t * 0.004;
+        eMat.opacity = 0.1 + 0.07 * Math.sin(t * 0.5);
+        renderer.render(scene, camera);
+      };
+      tick();
+
+      const onResize = () => { renderer.setSize(W(), H()); camera.aspect = W() / H(); camera.updateProjectionMatrix(); };
+      window.addEventListener("resize", onResize);
+
+      const tl = gsap.timeline({ delay: 0.1 });
+      tl.from("#mm-lt",   { opacity: 0, y: -12,  duration: 0.7, ease: "power3.out" })
+        .from("#mm-mid",  { opacity: 0, x: -20,  duration: 0.9, ease: "power3.out" }, "-=0.4")
+        .from("#mm-lf",   { opacity: 0, y:  8,   duration: 0.6, ease: "power2.out" }, "-=0.3")
+        .to("#mm-fh",     { opacity: 1, y:  0,   duration: 0.75, ease: "power3.out" }, "-=0.5")
+        .to("#mm-gb",     { opacity: 1, y:  0,   duration: 0.65, ease: "power3.out" }, "-=0.4")
+        .to("#mm-dv",     { opacity: 1,           duration: 0.5,  ease: "power2.out" }, "-=0.3")
+        .to("#mm-f1",     { opacity: 1, y:  0,   duration: 0.55, ease: "power3.out" }, "-=0.2")
+        .to("#mm-f2",     { opacity: 1, y:  0,   duration: 0.55, ease: "power3.out" }, "-=0.35")
+        .to("#mm-sb",     { opacity: 1, y:  0,   duration: 0.6,  ease: "power3.out" }, "-=0.3")
+        .to("#mm-rl",     { opacity: 1,           duration: 0.5,  ease: "power2.out" }, "-=0.2");
+
+      gsap.to(eMat, { opacity: 0.25, duration: 1.8, yoyo: true, repeat: -1, ease: "sine.inOut" });
+
+      document.querySelectorAll<HTMLElement>(".mm-mag").forEach(btn => {
+        btn.addEventListener("mousemove", e => {
+          const r = btn.getBoundingClientRect();
+          gsap.to(btn, { x: (e.clientX - r.left - r.width / 2) * 0.1, y: (e.clientY - r.top - r.height / 2) * 0.1, duration: 0.22, ease: "power2.out" });
+        });
+        btn.addEventListener("mouseleave", () => gsap.to(btn, { x: 0, y: 0, duration: 0.55, ease: "elastic.out(1,0.4)" }));
       });
-      btn.addEventListener("mouseleave", () => gsap.to(btn, { x: 0, y: 0, duration: 0.55, ease: "elastic.out(1,0.4)" }));
-    });
+
+      cleanup = () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("mousemove", onMouse);
+        window.removeEventListener("resize", onResize);
+        renderer.dispose();
+      };
+    }, 50);
+
+    let cleanup: (() => void) | null = null;
 
     return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("mousemove", onMouse);
-      window.removeEventListener("resize", onResize);
-      renderer.dispose();
-      initedRef.current = false;
+      clearTimeout(timeout);
+      cleanup?.();
     };
   }, []);
 
-  /* ── shared style tokens ── */
   const hidden: React.CSSProperties  = { opacity: 0, transform: "translateY(14px)" };
   const inputCls = "w-full bg-white/[0.04] border border-white/10 hover:border-white/[0.18] focus:border-violet-500 focus:bg-violet-500/[0.06] focus:ring-1 focus:ring-violet-500/40 text-white placeholder:text-violet-900/60 rounded-xl pl-10 pr-4 py-3.5 text-sm outline-none transition-all duration-200";
 
   return (
     <div
       className="min-h-screen flex overflow-hidden"
-      style={{ background: "#06040f", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif" }}
+      style={{ background: "#06040f", fontFamily: "-apple-system,BlinkMacSystemFont,\'Inter\',sans-serif" }}
     >
-      {/* Three.js canvas */}
       <canvas ref={canvasRef} className="fixed inset-0 w-full h-full" style={{ zIndex: 0 }} />
 
-      {/* ── LEFT PANEL ─────────────────────────────────────────────────── */}
       <div className="hidden lg:flex lg:w-1/2 relative flex-col justify-between p-10" style={{ zIndex: 10 }}>
 
-        {/* Glow blobs */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-[-15%] right-[-5%] w-[500px] h-[500px] rounded-full bg-violet-600/[0.18] blur-[110px]" />
           <div className="absolute bottom-[-10%] left-[-5%] w-[350px] h-[350px] rounded-full bg-teal-500/[0.12] blur-[90px]" />
         </div>
 
-        {/* Logo */}
         <div id="mm-lt" className="relative z-10 flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg,#7c3aed,#0891b2)" }}>
             <Sparkles className="w-4 h-4 text-white" />
@@ -242,9 +234,7 @@ export default function LoginPage() {
           </span>
         </div>
 
-        {/* Graph + copy */}
         <div id="mm-mid" className="relative z-10 space-y-6">
-          {/* Node illustration */}
           <div className="relative w-64 h-64 mx-auto">
             <svg className="absolute inset-0 w-full h-full" style={{ zIndex: 0 }}>
               {[
@@ -271,7 +261,6 @@ export default function LoginPage() {
             ))}
           </div>
 
-          {/* Tagline */}
           <div>
             <h2 className="text-[2rem] font-extrabold text-white leading-[1.1] tracking-[-0.04em] mb-3">
               Turn your notes into<br />
@@ -284,7 +273,6 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Testimonial */}
           <div className="bg-white/[0.04] border border-white/[0.08] rounded-2xl p-5 backdrop-blur-sm">
             <p className="text-[.8rem] leading-relaxed text-violet-200/60 italic">
               "I uploaded my anatomy PDF and had a full knowledge map in 30 seconds. It changed how I study completely."
@@ -299,24 +287,20 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Footer strip */}
         <div id="mm-lf" className="relative z-10 flex items-center gap-2">
           <div className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
           <span className="text-[.67rem] tracking-widest text-violet-600/40 uppercase">AI-powered · Real-time collaboration · 3D visual learning</span>
         </div>
       </div>
 
-      {/* ── RIGHT PANEL ────────────────────────────────────────────────── */}
       <div className="w-full lg:w-1/2 relative flex items-center justify-center p-6 lg:p-12" style={{ zIndex: 10 }}>
 
-        {/* Right glow */}
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] rounded-full bg-violet-600/[0.07] blur-[80px]" />
         </div>
 
         <div className="relative w-full max-w-sm space-y-6">
 
-          {/* Mobile logo */}
           <div className="flex items-center gap-2 lg:hidden">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg,#7c3aed,#0891b2)" }}>
               <Sparkles className="w-4 h-4 text-white" />
@@ -324,13 +308,11 @@ export default function LoginPage() {
             <span className="text-white font-bold text-[15px]">MindMap<span className="text-violet-400">AI</span></span>
           </div>
 
-          {/* Heading */}
           <div id="mm-fh" style={hidden} className="space-y-1">
             <h2 className="text-[1.9rem] font-extrabold text-white tracking-[-0.04em]">Welcome back</h2>
             <p className="text-[.84rem] text-violet-200/45">Sign in to continue your learning journey</p>
           </div>
 
-          {/* Google */}
           <button
             id="mm-gb"
             onClick={handleGoogle}
@@ -349,17 +331,14 @@ export default function LoginPage() {
             Continue with Google
           </button>
 
-          {/* Divider */}
           <div id="mm-dv" style={{ opacity: 0 }} className="flex items-center gap-3">
             <div className="flex-1 h-px bg-white/[0.08]" />
             <span className="text-[.7rem] text-violet-700/60 whitespace-nowrap">or continue with email</span>
             <div className="flex-1 h-px bg-white/[0.08]" />
           </div>
 
-          {/* Form */}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
 
-            {/* Email */}
             <div id="mm-f1" style={hidden} className="space-y-1.5">
               <label className="text-[.77rem] font-medium text-violet-200/65">Email</label>
               <div className="relative">
@@ -369,7 +348,6 @@ export default function LoginPage() {
               {errors.email && <p className="text-red-400/80 text-[.7rem]">{errors.email.message}</p>}
             </div>
 
-            {/* Password */}
             <div id="mm-f2" style={hidden} className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-[.77rem] font-medium text-violet-200/65">Password</label>
@@ -389,19 +367,17 @@ export default function LoginPage() {
               {errors.password && <p className="text-red-400/80 text-[.7rem]">{errors.password.message}</p>}
             </div>
 
-            {/* Error banner */}
             {error && (
               <div className="bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 text-red-400/90 text-[.82rem]">
                 {error}
               </div>
             )}
 
-            {/* Submit */}
             <button
               id="mm-sb"
               type="submit"
               disabled={isSubmitting}
-              style={hidden}
+              style={{ ...hidden, position: "relative" }}
               className="mm-mag w-full flex items-center justify-center gap-2 text-white rounded-xl px-4 py-3.5 text-[.87rem] font-bold transition-all duration-200 disabled:opacity-50 group"
               onMouseEnter={e => ((e.currentTarget as HTMLElement).style.filter = "brightness(1.13)")}
               onMouseLeave={e => ((e.currentTarget as HTMLElement).style.filter = "brightness(1)")}
@@ -422,7 +398,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Register */}
           <p id="mm-rl" style={{ opacity: 0 }} className="text-center text-[.77rem] text-violet-700/50">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="text-violet-400/80 hover:text-violet-300 font-semibold transition-colors">
