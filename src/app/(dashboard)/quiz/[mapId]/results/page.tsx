@@ -1,75 +1,184 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import * as THREE from "three";
 import { gsap } from "gsap";
 import { RotateCcw, Home, Trophy } from "lucide-react";
 
-export default function QuizResultsPage() {
+/* ---------- self-disposing celebratory particle background ---------- */
+function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>, tone: number) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    let w = el.clientWidth || 1, h = el.clientHeight || 1;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000);
+    camera.position.z = 45;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+    } catch { return; }
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    el.appendChild(renderer.domElement);
+
+    // rising particles, like gentle confetti/sparks
+    const COUNT = 120;
+    const positions = new Float32Array(COUNT * 3);
+    const speeds = new Float32Array(COUNT);
+    let seed = 21;
+    const rng = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let i = 0; i < COUNT; i++) {
+      positions[i * 3]     = (rng() - 0.5) * 100;
+      positions[i * 3 + 1] = (rng() - 0.5) * 80;
+      positions[i * 3 + 2] = (rng() - 0.5) * 40;
+      speeds[i] = 0.02 + rng() * 0.05;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: tone, size: 0.6, transparent: true, opacity: 0.6 });
+    const points = new THREE.Points(geo, mat);
+    scene.add(points);
+
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const pos = geo.attributes.position.array as Float32Array;
+      for (let i = 0; i < COUNT; i++) {
+        pos[i * 3 + 1] += speeds[i];           // drift upward
+        if (pos[i * 3 + 1] > 40) pos[i * 3 + 1] = -40; // wrap
+      }
+      geo.attributes.position.needsUpdate = true;
+      points.rotation.y += 0.0006;
+      renderer.render(scene, camera);
+    };
+    tick();
+
+    const onResize = () => {
+      w = el.clientWidth || 1; h = el.clientHeight || 1;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(el);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      geo.dispose(); mat.dispose();
+      renderer.dispose(); renderer.forceContextLoss?.();
+      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
+    };
+  }, [ref, tone]);
+}
+
+function ResultsInner() {
   const { mapId } = useParams<{ mapId: string }>();
   const router = useRouter();
   const params = useSearchParams();
-  const ringRef = useRef<SVGCircleElement>(null);
-  const pctRef  = useRef<HTMLParagraphElement>(null);
+
+  const bgRef    = useRef<HTMLDivElement>(null);
+  const cardRef  = useRef<HTMLDivElement>(null);
+  const ringRef  = useRef<SVGCircleElement>(null);
+  const pctRef   = useRef<HTMLParagraphElement>(null);
 
   const score = Number(params.get("score") ?? 0);
   const total = Number(params.get("total") ?? 0);
   const pct   = Number(params.get("pct") ?? (total ? Math.round((score / total) * 100) : 0));
 
-  const tone = pct >= 80 ? "#4ade80" : pct >= 50 ? "#fbbf24" : "#f87171";
-  const msg  = pct >= 80 ? "Excellent work!" : pct >= 50 ? "Good effort — keep going." : "Keep practicing.";
+  const toneHex = pct >= 80 ? "#4ade80" : pct >= 50 ? "#fbbf24" : "#f87171";
+  const toneNum = pct >= 80 ? 0x4ade80 : pct >= 50 ? 0xfbbf24 : 0xf87171;
+  const msg = pct >= 80 ? "Excellent work!" : pct >= 50 ? "Good effort — keep going." : "Keep practicing.";
 
-  useEffect(() => {
-    const r = 52;
-    const circ = 2 * Math.PI * r;
-    if (ringRef.current) {
-      const obj = { v: 0 };
-      gsap.to(obj, { v: (pct / 100) * circ, duration: 1.2, ease: "power2.out",
-        onUpdate: () => { if (ringRef.current) ringRef.current.style.strokeDasharray = `${obj.v} ${circ}`; } });
-    }
-    if (pctRef.current) {
-      const obj = { v: 0 };
-      gsap.to(obj, { v: pct, duration: 1.2, ease: "power2.out",
-        onUpdate: () => { if (pctRef.current) pctRef.current.textContent = `${Math.round(obj.v)}%`; } });
-    }
-  }, [pct]);
+  useThreeBackground(bgRef, toneNum);
 
   const r = 52, circ = 2 * Math.PI * r;
 
+  useEffect(() => {
+    // card reveal
+    if (cardRef.current) {
+      gsap.fromTo(cardRef.current, { opacity: 0, scale: 0.9, y: 20 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: "back.out(1.4)", clearProps: "opacity,transform" });
+    }
+    // ring sweep
+    if (ringRef.current) {
+      const obj = { v: 0 };
+      gsap.to(obj, { v: (pct / 100) * circ, duration: 1.3, ease: "power2.out", delay: 0.3,
+        onUpdate: () => { if (ringRef.current) ringRef.current.style.strokeDasharray = `${obj.v} ${circ}`; } });
+    }
+    // count up
+    if (pctRef.current) {
+      const obj = { v: 0 };
+      gsap.to(obj, { v: pct, duration: 1.3, ease: "power2.out", delay: 0.3,
+        onUpdate: () => { if (pctRef.current) pctRef.current.textContent = `${Math.round(obj.v)}%`; } });
+    }
+  }, [pct, circ]);
+
   return (
-    <div style={{ minHeight: "100%", display: "flex", alignItems: "center", justifyContent: "center", padding: "2rem", color: "#f0ebff" }}>
-      <div style={{ textAlign: "center", maxWidth: 420 }}>
-        <div style={{ display: "inline-flex", marginBottom: 8, color: tone }}><Trophy className="w-7 h-7" /></div>
-        <h1 style={{ fontSize: "1.6rem", fontWeight: 700, marginBottom: 4 }}>Quiz complete</h1>
-        <p style={{ fontSize: ".9rem", color: "rgba(196,181,253,.5)", marginBottom: 28 }}>{msg}</p>
+    <div style={{ position: "relative", minHeight: "100%", overflow: "hidden" }}>
+      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none", opacity: 0.5 }} />
 
-        <div style={{ position: "relative", width: 140, height: 140, margin: "0 auto 28px" }}>
-          <svg width="140" height="140" viewBox="0 0 140 140">
-            <circle cx="70" cy="70" r={r} fill="none" stroke="rgba(139,92,246,.15)" strokeWidth="10" />
-            <circle ref={ringRef} cx="70" cy="70" r={r} fill="none" stroke={tone} strokeWidth="10"
-              strokeDasharray={`0 ${circ}`} strokeLinecap="round" transform="rotate(-90 70 70)" />
-          </svg>
-          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-            <p ref={pctRef} style={{ fontSize: "1.8rem", fontWeight: 800, color: tone }}>0%</p>
-            <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.5)" }}>{score} / {total} correct</p>
+      <div className="relative flex items-center justify-center" style={{ zIndex: 1, minHeight: "100%", padding: "2rem", color: "#f0ebff" }}>
+        <div
+          ref={cardRef}
+          className="text-center"
+          style={{
+            maxWidth: 440, width: "100%", padding: "2.5rem 2rem", borderRadius: 24,
+            background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.16)",
+            backdropFilter: "blur(12px)", boxShadow: `0 30px 70px -25px ${toneHex}44`,
+          }}
+        >
+          <div className="inline-flex mb-2" style={{ color: toneHex }}><Trophy className="w-8 h-8" /></div>
+          <h1 className="text-2xl font-bold mb-1">Quiz complete</h1>
+          <p className="text-sm mb-7" style={{ color: "rgba(196,181,253,.5)" }}>{msg}</p>
+
+          <div style={{ position: "relative", width: 140, height: 140, margin: "0 auto 28px" }}>
+            <svg width="140" height="140" viewBox="0 0 140 140">
+              <circle cx="70" cy="70" r={r} fill="none" stroke="rgba(139,92,246,.15)" strokeWidth="10" />
+              <circle ref={ringRef} cx="70" cy="70" r={r} fill="none" stroke={toneHex} strokeWidth="10"
+                strokeDasharray={`0 ${circ}`} strokeLinecap="round" transform="rotate(-90 70 70)"
+                style={{ filter: `drop-shadow(0 0 6px ${toneHex}88)` }} />
+            </svg>
+            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+              <p ref={pctRef} className="font-extrabold" style={{ fontSize: "1.8rem", color: toneHex }}>0%</p>
+              <p className="text-xs" style={{ color: "rgba(196,181,253,.5)" }}>{score} / {total} correct</p>
+            </div>
           </div>
-        </div>
 
-        <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-          <button
-            onClick={() => router.push(`/quiz/${mapId}`)}
-            style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 12, padding: ".7rem 1.2rem", fontSize: ".85rem", fontWeight: 600, color: "#0a0118", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", border: "none", cursor: "pointer" }}
-          >
-            <RotateCcw className="w-4 h-4" /> Retry quiz
-          </button>
-          <button
-            onClick={() => router.push("/study")}
-            style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 12, padding: ".7rem 1.2rem", fontSize: ".85rem", fontWeight: 600, color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
-          >
-            <Home className="w-4 h-4" /> Study home
-          </button>
+          <div className="flex gap-3 justify-center">
+            <button
+              onClick={() => router.push(`/quiz/${mapId}`)}
+              className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-transform"
+              style={{ padding: ".7rem 1.2rem", color: "#0a0118", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", border: "none", cursor: "pointer" }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}
+            >
+              <RotateCcw className="w-4 h-4" /> Retry quiz
+            </button>
+            <button
+              onClick={() => router.push("/study")}
+              className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-colors"
+              style={{ padding: ".7rem 1.2rem", color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
+              onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.4)")}
+              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.18)")}
+            >
+              <Home className="w-4 h-4" /> Study home
+            </button>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function QuizResultsPage() {
+  return (
+    <Suspense fallback={<div style={{ minHeight: "100%", background: "transparent" }} />}>
+      <ResultsInner />
+    </Suspense>
   );
 }
