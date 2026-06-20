@@ -4,17 +4,25 @@ import { useState, useEffect, useCallback } from "react";
 import type { KnowledgeMap } from "@/types/map";
 
 export function useMaps() {
-  const [maps, setMaps]       = useState<KnowledgeMap[]>([]);
+  const [maps, setMaps]         = useState<KnowledgeMap[]>([]);
   const [isLoading, setLoading] = useState(true);
-  const [error, setError]     = useState<string | null>(null);
+  const [error, setError]       = useState<string | null>(null);
 
   const fetchMaps = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const res  = await fetch("/api/maps");
+      const res = await fetch("/api/maps");
+      if (!res.ok) {
+        let message = `Request failed (${res.status})`;
+        try {
+          const data = await res.json();
+          if (data?.error) message = typeof data.error === "string" ? data.error : message;
+        } catch {}
+        throw new Error(message);
+      }
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setMaps(data.maps);
+      setMaps(data.maps ?? []);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -29,13 +37,20 @@ export function useMaps() {
     description?: string;
     isPublic?: boolean;
   }) => {
-    const res  = await fetch("/api/maps", {
+    const res = await fetch("/api/maps", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify(payload),
     });
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`;
+      try {
+        const data = await res.json();
+        if (data?.error) message = typeof data.error === "string" ? data.error : message;
+      } catch {}
+      throw new Error(message);
+    }
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error);
     setMaps((prev) => [data.map, ...prev]);
     return data.map as KnowledgeMap;
   };
