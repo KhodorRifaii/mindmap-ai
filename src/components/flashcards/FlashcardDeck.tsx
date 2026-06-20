@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useLayoutEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, ChevronRight, RotateCcw, CheckCircle, XCircle } from "lucide-react";
 import type { Flashcard } from "@/types/map";
@@ -19,7 +19,6 @@ const faceBase: React.CSSProperties = {
   width: "100%",
   height: "100%",
   borderRadius: 18,
-  padding: "2rem",
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
@@ -31,15 +30,32 @@ const faceBase: React.CSSProperties = {
   overflow: "hidden",
 };
 
+const MIN_H = 220;
+
 export default function FlashcardDeck({ flashcards, onComplete }: Props) {
   const [index,   setIndex]   = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [results, setResults] = useState<{ flashcardId: string; isCorrect: boolean }[]>([]);
   const [done,    setDone]    = useState(false);
+  const [cardH,   setCardH]   = useState(MIN_H);
+
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef  = useRef<HTMLDivElement>(null);
 
   const card    = flashcards[index];
   const total   = flashcards.length;
   const correct = results.filter((r) => r.isCorrect).length;
+
+  // Measure both faces' natural content height and size the card to the visible one.
+  useLayoutEffect(() => {
+    const measure = (el: HTMLDivElement | null) => {
+      if (!el) return MIN_H;
+      const inner = el.firstElementChild as HTMLElement | null;
+      return inner ? inner.scrollHeight + 48 : MIN_H; // 48 = vertical padding
+    };
+    const target = flipped ? measure(backRef.current) : measure(frontRef.current);
+    setCardH(Math.max(MIN_H, target));
+  }, [index, flipped, card]);
 
   const answer = (isCorrect: boolean) => {
     const next = [...results, { flashcardId: card.id, isCorrect }];
@@ -76,8 +92,20 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
     );
   }
 
+  // inner wrapper holds the actual content; it's what we measure + scroll
+  const innerStyle: React.CSSProperties = {
+    width: "100%",
+    maxHeight: "60vh",
+    overflowY: "auto",
+    padding: "1.5rem 2rem",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+  };
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, width: "100%", maxWidth: 512, margin: "0 auto" }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, width: "100%", maxWidth: 560, margin: "0 auto" }}>
       {/* Progress */}
       <div style={{ width: "100%", display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ flex: 1, background: "rgba(255,255,255,.08)", borderRadius: 99, height: 6 }}>
@@ -86,9 +114,11 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
         <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.5)", flexShrink: 0 }}>{index + 1} / {total}</span>
       </div>
 
-      {/* Card */}
-      <div
-        style={{ width: "100%", height: 220, cursor: "pointer", perspective: 1200 }}
+      {/* Card — height animates to fit the visible face */}
+      <motion.div
+        animate={{ height: cardH }}
+        transition={{ duration: 0.35, ease: "easeInOut" }}
+        style={{ width: "100%", minHeight: MIN_H, cursor: "pointer", perspective: 1200 }}
         onClick={() => setFlipped((f) => !f)}
       >
         <motion.div
@@ -97,19 +127,23 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
           style={{ transformStyle: "preserve-3d", position: "relative", width: "100%", height: "100%" }}
         >
           {/* Front */}
-          <div style={{ ...faceBase, background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}>
-            <p style={{ fontSize: ".7rem", color: "rgba(167,139,250,.6)", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Question</p>
-            <p style={{ fontSize: "1rem", fontWeight: 500, lineHeight: 1.6, color: "#f0ebff" }}>{card.question}</p>
-            <p style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", marginTop: 16 }}>Tap to reveal answer</p>
+          <div ref={frontRef} style={{ ...faceBase, background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}>
+            <div style={innerStyle}>
+              <p style={{ fontSize: ".7rem", color: "rgba(167,139,250,.6)", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Question</p>
+              <p style={{ fontSize: "1rem", fontWeight: 500, lineHeight: 1.6, color: "#f0ebff" }}>{card.question}</p>
+              <p style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", marginTop: 16 }}>Tap to reveal answer</p>
+            </div>
           </div>
 
           {/* Back */}
-          <div style={{ ...faceBase, transform: "rotateY(180deg)", background: "rgba(139,92,246,.08)", border: "1px solid rgba(139,92,246,.3)" }}>
-            <p style={{ fontSize: ".7rem", color: "#a78bfa", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Answer</p>
-            <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "#f0ebff" }}>{card.answer}</p>
+          <div ref={backRef} style={{ ...faceBase, transform: "rotateY(180deg)", background: "rgba(139,92,246,.08)", border: "1px solid rgba(139,92,246,.3)" }}>
+            <div style={innerStyle}>
+              <p style={{ fontSize: ".7rem", color: "#a78bfa", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Answer</p>
+              <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "#f0ebff" }}>{card.answer}</p>
+            </div>
           </div>
         </motion.div>
-      </div>
+      </motion.div>
 
       {/* Answer buttons */}
       <AnimatePresence>
