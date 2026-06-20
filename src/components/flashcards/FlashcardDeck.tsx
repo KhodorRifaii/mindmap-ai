@@ -10,6 +10,26 @@ interface Props {
   onComplete: (results: { flashcardId: string; isCorrect: boolean }[]) => void;
 }
 
+const border   = "rgba(139,92,246,.18)";
+const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
+
+const faceBase: React.CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  width: "100%",
+  height: "100%",
+  borderRadius: 18,
+  padding: "2rem",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  textAlign: "center",
+  backfaceVisibility: "hidden",
+  WebkitBackfaceVisibility: "hidden",
+  backdropFilter: "blur(8px)",
+};
+
 export default function FlashcardDeck({ flashcards, onComplete }: Props) {
   const [index,   setIndex]   = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -24,7 +44,6 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
     const next = [...results, { flashcardId: card.id, isCorrect }];
     setResults(next);
     setFlipped(false);
-
     if (index + 1 >= total) {
       setDone(true);
       onComplete(next);
@@ -35,19 +54,20 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
 
   if (done) {
     const pct = Math.round((correct / total) * 100);
+    const tone = pct >= 80 ? "#4ade80" : pct >= 50 ? "#fbbf24" : "#f87171";
+    const toneBg = pct >= 80 ? "rgba(74,222,128,.12)" : pct >= 50 ? "rgba(251,191,36,.12)" : "rgba(248,113,113,.12)";
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-6 text-center">
-        <div className={`w-20 h-20 rounded-full flex items-center justify-center text-3xl font-bold
-          ${pct >= 80 ? "bg-green-500/10 text-green-500" : pct >= 50 ? "bg-yellow-500/10 text-yellow-500" : "bg-red-500/10 text-red-500"}`}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24, textAlign: "center", padding: "2rem 0" }}>
+        <div style={{ width: 80, height: 80, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.6rem", fontWeight: 800, color: tone, background: toneBg, border: `1px solid ${tone}33` }}>
           {pct}%
         </div>
         <div>
-          <p className="text-lg font-semibold">Quiz complete</p>
-          <p className="text-sm text-muted-foreground mt-1">{correct} of {total} correct</p>
+          <p style={{ fontSize: "1.1rem", fontWeight: 700, color: "#f0ebff" }}>Quiz complete</p>
+          <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 4 }}>{correct} of {total} correct</p>
         </div>
         <button
           onClick={() => { setIndex(0); setFlipped(false); setResults([]); setDone(false); }}
-          className="flex items-center gap-2 rounded-md border border-input px-4 py-2 text-sm hover:bg-accent transition-colors"
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".85rem", fontWeight: 600, color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, cursor: "pointer" }}
         >
           <RotateCcw className="w-3.5 h-3.5" /> Retry
         </button>
@@ -56,69 +76,62 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full max-w-lg mx-auto">
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, width: "100%", maxWidth: 512, margin: "0 auto" }}>
       {/* Progress */}
-      <div className="w-full flex items-center gap-3">
-        <div className="flex-1 bg-muted rounded-full h-1.5">
-          <div
-            className="bg-primary h-1.5 rounded-full transition-all"
-            style={{ width: `${((index) / total) * 100}%` }}
-          />
+      <div style={{ width: "100%", display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ flex: 1, background: "rgba(255,255,255,.08)", borderRadius: 99, height: 6 }}>
+          <div style={{ background: gradient, height: 6, borderRadius: 99, transition: "width .3s", width: `${(index / total) * 100}%` }} />
         </div>
-        <span className="text-xs text-muted-foreground shrink-0">{index + 1} / {total}</span>
+        <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.5)", flexShrink: 0 }}>{index + 1} / {total}</span>
       </div>
 
       {/* Card */}
       <div
-        className="w-full cursor-pointer"
-        style={{ perspective: 1200 }}
+        style={{ width: "100%", height: 220, cursor: "pointer", perspective: 1200 }}
         onClick={() => setFlipped((f) => !f)}
       >
         <motion.div
           animate={{ rotateY: flipped ? 180 : 0 }}
           transition={{ duration: 0.45, ease: "easeInOut" }}
-          style={{ transformStyle: "preserve-3d", position: "relative" }}
-          className="w-full"
+          style={{ transformStyle: "preserve-3d", position: "relative", width: "100%", height: "100%" }}
         >
           {/* Front */}
-          <div
-            className="w-full min-h-44 rounded-2xl border border-border bg-card p-8 flex flex-col items-center justify-center text-center"
-            style={{ backfaceVisibility: "hidden" }}
-          >
-            <p className="text-xs text-muted-foreground uppercase tracking-wide mb-3">Question</p>
-            <p className="text-base font-medium leading-relaxed">{card.question}</p>
-            <p className="text-xs text-muted-foreground mt-4">Tap to reveal answer</p>
+          <div style={{ ...faceBase, background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}>
+            <p style={{ fontSize: ".7rem", color: "rgba(167,139,250,.6)", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Question</p>
+            <p style={{ fontSize: "1rem", fontWeight: 500, lineHeight: 1.6, color: "#f0ebff" }}>{card.question}</p>
+            <p style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", marginTop: 16 }}>Tap to reveal answer</p>
           </div>
 
           {/* Back */}
-          <div
-            className="absolute inset-0 w-full min-h-44 rounded-2xl border border-primary/30 bg-primary/5 p-8 flex flex-col items-center justify-center text-center"
-            style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-          >
-            <p className="text-xs text-primary uppercase tracking-wide mb-3">Answer</p>
-            <p className="text-base leading-relaxed">{card.answer}</p>
+          <div style={{ ...faceBase, transform: "rotateY(180deg)", background: "rgba(139,92,246,.08)", border: "1px solid rgba(139,92,246,.3)" }}>
+            <p style={{ fontSize: ".7rem", color: "#a78bfa", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 12 }}>Answer</p>
+            <p style={{ fontSize: "1rem", lineHeight: 1.6, color: "#f0ebff" }}>{card.answer}</p>
           </div>
         </motion.div>
       </div>
 
-      {/* Answer buttons — only show when flipped */}
+      {/* Answer buttons */}
       <AnimatePresence>
         {flipped && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="flex gap-3 w-full"
+            style={{ display: "flex", gap: 12, width: "100%" }}
           >
             <button
               onClick={() => answer(false)}
-              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 text-red-600 px-4 py-3 text-sm font-medium hover:bg-red-100 transition-colors dark:bg-red-950/20 dark:border-red-900"
+              style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: ".75rem 1rem", fontSize: ".85rem", fontWeight: 600, color: "#f87171", background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.25)", cursor: "pointer", transition: "background .2s" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(248,113,113,.18)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(248,113,113,.1)")}
             >
               <XCircle className="w-4 h-4" /> Still learning
             </button>
             <button
               onClick={() => answer(true)}
-              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-green-200 bg-green-50 text-green-600 px-4 py-3 text-sm font-medium hover:bg-green-100 transition-colors dark:bg-green-950/20 dark:border-green-900"
+              style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, padding: ".75rem 1rem", fontSize: ".85rem", fontWeight: 600, color: "#4ade80", background: "rgba(74,222,128,.1)", border: "1px solid rgba(74,222,128,.25)", cursor: "pointer", transition: "background .2s" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(74,222,128,.18)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(74,222,128,.1)")}
             >
               <CheckCircle className="w-4 h-4" /> Got it
             </button>
@@ -127,13 +140,19 @@ export default function FlashcardDeck({ flashcards, onComplete }: Props) {
       </AnimatePresence>
 
       {/* Nav */}
-      <div className="flex gap-2">
-        <button disabled={index === 0} onClick={() => { setIndex((i) => i - 1); setFlipped(false); }}
-          className="p-2 rounded-md border border-input hover:bg-accent disabled:opacity-30 transition-colors">
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          disabled={index === 0}
+          onClick={() => { setIndex((i) => i - 1); setFlipped(false); }}
+          style={{ padding: 8, borderRadius: 10, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", color: "rgba(196,181,253,.6)", cursor: index === 0 ? "default" : "pointer", opacity: index === 0 ? .3 : 1 }}
+        >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <button disabled={index >= total - 1} onClick={() => { setIndex((i) => i + 1); setFlipped(false); }}
-          className="p-2 rounded-md border border-input hover:bg-accent disabled:opacity-30 transition-colors">
+        <button
+          disabled={index >= total - 1}
+          onClick={() => { setIndex((i) => i + 1); setFlipped(false); }}
+          style={{ padding: 8, borderRadius: 10, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", color: "rgba(196,181,253,.6)", cursor: index >= total - 1 ? "default" : "pointer", opacity: index >= total - 1 ? .3 : 1 }}
+        >
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
