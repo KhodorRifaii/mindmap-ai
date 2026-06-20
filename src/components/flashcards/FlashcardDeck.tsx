@@ -27,7 +27,8 @@ const faceBase: React.CSSProperties = {
   textAlign: "center",
   backfaceVisibility: "hidden",
   WebkitBackfaceVisibility: "hidden",
-  backdropFilter: "blur(8px)",
+  WebkitTransform: "translateZ(0)",
+  overflow: "hidden",
 };
 
 export default function FlashcardDeck({ flashcards, onComplete }: Props) {
