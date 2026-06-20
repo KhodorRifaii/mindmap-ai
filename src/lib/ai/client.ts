@@ -3,7 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
 export const MODEL = "gemini-2.5-flash";
-export const MAX_TOKENS = 4096;
+export const MAX_TOKENS = 8192;
 
 type Block = { type: "text"; text: string };
 type Message = { role: "user" | "assistant"; content: string | Block[] };
@@ -21,21 +21,35 @@ export const anthropic = {
       system?: string;
       messages: Message[];
     }): Promise<{ content: Block[] }> {
-      const contents = opts.messages.map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: toText(m.content) }],
-      }));
+      const userText = opts.messages.map((m) => toText(m.content)).join("\n\n");
+
+      const prompt = opts.system
+        ? `${opts.system}\n\n---\n\n${userText}`
+        : userText;
 
       const result = await genAI.models.generateContent({
         model: opts.model,
-        contents,
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           maxOutputTokens: opts.max_tokens,
+          temperature: 0.7,
           ...(opts.system ? { systemInstruction: opts.system } : {}),
         },
       });
 
-      return { content: [{ type: "text", text: result.text ?? "" }] };
+      let text = "";
+      try {
+        text = result.text ?? "";
+      } catch {
+        text = "";
+      }
+      if (!text && (result as any)?.candidates?.[0]?.content?.parts) {
+        text = (result as any).candidates[0].content.parts
+          .map((p: any) => p?.text ?? "")
+          .join("");
+      }
+
+      return { content: [{ type: "text", text }] };
     },
   },
 };
