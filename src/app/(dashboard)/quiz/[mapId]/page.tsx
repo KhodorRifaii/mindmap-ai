@@ -1,19 +1,110 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import * as THREE from "three";
+import { gsap } from "gsap";
 import { Loader2, Sparkles, ArrowLeft } from "lucide-react";
 import FlashcardDeck from "@/components/flashcards/FlashcardDeck";
 import type { Flashcard } from "@/types/map";
+
+/* ---------- self-disposing Three.js node-field background ---------- */
+function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    let w = el.clientWidth || 1;
+    let h = el.clientHeight || 1;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000);
+    camera.position.z = 40;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+    } catch {
+      return;
+    }
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    el.appendChild(renderer.domElement);
+
+    const COUNT = 80;
+    const positions = new Float32Array(COUNT * 3);
+    let seed = 13;
+    const rng = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    for (let i = 0; i < COUNT; i++) {
+      positions[i * 3]     = (rng() - 0.5) * 90;
+      positions[i * 3 + 1] = (rng() - 0.5) * 60;
+      positions[i * 3 + 2] = (rng() - 0.5) * 40;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.5, transparent: true, opacity: 0.55 });
+    const points = new THREE.Points(geo, mat);
+    scene.add(points);
+
+    const linePos: number[] = [];
+    for (let i = 0; i < COUNT; i++) {
+      for (let j = i + 1; j < COUNT; j++) {
+        const dx = positions[i*3]-positions[j*3], dy = positions[i*3+1]-positions[j*3+1], dz = positions[i*3+2]-positions[j*3+2];
+        if (Math.sqrt(dx*dx+dy*dy+dz*dz) < 14) {
+          linePos.push(positions[i*3],positions[i*3+1],positions[i*3+2], positions[j*3],positions[j*3+1],positions[j*3+2]);
+        }
+      }
+    }
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linePos), 3));
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.1 });
+    const lines = new THREE.LineSegments(lineGeo, lineMat);
+    scene.add(lines);
+
+    let raf = 0, t = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      t += 0.0014;
+      points.rotation.y = t; lines.rotation.y = t;
+      points.rotation.x = Math.sin(t * 0.5) * 0.1; lines.rotation.x = Math.sin(t * 0.5) * 0.1;
+      renderer.render(scene, camera);
+    };
+    tick();
+
+    const onResize = () => {
+      w = el.clientWidth || 1; h = el.clientHeight || 1;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(el);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      geo.dispose(); mat.dispose(); lineGeo.dispose(); lineMat.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss?.();
+      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
+    };
+  }, [ref]);
+}
 
 export default function QuizSessionPage() {
   const { mapId } = useParams<{ mapId: string }>();
   const router = useRouter();
 
+  const bgRef    = useRef<HTMLDivElement>(null);
+  const headRef  = useRef<HTMLDivElement>(null);
+  const bodyRef  = useRef<HTMLDivElement>(null);
+
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [mapTitle,   setMapTitle]   = useState("");
   const [status,     setStatus]     = useState<"loading" | "generating" | "ready" | "error">("loading");
   const [message,    setMessage]    = useState("");
+
+  useThreeBackground(bgRef);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,6 +143,20 @@ export default function QuizSessionPage() {
     return () => { cancelled = true; };
   }, [mapId]);
 
+  // GSAP entrances
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.fromTo(headRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", clearProps: "opacity,transform" });
+    });
+    return () => ctx.revert();
+  }, []);
+
+  useEffect(() => {
+    if (status === "ready" && bodyRef.current) {
+      gsap.fromTo(bodyRef.current, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", clearProps: "opacity,transform" });
+    }
+  }, [status]);
+
   const handleComplete = async (results: { flashcardId: string; isCorrect: boolean }[]) => {
     const score = results.filter((r) => r.isCorrect).length;
     const total = results.length;
@@ -67,46 +172,60 @@ export default function QuizSessionPage() {
   };
 
   return (
-    <div style={{ minHeight: "100%", padding: "2rem 1.5rem", color: "#f0ebff" }}>
-      <div style={{ maxWidth: 640, margin: "0 auto" }}>
-        <button
-          onClick={() => router.push("/study")}
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", color: "rgba(196,181,253,.6)", background: "transparent", border: "none", cursor: "pointer", marginBottom: 24 }}
-        >
-          <ArrowLeft className="w-3.5 h-3.5" /> Back to Study
-        </button>
+    <div style={{ position: "relative", minHeight: "100%", overflow: "hidden" }}>
+      {/* three.js bg — behind everything, clicks pass through */}
+      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none", opacity: 0.6 }} />
 
-        <div style={{ marginBottom: 28 }}>
-          <h1 style={{ fontSize: "1.6rem", fontWeight: 700 }}>Quiz Session</h1>
-          {mapTitle && <p style={{ fontSize: ".9rem", color: "rgba(196,181,253,.5)", marginTop: 4 }}>{mapTitle}</p>}
+      <div className="relative" style={{ zIndex: 1, padding: "2rem 1.5rem", color: "#f0ebff" }}>
+        <div style={{ maxWidth: 640, margin: "0 auto" }}>
+          <button
+            onClick={() => router.push("/study")}
+            className="inline-flex items-center gap-1.5 text-sm transition-colors mb-6"
+            style={{ color: "rgba(196,181,253,.6)", background: "transparent", border: "none", cursor: "pointer" }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "#c4b5fd")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(196,181,253,.6)")}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to Study
+          </button>
+
+          <div ref={headRef} className="mb-7">
+            <div className="flex items-center gap-2.5">
+              <Sparkles className="w-5 h-5" style={{ color: "#a78bfa" }} />
+              <h1 className="text-3xl font-bold">Quiz Session</h1>
+            </div>
+            {mapTitle && <p className="text-sm mt-1.5" style={{ color: "rgba(196,181,253,.5)" }}>{mapTitle}</p>}
+          </div>
+
+          {(status === "loading" || status === "generating") && (
+            <div className="flex flex-col items-center gap-3.5" style={{ padding: "4rem 0" }}>
+              {status === "generating"
+                ? <Sparkles className="w-8 h-8" style={{ color: "#a78bfa" }} />
+                : <Loader2 className="w-8 h-8 animate-spin" style={{ color: "#a78bfa" }} />}
+              <p className="text-sm" style={{ color: "rgba(196,181,253,.6)" }}>
+                {status === "generating" ? "Generating quiz with AI…" : "Loading your quiz…"}
+              </p>
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="text-center" style={{ padding: "3rem 0" }}>
+              <p className="text-sm mb-4" style={{ color: "#f87171" }}>{message}</p>
+              <button
+                onClick={() => router.push("/study")}
+                className="rounded-lg text-sm font-semibold"
+                style={{ padding: ".55rem 1.1rem", color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
+              >
+                Back to Study
+              </button>
+            </div>
+          )}
+
+          {status === "ready" && (
+            <div ref={bodyRef}>
+              <FlashcardDeck flashcards={flashcards} onComplete={handleComplete} />
+            </div>
+          )}
         </div>
-
-        {(status === "loading" || status === "generating") && (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "4rem 0" }}>
-            {status === "generating"
-              ? <Sparkles className="w-8 h-8" style={{ color: "#a78bfa" }} />
-              : <Loader2 className="w-8 h-8 animate-spin" style={{ color: "#a78bfa" }} />}
-            <p style={{ fontSize: ".9rem", color: "rgba(196,181,253,.6)" }}>
-              {status === "generating" ? "Generating quiz with AI…" : "Loading your quiz…"}
-            </p>
-          </div>
-        )}
-
-        {status === "error" && (
-          <div style={{ padding: "3rem 0", textAlign: "center" }}>
-            <p style={{ color: "#f87171", fontSize: ".9rem", marginBottom: 16 }}>{message}</p>
-            <button
-              onClick={() => router.push("/study")}
-              style={{ borderRadius: 10, padding: ".55rem 1.1rem", fontSize: ".85rem", fontWeight: 600, color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
-            >
-              Back to Study
-            </button>
-          </div>
-        )}
-
-        {status === "ready" && (
-          <FlashcardDeck flashcards={flashcards} onComplete={handleComplete} />
-        )}
       </div>
     </div>
   );
