@@ -48,6 +48,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
+    await prisma.user.upsert({
+      where: { id: user.id },
+      update: {},
+      create: {
+        id:        user.id,
+        email:     user.email ?? `${user.id}@placeholder.local`,
+        name:      user.user_metadata?.full_name ?? null,
+        avatarUrl: user.user_metadata?.avatar_url ?? null,
+      },
+    });
+
     const map = await prisma.map.create({
       data: { ...parsed.data, ownerId: user.id },
     });
