@@ -128,3 +128,7 @@
     @apply font-sans;
   }
 }
+
+@media (pointer: fine) {
+  * { cursor: none !important; }
+}
