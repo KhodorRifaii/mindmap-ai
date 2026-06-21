@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Loader2 } from "lucide-react";
+import { X, Send, Sparkles, Loader2, MessageSquarePlus } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 
 interface Message { role: "user" | "assistant"; content: string; }
@@ -82,6 +82,12 @@ export default function AiTutorPanel() {
     }
   }, [selectedNode, isAiPanelOpen]);
 
+  const clearChat = () => {
+    setMessages([]);
+    setInput("");
+    setLoading(false);
+  };
+
   const sendMessage = async () => {
     if (!input.trim() || loading) return;
     const userMsg: Message = { role: "user", content: input.trim() };
@@ -150,6 +156,13 @@ export default function AiTutorPanel() {
           <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${border}` }}>
             <Sparkles className="w-4 h-4" style={{ color: "#a78bfa" }} />
             <span className="font-semibold text-sm flex-1" style={{ color: "#f0ebff" }}>AI Tutor</span>
+            {messages.length > 0 && (
+              <button onClick={clearChat} title="New chat" className="p-1 rounded-md transition-colors mr-0.5" style={{ color: "rgba(196,181,253,.6)" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(139,92,246,.12)"; e.currentTarget.style.color = "#c4b5fd"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.6)"; }}>
+                <MessageSquarePlus className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button onClick={toggleAiPanel} className="p-1 rounded-md transition-colors" style={{ color: "rgba(196,181,253,.6)" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.12)")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
