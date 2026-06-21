@@ -5,10 +5,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Send, Sparkles, Loader2 } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 
-interface Message {
-  role:    "user" | "assistant";
-  content: string;
-}
+interface Message { role: "user" | "assistant"; content: string; }
+
+const border = "rgba(139,92,246,.18)";
 
 export default function AiTutorPanel() {
   const { isAiPanelOpen, toggleAiPanel, activeMap, nodes, selectedNode } = useMapStore();
@@ -17,11 +16,8 @@ export default function AiTutorPanel() {
   const [loading,  setLoading]  = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
-  // Pre-fill context if a node is selected
   useEffect(() => {
     if (selectedNode && isAiPanelOpen && messages.length === 0) {
       setInput(`Explain "${selectedNode.label}" and how it connects to the other concepts.`);
@@ -30,7 +26,6 @@ export default function AiTutorPanel() {
 
   const sendMessage = async () => {
     if (!input.trim() || loading) return;
-
     const userMsg: Message = { role: "user", content: input.trim() };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
@@ -47,12 +42,13 @@ export default function AiTutorPanel() {
         }),
       });
 
-      if (!res.body) throw new Error("No stream");
+      if (!res.ok || !res.body) {
+        throw new Error("request failed");
+      }
 
       const reader  = res.body.getReader();
       const decoder = new TextDecoder();
       let   text    = "";
-
       setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
       while (true) {
@@ -65,21 +61,23 @@ export default function AiTutorPanel() {
           return updated;
         });
       }
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "Something went wrong. Please try again." },
-      ]);
+
+      if (!text.trim()) {
+        setMessages((prev) => {
+          const updated = [...prev];
+          updated[updated.length - 1] = { role: "assistant", content: "I couldn't generate a response. Please try again." };
+          return updated;
+        });
+      }
+    } catch {
+      setMessages((prev) => [...prev, { role: "assistant", content: "Something went wrong. Please try again." }]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage();
-    }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
   };
 
   return (
@@ -90,38 +88,37 @@ export default function AiTutorPanel() {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -360 }}
           transition={{ type: "spring", stiffness: 280, damping: 28 }}
-          className="absolute left-4 top-4 bottom-4 w-80 bg-background/95 backdrop-blur-md border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden z-30"
+          className="absolute left-4 top-4 bottom-4 w-80 rounded-xl flex flex-col overflow-hidden z-30"
+          style={{ background: "rgba(5,4,16,0.92)", border: `1px solid ${border}`, backdropFilter: "blur(16px)", boxShadow: "0 20px 50px -20px rgba(124,58,237,.4)" }}
         >
-          {/* Header */}
-          <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
-            <Sparkles className="w-4 h-4 text-primary" />
-            <span className="font-semibold text-sm flex-1">AI Tutor</span>
-            <button onClick={toggleAiPanel} className="p-1 rounded hover:bg-accent transition-colors">
+          <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${border}` }}>
+            <Sparkles className="w-4 h-4" style={{ color: "#a78bfa" }} />
+            <span className="font-semibold text-sm flex-1" style={{ color: "#f0ebff" }}>AI Tutor</span>
+            <button onClick={toggleAiPanel} className="p-1 rounded-md transition-colors" style={{ color: "rgba(196,181,253,.6)" }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.12)")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          {/* Messages */}
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {messages.length === 0 && (
               <div className="text-center py-8 space-y-2">
-                <Sparkles className="w-8 h-8 text-primary/40 mx-auto" />
-                <p className="text-xs text-muted-foreground">
-                  Ask anything about your knowledge map.
-                </p>
+                <Sparkles className="w-8 h-8 mx-auto" style={{ color: "rgba(167,139,250,.4)" }} />
+                <p className="text-xs" style={{ color: "rgba(196,181,253,.45)" }}>Ask anything about your knowledge map.</p>
               </div>
             )}
             {messages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`
-                  max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed
-                  ${msg.role === "user"
-                    ? "bg-primary text-primary-foreground rounded-br-sm"
-                    : "bg-muted text-foreground rounded-bl-sm"}
-                `}>
+                <div
+                  className="max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed"
+                  style={msg.role === "user"
+                    ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", borderBottomRightRadius: 4 }
+                    : { background: "rgba(255,255,255,.05)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
+                >
                   {msg.content || (
-                    <span className="flex items-center gap-1 text-xs">
-                      <Loader2 className="w-3 h-3 animate-spin" /> Thinking...
+                    <span className="flex items-center gap-1 text-xs" style={{ color: "rgba(196,181,253,.6)" }}>
+                      <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
                     </span>
                   )}
                 </div>
@@ -130,29 +127,27 @@ export default function AiTutorPanel() {
             <div ref={bottomRef} />
           </div>
 
-          {/* Input */}
-          <div className="px-3 py-3 border-t border-border">
-            <div className="flex items-end gap-2 rounded-lg border border-input bg-background px-3 py-2">
+          <div className="px-3 py-3" style={{ borderTop: `1px solid ${border}` }}>
+            <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.03)" }}>
               <textarea
                 rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask about a concept..."
-                className="flex-1 resize-none bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground max-h-28"
+                placeholder="Ask about a concept…"
+                className="flex-1 resize-none bg-transparent text-sm focus:outline-none max-h-28"
+                style={{ color: "#f0ebff" }}
               />
               <button
                 onClick={sendMessage}
                 disabled={!input.trim() || loading}
-                className="p-1.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 transition-colors shrink-0"
+                className="p-1.5 rounded-md shrink-0 transition-opacity"
+                style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", opacity: (!input.trim() || loading) ? .4 : 1 }}
               >
-                {loading
-                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  : <Send className="w-3.5 h-3.5" />
-                }
+                {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
               </button>
             </div>
-            <p className="text-xs text-muted-foreground mt-1.5 text-center">
+            <p className="text-xs mt-1.5 text-center" style={{ color: "rgba(196,181,253,.4)" }}>
               Enter to send · Shift+Enter for new line
             </p>
           </div>
