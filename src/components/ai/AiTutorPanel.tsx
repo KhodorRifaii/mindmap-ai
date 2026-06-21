@@ -67,6 +67,33 @@ function Markdown({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
+function TypingDots() {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 0" }}>
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            background: "linear-gradient(120deg,#a78bfa,#22d3ee)",
+            display: "inline-block",
+            animation: "tutorBounce 1.2s infinite ease-in-out",
+            animationDelay: `${i * 0.16}s`,
+          }}
+        />
+      ))}
+      <style>{`
+        @keyframes tutorBounce {
+          0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+          40% { transform: translateY(-5px); opacity: 1; }
+        }
+      `}</style>
+    </span>
+  );
+}
+
 export default function AiTutorPanel() {
   const { isAiPanelOpen, toggleAiPanel, activeMap, nodes, selectedNode } = useMapStore();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -187,11 +214,7 @@ export default function AiTutorPanel() {
                 >
                   {msg.content
                     ? (msg.role === "assistant" ? <Markdown text={msg.content} /> : msg.content)
-                    : (
-                      <span className="flex items-center gap-1 text-xs" style={{ color: "rgba(196,181,253,.6)" }}>
-                        <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
-                      </span>
-                    )}
+                    : <TypingDots />}
                 </div>
               </div>
             ))}
