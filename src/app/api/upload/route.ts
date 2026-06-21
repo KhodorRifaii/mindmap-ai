@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "@/lib/prisma/client";
 import { extractText, getDocumentProxy } from "unpdf";
+import mammoth from "mammoth";
 
 export async function POST(request: Request) {
   try {
@@ -11,8 +12,8 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const formData = await request.formData();
-    const file     = formData.get("file") as File | null;
-    const mapId    = formData.get("mapId") as string | null;
+    const file  = formData.get("file") as File | null;
+    const mapId = formData.get("mapId") as string | null;
     if (!file || !mapId) {
       return NextResponse.json({ error: "file and mapId required" }, { status: 400 });
     }
@@ -33,11 +34,22 @@ export async function POST(request: Request) {
       data: { mapId, filename: file.name, fileUrl: urlData.publicUrl, processed: false },
     });
 
-    const text = await extractTextFromFile(file, buffer);
-
-    if (!text || text.trim().length < 20) {
+    let text = "";
+    try {
+      text = await extractTextFromFile(file, buffer);
+    } catch (e) {
+      console.error("[upload] extraction error", e);
       return NextResponse.json(
-        { error: "Couldn't extract readable text from this file. If it's a scanned PDF, it may need OCR." },
+        { error: "Couldn't read this file. It may be corrupted or password-protected." },
+        { status: 422 }
+      );
+    }
+
+    text = text.replace(/\u0000/g, "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+
+    if (text.length < 30) {
+      return NextResponse.json(
+        { error: "No readable text found. If this is a scanned or image-only file, it needs OCR — try a text-based PDF or Word document." },
         { status: 422 }
       );
     }
@@ -52,15 +64,30 @@ export async function POST(request: Request) {
 }
 
 async function extractTextFromFile(file: File, buffer: Buffer): Promise<string> {
-  if (file.type === "text/plain") {
+  const name = file.name.toLowerCase();
+  const type = file.type;
+
+  if (type === "text/plain" || name.endsWith(".txt") || name.endsWith(".md")) {
     return buffer.toString("utf-8");
   }
 
-  if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
-    const pdf = await getDocumentProxy(new Uint8Array(buffer));
-    const { text } = await extractText(pdf, { mergePages: true });
-    return text;
+  if (
+    type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+    name.endsWith(".docx")
+  ) {
+    const result = await mammoth.extractRawText({ buffer });
+    return result.value ?? "";
   }
 
-  return "";
+  if (name.endsWith(".doc") && !name.endsWith(".docx")) {
+    throw new Error("Legacy .doc format is not supported. Please save as .docx and re-upload.");
+  }
+
+  if (type === "application/pdf" || name.endsWith(".pdf")) {
+    const pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const { text } = await extractText(pdf, { mergePages: true });
+    return Array.isArray(text) ? text.join("\n") : text;
+  }
+
+  throw new Error("Unsupported file type. Upload a PDF, Word (.docx), or text file.");
 }
