@@ -13,32 +13,17 @@ function makeRng(seed: number) {
 }
 
 function useStudyBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
+  const inited = useRef(false);
   useEffect(() => {
-    if (!canvasRef.current) return;
+    if (inited.current || !canvasRef.current) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    inited.current = true;
 
     const canvas = canvasRef.current;
-
-    let disposed = false;
-    let cleanupFn: (() => void) | null = null;
-
-    const waitForSize = (tries: number) => {
-      if (disposed) return;
-      if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
-        cleanupFn = setupScene();
-      } else if (tries < 60) {
-        requestAnimationFrame(() => waitForSize(tries + 1));
-      }
-    };
-
-    const setupScene = (): (() => void) => {
     const W = () => canvas.clientWidth || 1;
     const H = () => canvas.clientHeight || 1;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
-    } catch { return; }
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
     renderer.setClearColor(0x050410, 1);
@@ -93,8 +78,7 @@ function useStudyBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.22 });
-    const parts = new THREE.Points(pGeo, pMat);
+    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.22 }));
     scene.add(parts);
 
     let mx = 0, my = 0, tx = 0, ty = 0, angle = 0;
@@ -129,22 +113,13 @@ function useStudyBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     ro.observe(canvas);
     window.addEventListener("resize", onResize);
 
-      return () => {
-        cancelAnimationFrame(raf);
-        window.removeEventListener("mousemove", onMouse);
-        window.removeEventListener("resize", onResize);
-        ro.disconnect();
-        sGeo.dispose(); eGeo.dispose(); pGeo.dispose();
-        nMats.forEach((m) => m.dispose()); eMat.dispose(); pMat.dispose();
-        renderer.dispose(); renderer.forceContextLoss?.();
-      };
-    };
-
-    waitForSize(0);
-
     return () => {
-      disposed = true;
-      if (cleanupFn) cleanupFn();
+      cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMouse);
+      window.removeEventListener("resize", onResize);
+      ro.disconnect();
+      renderer.dispose();
+      inited.current = false;
     };
   }, [canvasRef]);
 }
@@ -166,45 +141,29 @@ export default function StudyPage() {
   }, []);
 
   useEffect(() => {
-    const ctx = gsap.context(() => {
-      const targets = ["#study-head", "#study-history"].filter((sel) => document.querySelector(sel));
-      if (targets.length) {
-        gsap.fromTo(targets, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
-      }
-    });
-    return () => ctx.revert();
+    gsap.to(["#study-head", "#study-history"], { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", delay: .05 });
   }, []);
 
   useEffect(() => {
     if (loadingMaps) return;
-    const ctx = gsap.context(() => {
-      if (document.querySelector("[data-map-card]")) {
-        gsap.fromTo("[data-map-card]", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, ease: "power3.out", clearProps: "opacity,transform" });
-      }
-    });
-    return () => ctx.revert();
+    gsap.fromTo("[data-map-card]", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, ease: "power3.out", delay: .05 });
   }, [loadingMaps, maps.length]);
 
   return (
-    <div style={{ minHeight: "calc(100vh - 3.5rem)", background: "#050410", position: "relative", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif" }}>
-      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", minHeight: "100vh", zIndex: 0, pointerEvents: "none" }} />
+    <div style={{ minHeight: "100%", background: "#050410", position: "relative", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif" }}>
+      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
 
-      <div style={{ position: "relative", zIndex: 10, maxWidth: 720, margin: "0 auto", padding: "2rem 1.5rem 3.5rem" }}>
+      <div style={{ position: "relative", zIndex: 10, maxWidth: 1024, margin: "0 auto", padding: "2rem 1.5rem 3.5rem" }}>
 
-        <div className="flex items-start justify-between" style={{ marginBottom: "2rem" }}>
-          <div id="study-head">
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: "2rem" }}>
+          <div id="study-head" style={{ opacity: 0, transform: "translateY(14px)" }}>
             <h1 style={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-.04em", color: "#f0ebff" }}>Study</h1>
-            <p style={{ fontSize: ".8rem", color: "rgba(196,181,253,.4)", marginTop: ".2rem" }}>
-              Choose a map to start a quiz session
-            </p>
+            <p style={{ fontSize: ".8rem", color: "rgba(196,181,253,.4)", marginTop: ".2rem" }}>Choose a map to start a quiz session</p>
           </div>
           <button
             id="study-history"
             onClick={() => router.push("/quiz/history")}
-            className="inline-flex items-center gap-2 rounded-lg text-sm transition-colors"
-            style={{ padding: ".5rem .9rem", color: "rgba(196,181,253,.7)", background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, cursor: "pointer", whiteSpace: "nowrap" }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.35)")}
-            onMouseLeave={(e) => (e.currentTarget.style.borderColor = border)}
+            style={{ opacity: 0, transform: "translateY(14px)", display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".5rem .9rem", fontSize: ".85rem", color: "rgba(196,181,253,.7)", background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, cursor: "pointer", whiteSpace: "nowrap" }}
           >
             <History className="w-4 h-4" /> History
           </button>
@@ -224,18 +183,13 @@ export default function StudyPage() {
             </button>
           </div>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1rem" }}>
             {maps.map((m) => (
               <button
                 key={m.id}
                 data-map-card
                 onClick={() => router.push(`/quiz/${m.id}`)}
-                style={{
-                  textAlign: "left", borderRadius: 16, padding: "1.25rem",
-                  background: "rgba(255,255,255,.03)", border: `1px solid ${border}`,
-                  backdropFilter: "blur(8px)", cursor: "pointer", transition: "all .25s",
-                  display: "flex", flexDirection: "column", gap: 14, minHeight: 140,
-                }}
+                style={{ opacity: 0, textAlign: "left", borderRadius: 16, padding: "1.25rem", background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, backdropFilter: "blur(8px)", cursor: "pointer", transition: "all .25s", display: "flex", flexDirection: "column", gap: 14, minHeight: 150 }}
                 onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.34)"; e.currentTarget.style.transform = "translateY(-3px)"; }}
                 onMouseLeave={(e) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.transform = "translateY(0)"; }}
               >
@@ -245,9 +199,7 @@ export default function StudyPage() {
                 <div style={{ flex: 1 }}>
                   <p style={{ fontSize: ".95rem", fontWeight: 600, color: "#f0ebff", lineHeight: 1.3 }}>{m.title}</p>
                   {m.description && (
-                    <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.4)", marginTop: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                      {m.description}
-                    </p>
+                    <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.4)", marginTop: 4, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{m.description}</p>
                   )}
                 </div>
                 <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", fontWeight: 600, color: "#a78bfa" }}>
