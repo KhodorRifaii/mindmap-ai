@@ -13,20 +13,32 @@ function makeRng(seed: number) {
 }
 
 function useStudyBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
-  const inited = useRef(false);
   useEffect(() => {
-    if (inited.current || !canvasRef.current) return;
+    if (!canvasRef.current) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    inited.current = true;
 
     const canvas = canvasRef.current;
+
+    let disposed = false;
+    let cleanupFn: (() => void) | null = null;
+
+    const waitForSize = (tries: number) => {
+      if (disposed) return;
+      if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
+        cleanupFn = setupScene();
+      } else if (tries < 60) {
+        requestAnimationFrame(() => waitForSize(tries + 1));
+      }
+    };
+
+    const setupScene = (): (() => void) => {
     const W = () => canvas.clientWidth || 1;
     const H = () => canvas.clientHeight || 1;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
-    } catch { inited.current = false; return; }
+    } catch { return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
     renderer.setClearColor(0x050410, 1);
@@ -117,15 +129,22 @@ function useStudyBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
     ro.observe(canvas);
     window.addEventListener("resize", onResize);
 
+      return () => {
+        cancelAnimationFrame(raf);
+        window.removeEventListener("mousemove", onMouse);
+        window.removeEventListener("resize", onResize);
+        ro.disconnect();
+        sGeo.dispose(); eGeo.dispose(); pGeo.dispose();
+        nMats.forEach((m) => m.dispose()); eMat.dispose(); pMat.dispose();
+        renderer.dispose(); renderer.forceContextLoss?.();
+      };
+    };
+
+    waitForSize(0);
+
     return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("mousemove", onMouse);
-      window.removeEventListener("resize", onResize);
-      ro.disconnect();
-      sGeo.dispose(); eGeo.dispose(); pGeo.dispose();
-      nMats.forEach((m) => m.dispose()); eMat.dispose(); pMat.dispose();
-      renderer.dispose(); renderer.forceContextLoss?.();
-      inited.current = false;
+      disposed = true;
+      if (cleanupFn) cleanupFn();
     };
   }, [canvasRef]);
 }
