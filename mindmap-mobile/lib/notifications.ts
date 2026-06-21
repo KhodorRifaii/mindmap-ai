@@ -4,15 +4,23 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { supabase } from "./supabase";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+const isExpoGo = Constants.executionEnvironment === "storeClient";
+
+if (!isExpoGo) {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowAlert: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+}
 
 export async function registerForPushNotifications(): Promise<string | null> {
+  if (isExpoGo) {
+    console.log("Push notifications are disabled in Expo Go. Use a development build to enable them.");
+    return null;
+  }
   if (!Device.isDevice) return null;
 
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
@@ -23,12 +31,10 @@ export async function registerForPushNotifications(): Promise<string | null> {
 
   const { status: existing } = await Notifications.getPermissionsAsync();
   let finalStatus = existing;
-
   if (existing !== "granted") {
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
-
   if (finalStatus !== "granted") return null;
 
   if (Platform.OS === "android") {
@@ -40,7 +46,6 @@ export async function registerForPushNotifications(): Promise<string | null> {
   }
 
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
     await supabase.from("push_tokens").upsert({
@@ -49,6 +54,5 @@ export async function registerForPushNotifications(): Promise<string | null> {
       platform: Platform.OS,
     });
   }
-
   return token;
 }
