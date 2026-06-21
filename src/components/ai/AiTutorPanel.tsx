@@ -9,6 +9,64 @@ interface Message { role: "user" | "assistant"; content: string; }
 
 const border = "rgba(139,92,246,.18)";
 
+function renderInline(text: string, keyPrefix: string) {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  while ((m = regex.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[2] !== undefined) {
+      parts.push(<strong key={`${keyPrefix}-b-${i}`} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
+    } else if (m[3] !== undefined) {
+      parts.push(<em key={`${keyPrefix}-i-${i}`}>{m[3]}</em>);
+    } else if (m[4] !== undefined) {
+      parts.push(<code key={`${keyPrefix}-c-${i}`} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".82em" }}>{m[4]}</code>);
+    }
+    last = m.index + m[0].length;
+    i++;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+function Markdown({ text }: { text: string }) {
+  const lines = text.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let bullets: string[] = [];
+  let key = 0;
+
+  const flush = () => {
+    if (bullets.length) {
+      blocks.push(
+        <ul key={`ul-${key++}`} style={{ margin: "6px 0", paddingLeft: 18, listStyle: "disc" }}>
+          {bullets.map((b, j) => (
+            <li key={j} style={{ marginBottom: 4 }}>{renderInline(b, `li-${key}-${j}`)}</li>
+          ))}
+        </ul>
+      );
+      bullets = [];
+    }
+  };
+
+  lines.forEach((raw) => {
+    const line = raw.trimEnd();
+    const bulletMatch = line.match(/^\s*[\*\-]\s+(.*)$/);
+    if (bulletMatch) {
+      bullets.push(bulletMatch[1]);
+    } else if (line.trim() === "") {
+      flush();
+    } else {
+      flush();
+      blocks.push(<p key={`p-${key++}`} style={{ margin: "4px 0" }}>{renderInline(line, `p-${key}`)}</p>);
+    }
+  });
+  flush();
+
+  return <>{blocks}</>;
+}
+
 export default function AiTutorPanel() {
   const { isAiPanelOpen, toggleAiPanel, activeMap, nodes, selectedNode } = useMapStore();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -42,9 +100,7 @@ export default function AiTutorPanel() {
         }),
       });
 
-      if (!res.ok || !res.body) {
-        throw new Error("request failed");
-      }
+      if (!res.ok || !res.body) throw new Error("request failed");
 
       const reader  = res.body.getReader();
       const decoder = new TextDecoder();
@@ -116,11 +172,13 @@ export default function AiTutorPanel() {
                     ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", borderBottomRightRadius: 4 }
                     : { background: "rgba(255,255,255,.05)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
                 >
-                  {msg.content || (
-                    <span className="flex items-center gap-1 text-xs" style={{ color: "rgba(196,181,253,.6)" }}>
-                      <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
-                    </span>
-                  )}
+                  {msg.content
+                    ? (msg.role === "assistant" ? <Markdown text={msg.content} /> : msg.content)
+                    : (
+                      <span className="flex items-center gap-1 text-xs" style={{ color: "rgba(196,181,253,.6)" }}>
+                        <Loader2 className="w-3 h-3 animate-spin" /> Thinking…
+                      </span>
+                    )}
                 </div>
               </div>
             ))}
