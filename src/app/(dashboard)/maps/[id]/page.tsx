@@ -59,14 +59,11 @@ export default function MapEditorPage() {
     return () => reset();
   }, [mapId]);
 
-  /* GSAP: once the editor frame mounts, fade the canvas in and let the
-     toolbar + panels settle in over it. No starfield — this sits over a
-     live interactive canvas, so motion is a one-time entrance only. */
   useEffect(() => {
     if (loading || error || !frameRef.current) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(".editor-canvas", { opacity: 0 }, { opacity: 1, duration: .6, ease: "power2.out" });
-      gsap.fromTo(".editor-chrome", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .5, stagger: .08, ease: "power3.out", delay: .15 });
+      gsap.fromTo(".editor-chrome", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .5, stagger: .08, ease: "power3.out", delay: .15, clearProps: "opacity,transform" });
     }, frameRef);
     return () => ctx.revert();
   }, [loading, error]);
@@ -101,17 +98,14 @@ export default function MapEditorPage() {
         boxShadow: "0 0 0 1px rgba(0,0,0,.4), 0 20px 60px -20px rgba(124,58,237,.25)",
       }}
     >
-      {/* live graph — untouched, just faded in once */}
       <div className="editor-canvas" style={{ position: "absolute", inset: 0 }}>
         <MapCanvas />
       </div>
 
-      {/* corner glow accents so the frame reads as premium without
-          touching the canvas interaction surface */}
       <div style={{ position: "absolute", top: 0, left: 0, width: 180, height: 180, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.12), transparent 70%)" }} />
       <div style={{ position: "absolute", bottom: 0, right: 0, width: 180, height: 180, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.08), transparent 70%)" }} />
 
-      <div className="editor-chrome">
+      <div className="editor-chrome" style={{ display: "contents" }}>
         <MapToolbar
           mapId={mapId}
           onAddNode={()    => setAddNodeOpen(true)}
@@ -119,8 +113,8 @@ export default function MapEditorPage() {
           onInvite={()     => setInviteOpen(true)}
         />
       </div>
-      <div className="editor-chrome"><NodeInfoPanel /></div>
-      <div className="editor-chrome"><AiTutorPanel /></div>
+      <div className="editor-chrome" style={{ display: "contents" }}><NodeInfoPanel /></div>
+      <div className="editor-chrome" style={{ display: "contents" }}><AiTutorPanel /></div>
 
       <CollabLayer mapId={mapId} />
 
