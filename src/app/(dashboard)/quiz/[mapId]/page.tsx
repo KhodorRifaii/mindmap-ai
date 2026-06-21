@@ -119,18 +119,23 @@ export default function QuizSessionPage() {
         } catch {}
 
         const res = await fetch(`/api/flashcards?mapId=${mapId}`);
-        const data = res.ok ? await res.json() : { flashcards: [] };
+        const data = res.ok ? await res.json().catch(() => ({ flashcards: [] })) : { flashcards: [] };
         let cards: Flashcard[] = data.flashcards ?? [];
 
         if (cards.length === 0) {
           if (!cancelled) setStatus("generating");
-          const gen = await fetch("/api/ai/generate-quiz", {
+          const gen = await fetch("/api/ai/quiz", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ mapId }),
+            body: JSON.stringify({ mapId, count: 10 }),
           });
-          const genData = await gen.json();
-          if (!gen.ok) throw new Error(genData.error ?? "Failed to generate quiz");
+          if (!gen.ok) {
+            const msg = gen.status === 404
+              ? "Quiz generator not found. Check the API route name."
+              : "Failed to generate quiz. Please try again.";
+            throw new Error(msg);
+          }
+          const genData = await gen.json().catch(() => ({ flashcards: [] }));
           cards = genData.flashcards ?? [];
         }
 
