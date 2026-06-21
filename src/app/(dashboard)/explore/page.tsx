@@ -9,7 +9,6 @@ import ExploreCard    from "@/components/explore/ExploreCard";
 import ExploreFilters from "@/components/explore/ExploreFilters";
 import Pagination     from "@/components/explore/Pagination";
 
-/* ─── seeded RNG + shared Three.js background ─────────────────────── */
 function makeRng(seed: number) {
   let s = seed;
   return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
@@ -26,7 +25,10 @@ function useExploreBackground(canvasRef: React.RefObject<HTMLCanvasElement | nul
     const W = () => canvas.clientWidth || 1;
     const H = () => canvas.clientHeight || 1;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+    } catch { inited.current = false; return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
     renderer.setClearColor(0x050410, 1);
@@ -81,7 +83,8 @@ function useExploreBackground(canvasRef: React.RefObject<HTMLCanvasElement | nul
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.22 }));
+    const pMat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.22 });
+    const parts = new THREE.Points(pGeo, pMat);
     scene.add(parts);
 
     let mx = 0, my = 0, tx = 0, ty = 0, angle = 0;
@@ -121,13 +124,13 @@ function useExploreBackground(canvasRef: React.RefObject<HTMLCanvasElement | nul
       window.removeEventListener("mousemove", onMouse);
       window.removeEventListener("resize", onResize);
       ro.disconnect();
-      renderer.dispose();
+      sGeo.dispose(); eGeo.dispose(); pGeo.dispose();
+      nMats.forEach((m) => m.dispose()); eMat.dispose(); pMat.dispose();
+      renderer.dispose(); renderer.forceContextLoss?.();
       inited.current = false;
     };
   }, [canvasRef]);
 }
-
-const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 
 export default function ExplorePage() {
   const router = useRouter();
@@ -141,16 +144,20 @@ export default function ExplorePage() {
   const [query,      setQuery]      = useState("");
   const [sort,       setSort]       = useState("popular");
   const [loading,    setLoading]    = useState(true);
+  const [forking,    setForking]    = useState<string | null>(null);
+  const [forkError,  setForkError]  = useState<string | null>(null);
 
   const fetchMaps = useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams({ q: query, sort, page: String(page) });
       const res  = await fetch(`/api/explore?${params}`);
-      const data = await res.json();
-      setMaps(data.maps ?? []);
-      setTotal(data.total ?? 0);
-      setTotalPages(data.totalPages ?? 1);
+      if (res.ok) {
+        const data = await res.json();
+        setMaps(data.maps ?? []);
+        setTotal(data.total ?? 0);
+        setTotalPages(data.totalPages ?? 1);
+      }
     } catch {}
     setLoading(false);
   }, [query, sort, page]);
@@ -159,19 +166,46 @@ export default function ExplorePage() {
   useEffect(() => { setPage(1); }, [query, sort]);
 
   useEffect(() => {
-    gsap.to(["#exp-head", "#exp-filters"], { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", delay: .05 });
+    const ctx = gsap.context(() => {
+      gsap.fromTo(["#exp-head", "#exp-filters"], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
+    });
+    return () => ctx.revert();
   }, []);
 
   useEffect(() => {
     if (loading) return;
-    gsap.fromTo("[data-explore-card]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5, stagger: .05, ease: "power3.out" });
-    gsap.fromTo("#exp-empty", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out" });
+    const ctx = gsap.context(() => {
+      gsap.fromTo("[data-explore-card]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5, stagger: .05, ease: "power3.out", clearProps: "opacity,transform" });
+      gsap.fromTo("#exp-empty", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out", clearProps: "opacity,transform" });
+    });
+    return () => ctx.revert();
   }, [loading, maps.length]);
 
   const handleFork = async (id: string) => {
-    const res  = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
-    const data = await res.json();
-    if (data.map && !data.alreadyForked) router.push(`/maps/${data.map.id}`);
+    if (forking) return;
+    setForking(id);
+    setForkError(null);
+    try {
+      const res = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
+      if (!res.ok) {
+        let msg = "Fork failed";
+        if (res.status === 404) msg = "Fork route not found";
+        else if (res.status === 400) msg = "You can't fork your own map";
+        else if (res.status === 401) msg = "Please sign in to fork maps";
+        try {
+          const body = await res.json();
+          if (body?.error) msg = body.error;
+        } catch {}
+        setForkError(msg);
+        return;
+      }
+      const data = await res.json();
+      if (data.map?.id) router.push(`/maps/${data.map.id}`);
+    } catch {
+      setForkError("Fork failed. Please try again.");
+    } finally {
+      setForking(null);
+    }
   };
 
   return (
@@ -180,8 +214,7 @@ export default function ExplorePage() {
 
       <div style={{ position: "relative", zIndex: 10, maxWidth: 1152, margin: "0 auto", padding: "2rem 1.5rem 3.5rem" }}>
 
-        {/* Header */}
-        <div id="exp-head" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: "1.5rem", opacity: 0, transform: "translateY(14px)" }}>
+        <div id="exp-head" style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: "1.5rem" }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: "rgba(139,92,246,.12)", border: "1px solid rgba(139,92,246,.2)", display: "flex", alignItems: "center", justifyContent: "center" }}>
             <Compass className="w-6 h-6" style={{ color: "#a78bfa" }} />
           </div>
@@ -196,12 +229,16 @@ export default function ExplorePage() {
           </div>
         </div>
 
-        {/* Filters */}
-        <div id="exp-filters" style={{ marginBottom: "1.75rem", opacity: 0, transform: "translateY(14px)" }}>
+        <div id="exp-filters" style={{ marginBottom: "1.75rem" }}>
           <ExploreFilters query={query} sort={sort} onQuery={setQuery} onSort={setSort} />
         </div>
 
-        {/* Content */}
+        {forkError && (
+          <div style={{ marginBottom: "1rem", padding: ".7rem 1rem", borderRadius: 10, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.25)", color: "#f87171", fontSize: ".8rem" }}>
+            {forkError}
+          </div>
+        )}
+
         {loading ? (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "6rem 0" }}>
             <Loader2 className="w-5 h-5 animate-spin" style={{ color: "rgba(167,139,250,.6)" }} />
