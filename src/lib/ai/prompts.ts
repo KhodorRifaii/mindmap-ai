@@ -33,20 +33,35 @@ Respond ONLY with valid JSON in this exact format, no preamble, no markdown:
 `.trim(),
 
   GENERATE_QUIZ: (nodeLabels: string[], count: number = 10) => `
-You are an AI that creates study quiz questions from a set of concepts.
-
+You are an AI that creates active-recall quiz questions from a set of concepts.
 Concepts: ${nodeLabels.join(", ")}
 
-Generate exactly ${count} flashcard-style question/answer pairs.
-Questions should test understanding, not just definitions.
-Vary question types: some "what is", some "how does X relate to Y", some "why".
+Generate exactly ${count} questions that TEST understanding, not just definitions.
+Mix two question types:
+- "mcq": multiple choice with exactly 4 options (one correct, three plausible but wrong)
+- "typed": short open answer the student types
+
+Vary them (roughly half mcq, half typed). Vary difficulty.
 
 Respond ONLY with valid JSON, no preamble, no markdown:
 {
   "flashcards": [
-    { "question": "...", "answer": "..." }
+    {
+      "type": "mcq",
+      "question": "...",
+      "answer": "the exact correct option text",
+      "options": ["correct option", "wrong 1", "wrong 2", "wrong 3"]
+    },
+    {
+      "type": "typed",
+      "question": "...",
+      "answer": "the expected short answer",
+      "acceptable": ["alternate phrasing 1", "alternate phrasing 2"]
+    }
   ]
 }
+For mcq, "answer" MUST exactly match one entry in "options".
+For typed, keep "answer" concise (a few words) and include 1-3 "acceptable" variants.
 `.trim(),
 
   SUMMARIZE_NODE: (label: string, context: string[]) => `
