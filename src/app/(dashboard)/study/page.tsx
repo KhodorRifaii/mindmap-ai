@@ -148,7 +148,10 @@ export default function StudyPage() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.fromTo(["#study-head", "#study-history"], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
+      const targets = ["#study-head", "#study-history"].filter((sel) => document.querySelector(sel));
+      if (targets.length) {
+        gsap.fromTo(targets, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
+      }
     });
     return () => ctx.revert();
   }, []);
@@ -156,7 +159,9 @@ export default function StudyPage() {
   useEffect(() => {
     if (loadingMaps) return;
     const ctx = gsap.context(() => {
-      gsap.fromTo("[data-map-card]", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, ease: "power3.out", clearProps: "opacity,transform" });
+      if (document.querySelector("[data-map-card]")) {
+        gsap.fromTo("[data-map-card]", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .5, stagger: .06, ease: "power3.out", clearProps: "opacity,transform" });
+      }
     });
     return () => ctx.revert();
   }, [loadingMaps, maps.length]);

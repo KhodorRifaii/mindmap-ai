@@ -167,7 +167,10 @@ export default function ExplorePage() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      gsap.fromTo(["#exp-head", "#exp-filters"], { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
+      const targets = ["#exp-head", "#exp-filters"].filter((sel) => document.querySelector(sel));
+      if (targets.length) {
+        gsap.fromTo(targets, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", clearProps: "opacity,transform" });
+      }
     });
     return () => ctx.revert();
   }, []);
@@ -175,8 +178,12 @@ export default function ExplorePage() {
   useEffect(() => {
     if (loading) return;
     const ctx = gsap.context(() => {
-      gsap.fromTo("[data-explore-card]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5, stagger: .05, ease: "power3.out", clearProps: "opacity,transform" });
-      gsap.fromTo("#exp-empty", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out", clearProps: "opacity,transform" });
+      if (document.querySelector("[data-explore-card]")) {
+        gsap.fromTo("[data-explore-card]", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: .5, stagger: .05, ease: "power3.out", clearProps: "opacity,transform" });
+      }
+      if (document.querySelector("#exp-empty")) {
+        gsap.fromTo("#exp-empty", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out", clearProps: "opacity,transform" });
+      }
     });
     return () => ctx.revert();
   }, [loading, maps.length]);
