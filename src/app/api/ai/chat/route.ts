@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { anthropic, MODEL, MAX_TOKENS } from "@/lib/ai/client";
 import { PROMPTS } from "@/lib/ai/prompts";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { messages, mapTitle, nodeLabels } = await request.json();
 
     const stream = await anthropic.messages.stream({
-      model:      MODEL,
+      model: MODEL,
       max_tokens: MAX_TOKENS,
-      system:     PROMPTS.TUTOR(mapTitle, nodeLabels ?? []),
+      system: PROMPTS.TUTOR(mapTitle, nodeLabels ?? []),
       messages,
     });
 

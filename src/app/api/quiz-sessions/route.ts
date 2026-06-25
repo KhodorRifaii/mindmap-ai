@@ -1,25 +1,24 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
 import { z } from "zod";
 
 const schema = z.object({
-  mapId:   z.string().uuid(),
-  score:   z.number().int().min(0),
-  total:   z.number().int().min(1),
+  mapId: z.string().uuid(),
+  score: z.number().int().min(0),
+  total: z.number().int().min(1),
   answers: z.array(z.object({
     flashcardId: z.string().uuid(),
-    isCorrect:   z.boolean(),
+    isCorrect: z.boolean(),
   })),
 });
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body   = await request.json();
+    const body = await request.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
@@ -34,7 +33,7 @@ export async function POST(request: Request) {
         answers: {
           create: answers.map((a) => ({
             flashcardId: a.flashcardId,
-            isCorrect:   a.isCorrect,
+            isCorrect: a.isCorrect,
           })),
         },
       },

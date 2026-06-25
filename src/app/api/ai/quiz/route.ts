@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
 import { anthropic, MODEL, MAX_TOKENS } from "@/lib/ai/client";
 import { PROMPTS } from "@/lib/ai/prompts";
@@ -11,8 +11,7 @@ interface QuizResponse {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { mapId, count = 10 } = await request.json();
@@ -29,12 +28,12 @@ export async function POST(request: Request) {
     }
 
     const response = await anthropic.messages.create({
-      model:      MODEL,
+      model: MODEL,
       max_tokens: MAX_TOKENS,
-      messages:   [{ role: "user", content: PROMPTS.GENERATE_QUIZ(nodeLabels, count) }],
+      messages: [{ role: "user", content: PROMPTS.GENERATE_QUIZ(nodeLabels, count) }],
     });
 
-    const raw    = response.content[0].type === "text" ? response.content[0].text : "";
+    const raw = response.content[0].type === "text" ? response.content[0].text : "";
     const parsed = parseAiJson<QuizResponse>(raw);
     if (!parsed) return NextResponse.json({ error: "AI parsing failed" }, { status: 500 });
 
