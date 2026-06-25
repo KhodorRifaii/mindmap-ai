@@ -13,7 +13,7 @@ const MUTED = "#6b7280";
 const VIOLET = "#7c3aed";
 const CYAN = "#22d3ee";
 
-function PressRow({ children, onPress, danger }: any) {
+function PressRow({ children, onPress }: any) {
   const s = useRef(new Animated.Value(1)).current;
   return (
     <Pressable
@@ -46,9 +46,9 @@ export default function SettingsScreen() {
   };
 
   const account = [
-    { icon: User, label: "Profile", sub: name, tint: VIOLET },
-    { icon: Bell, label: "Notifications", sub: "Study reminders on", tint: CYAN },
-    { icon: Shield, label: "Privacy & data", sub: "End-to-end encrypted", tint: "#34d399" },
+    { icon: User, label: "Profile", sub: name, tint: VIOLET, onPress: () => router.push("/profile") },
+    { icon: Bell, label: "Notifications", sub: "Study reminders on", tint: CYAN, onPress: undefined },
+    { icon: Shield, label: "Privacy & data", sub: "End-to-end encrypted", tint: "#34d399", onPress: undefined },
   ];
 
   return (
@@ -100,8 +100,8 @@ export default function SettingsScreen() {
         ACCOUNT
       </Text>
       <View style={{ borderRadius: 18, borderWidth: 1, borderColor: BORDER, backgroundColor: CARD, overflow: "hidden", marginBottom: 28 }}>
-        {account.map(({ icon: Icon, label, sub, tint }, i) => (
-          <PressRow key={label}>
+        {account.map(({ icon: Icon, label, sub, tint, onPress }, i) => (
+          <PressRow key={label} onPress={onPress}>
             <View style={{
               flexDirection: "row", alignItems: "center", gap: 13, padding: 15,
               borderTopWidth: i === 0 ? 0 : 1, borderTopColor: BORDER,
@@ -123,7 +123,7 @@ export default function SettingsScreen() {
         ))}
       </View>
 
-      <PressRow onPress={signOut} danger>
+      <PressRow onPress={signOut}>
         <View style={{
           flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
           backgroundColor: "#1a0c0c", borderRadius: 16, borderWidth: 1, borderColor: "#7f1d1d55", padding: 16,
