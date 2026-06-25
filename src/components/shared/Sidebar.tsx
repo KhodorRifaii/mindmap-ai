@@ -118,11 +118,6 @@ export default function Sidebar() {
           </div>
         ))}
       </nav>
-
-      {/* footer */}
-      <div className="px-5 py-4" style={{ borderTop: "1px solid rgba(139,92,246,0.14)" }}>
-        <p className="text-xs" style={{ color: "rgba(167,139,250,.4)" }}>Powered by Claude AI</p>
-      </div>
     </aside>
   );
 }

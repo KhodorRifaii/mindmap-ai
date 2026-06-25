@@ -17,12 +17,44 @@ const ROUTE_TITLES: Record<string, string> = {
   settings: "Settings",
 };
 
-// demo notifications — wire to a real source later
 const NOTES = [
   { id: 1, text: "Your photosynthesis quiz is ready", time: "2m ago", unread: true },
   { id: 2, text: "Map “Software Engineer notes” generated", time: "1h ago", unread: true },
   { id: 3, text: "Weekly study summary available", time: "1d ago", unread: false },
 ];
+
+function Avatar({ src, initials, size = 28 }: { src?: string | null; initials: string; size?: number }) {
+  const [errored, setErrored] = useState(false);
+  const showImg = src && !errored;
+
+  if (showImg) {
+    return (
+      <img
+        src={src}
+        alt={initials}
+        onError={() => setErrored(true)}
+        style={{
+          width: size, height: size, borderRadius: "50%", objectFit: "cover",
+          border: "1px solid rgba(139,92,246,.3)",
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className="rounded-full flex items-center justify-center font-semibold"
+      style={{
+        width: size, height: size,
+        background: "linear-gradient(120deg,#a78bfa,#22d3ee)",
+        color: "#0a0118",
+        fontSize: size * 0.4,
+      }}
+    >
+      {initials}
+    </div>
+  );
+}
 
 export default function Navbar({ user }: { user: User }) {
   const { signOut } = useAuth();
@@ -30,22 +62,22 @@ export default function Navbar({ user }: { user: User }) {
   const pathname = usePathname();
 
   const name = user.user_metadata?.full_name ?? user.email ?? "User";
+  const avatarUrl = user.user_metadata?.avatar_url ?? user.user_metadata?.picture ?? null;
   const initials = name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
 
   const seg = pathname.split("/").filter(Boolean)[0] ?? "dashboard";
   const title = ROUTE_TITLES[seg] ?? "MindMap AI";
 
-  const [menuOpen,  setMenuOpen]  = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [query,     setQuery]     = useState("");
+  const [query, setQuery] = useState("");
   const unread = NOTES.filter((n) => n.unread).length;
 
-  const menuRef  = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
-  const menuPanel  = useRef<HTMLDivElement>(null);
+  const menuPanel = useRef<HTMLDivElement>(null);
   const notifPanel = useRef<HTMLDivElement>(null);
 
-  // close on outside click
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
@@ -55,7 +87,6 @@ export default function Navbar({ user }: { user: User }) {
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
 
-  // GSAP dropdown entrances
   useEffect(() => {
     if (menuOpen && menuPanel.current)
       gsap.fromTo(menuPanel.current, { opacity: 0, y: -8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: "power2.out" });
@@ -92,14 +123,11 @@ export default function Navbar({ user }: { user: User }) {
     >
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(255,255,255,0.03), transparent 60%)" }} />
 
-      {/* LEFT: breadcrumb */}
       <div className="flex items-center gap-2" style={{ position: "relative" }}>
         <span className="text-sm font-semibold" style={{ color: "#f0ebff" }}>{title}</span>
       </div>
 
-      {/* RIGHT */}
       <div className="flex items-center gap-3" style={{ position: "relative" }}>
-        {/* search */}
         <form onSubmit={onSearch} className="hidden md:flex items-center gap-2 rounded-lg px-3 py-1.5"
           style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.12)" }}>
           <Search className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)" }} />
@@ -112,7 +140,6 @@ export default function Navbar({ user }: { user: User }) {
           />
         </form>
 
-        {/* notifications */}
         <div ref={notifRef} style={{ position: "relative" }}>
           <button
             onClick={() => { setNotifOpen((o) => !o); setMenuOpen(false); }}
@@ -149,29 +176,28 @@ export default function Navbar({ user }: { user: User }) {
           )}
         </div>
 
-        {/* avatar + dropdown */}
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             onClick={() => { setMenuOpen((o) => !o); setNotifOpen(false); }}
             className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 transition-colors"
             style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.12)" }}
           >
-            <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold"
-              style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118" }}>
-              {initials}
-            </div>
+            <Avatar src={avatarUrl} initials={initials} size={28} />
             <span className="text-sm hidden sm:block" style={{ color: "rgba(196,181,253,.6)" }}>{name}</span>
             <ChevronDown className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)" }} />
           </button>
 
           {menuOpen && (
             <div ref={menuPanel} style={{ ...panelStyle, width: 220 }}>
-              <div className="px-4 py-3" style={{ borderBottom: "1px solid rgba(139,92,246,.14)" }}>
-                <p className="text-sm font-semibold truncate" style={{ color: "#f0ebff" }}>{name}</p>
-                <p className="text-xs truncate" style={{ color: "rgba(196,181,253,.45)" }}>{user.email}</p>
+              <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: "1px solid rgba(139,92,246,.14)" }}>
+                <Avatar src={avatarUrl} initials={initials} size={36} />
+                <div style={{ minWidth: 0 }}>
+                  <p className="text-sm font-semibold truncate" style={{ color: "#f0ebff" }}>{name}</p>
+                  <p className="text-xs truncate" style={{ color: "rgba(196,181,253,.45)" }}>{user.email}</p>
+                </div>
               </div>
               <div className="py-1">
-                <MenuItem icon={UserIcon} label="Profile"  onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
+                <MenuItem icon={UserIcon} label="Profile" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
                 <MenuItem icon={Settings} label="Settings" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
               </div>
               <div className="py-1" style={{ borderTop: "1px solid rgba(139,92,246,.14)" }}>
