@@ -82,8 +82,14 @@ export default function MapsScreen() {
 
   const load = async () => {
     setLoading(true);
-    try { const d = await getMaps(); setMaps(d.maps ?? []); } catch {}
-    setLoading(false);
+    try {
+      const d = await getMaps();
+      setMaps(d.maps ?? []);
+    } catch (e) {
+      console.error("Failed to load maps:", e);
+    } finally {
+      setLoading(false);
+    }
   };
   useEffect(() => { load(); }, []);
 
@@ -166,7 +172,12 @@ export default function MapsScreen() {
         )}
         ListEmptyComponent={
           loading ? (
-            <><SkeletonCard /><SkeletonCard /><SkeletonCard /><SkeletonCard /></>
+            <View>
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </View>
           ) : (
             <View style={{ alignItems: "center", marginTop: 48, paddingHorizontal: 24 }}>
               <View style={{
