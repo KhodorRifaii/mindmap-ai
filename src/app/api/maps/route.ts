@@ -1,18 +1,17 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
 import { z } from "zod";
 
 const createMapSchema = z.object({
-  title:       z.string().min(1).max(100),
+  title: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  isPublic:    z.boolean().default(false),
+  isPublic: z.boolean().default(false),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const maps = await prisma.map.findMany({
@@ -38,11 +37,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body   = await request.json();
+    const body = await request.json();
     const parsed = createMapSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -52,9 +50,9 @@ export async function POST(request: Request) {
       where: { id: user.id },
       update: {},
       create: {
-        id:        user.id,
-        email:     user.email ?? `${user.id}@placeholder.local`,
-        name:      user.user_metadata?.full_name ?? null,
+        id: user.id,
+        email: user.email ?? `${user.id}@placeholder.local`,
+        name: user.user_metadata?.full_name ?? null,
         avatarUrl: user.user_metadata?.avatar_url ?? null,
       },
     });
