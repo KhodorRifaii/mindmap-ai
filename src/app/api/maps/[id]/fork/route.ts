@@ -13,8 +13,6 @@ export async function POST(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Ensure this user exists in our users table (FK target for maps.ownerId).
-    // New Supabase auth accounts may not have a row here yet.
     await prisma.user.upsert({
       where: { id: user.id },
       update: {},
@@ -45,21 +43,24 @@ export async function POST(
       return NextResponse.json({ map: existing, alreadyForked: true });
     }
 
-    const forked = await prisma.$transaction(async (tx) => {
-      const map = await tx.map.create({
-        data: {
-          title: `${source.title} (fork)`,
-          description: source.description ?? undefined,
-          isPublic: false,
-          forkOf: source.id,
-          ownerId: user.id,
-        },
-      });
-
-      const nodeIdMap = new Map<string, string>();
-      for (const n of source.nodes) {
-        const newNode = await tx.node.create({
+    const forked = await prisma.$transaction(
+      async (tx) => {
+        const map = await tx.map.create({
           data: {
+            title: `${source.title} (fork)`,
+            description: source.description ?? undefined,
+            isPublic: false,
+            forkOf: source.id,
+            ownerId: user.id,
+          },
+        });
+
+        const nodeIdMap = new Map<string, string>();
+        const newNodes = source.nodes.map((n) => {
+          const newId = crypto.randomUUID();
+          nodeIdMap.set(n.id, newId);
+          return {
+            id: newId,
             mapId: map.id,
             label: n.label,
             summary: n.summary ?? undefined,
@@ -68,28 +69,36 @@ export async function POST(
             positionZ: n.positionZ,
             color: n.color ?? undefined,
             aiGenerated: n.aiGenerated,
-          },
+          };
         });
-        nodeIdMap.set(n.id, newNode.id);
-      }
 
-      for (const e of source.edges) {
-        const src = nodeIdMap.get(e.sourceNodeId);
-        const tgt = nodeIdMap.get(e.targetNodeId);
-        if (!src || !tgt) continue;
-        await tx.edge.create({
-          data: {
-            mapId: map.id,
-            sourceNodeId: src,
-            targetNodeId: tgt,
-            label: e.label ?? undefined,
-            aiGenerated: e.aiGenerated,
-          },
-        });
-      }
+        if (newNodes.length) {
+          await tx.node.createMany({ data: newNodes });
+        }
 
-      return map;
-    });
+        const newEdges = source.edges
+          .map((e) => {
+            const src = nodeIdMap.get(e.sourceNodeId);
+            const tgt = nodeIdMap.get(e.targetNodeId);
+            if (!src || !tgt) return null;
+            return {
+              mapId: map.id,
+              sourceNodeId: src,
+              targetNodeId: tgt,
+              label: e.label ?? undefined,
+              aiGenerated: e.aiGenerated,
+            };
+          })
+          .filter(Boolean) as any[];
+
+        if (newEdges.length) {
+          await tx.edge.createMany({ data: newEdges });
+        }
+
+        return map;
+      },
+      { timeout: 15000 }
+    );
 
     return NextResponse.json({ map: forked }, { status: 201 });
   } catch (err: any) {
