@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Anton } from "next/font/google";
+import MoleculeLogo from "@/components/MoleculeLogo";
 import * as THREE from "three";
 import { gsap } from "gsap";
 
@@ -191,7 +192,8 @@ export default function LandingPage() {
       .to("#mm-h1-l2", { opacity: 1, y: 0, duration: 1.1, ease: "power4.out" }, "-=0.85")
       .to("#mm-sub", { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" }, "-=0.7")
       .to("#mm-ctas", { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" }, "-=0.6")
-      .to("#mm-scroll", { opacity: 1, duration: 0.8, ease: "power2.out" }, "-=0.3");
+      .to("#mm-scroll", { opacity: 1, duration: 0.8, ease: "power2.out" }, "-=0.3")
+      .to("#mm-hero-mol", { opacity: 1, duration: 1.2, ease: "power2.out" }, "-=1.2");
 
     gsap.to(edgeMat, { opacity: 0.3, duration: 1.8, yoyo: true, repeat: -1, ease: "sine.inOut" });
     gsap.to("#mm-scroll-dot", { y: 8, duration: 1.1, yoyo: true, repeat: -1, ease: "sine.inOut" });
@@ -238,9 +240,14 @@ export default function LandingPage() {
         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }}
       />
 
+      <div id="mm-hero-mol" className="pointer-events-none absolute right-[6vw] top-1/2 z-[6] hidden -translate-y-1/2 opacity-0 lg:block">
+        <MoleculeLogo size={460} interactive spin />
+      </div>
+
       <div className="relative z-10 flex h-full flex-col">
         <header className="flex items-center justify-between px-7 pt-7 sm:px-12">
-          <span id="mm-logo" className="text-[15px] font-extrabold tracking-[-0.04em] text-[#ede9fe] opacity-0">
+          <span id="mm-logo" className="flex items-center gap-2.5 text-[15px] font-extrabold tracking-[-0.04em] text-[#ede9fe] opacity-0">
+            <MoleculeLogo size={32} spin />
             MINDMAP<span className="text-violet-400">·AI</span>
           </span>
           <Link
