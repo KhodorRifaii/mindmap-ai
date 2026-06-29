@@ -2,31 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Anton } from "next/font/google";
 import {
-  LayoutDashboard, Map, BookOpen, History, Globe, BarChart2, Settings, Sparkles,
+  LayoutDashboard, Map, BookOpen, History, Globe, BarChart2, Settings,
 } from "lucide-react";
+import MoleculeLogo from "@/components/MoleculeLogo";
+
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 const sections = [
   {
     title: null,
     links: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/maps",      label: "My Maps",   icon: Map },
+      { href: "/maps", label: "My Maps", icon: Map },
     ],
   },
   {
     title: "Learn",
     links: [
-      { href: "/study",        label: "Study",        icon: BookOpen },
+      { href: "/study", label: "Study", icon: BookOpen },
       { href: "/quiz/history", label: "Quiz History", icon: History },
-      { href: "/explore",      label: "Explore",      icon: Globe },
+      { href: "/explore", label: "Explore", icon: Globe },
     ],
   },
   {
     title: "Insights",
     links: [
       { href: "/analytics", label: "Analytics", icon: BarChart2 },
-      { href: "/settings",  label: "Settings",  icon: Settings },
+      { href: "/settings", label: "Settings", icon: Settings },
     ],
   },
 ];
@@ -41,35 +45,32 @@ export default function Sidebar() {
     <aside
       className="hidden md:flex flex-col w-56 shrink-0"
       style={{
-        background: "rgba(5,4,16,0.55)",
+        background: "rgba(4,3,8,0.6)",
         borderRight: "1px solid rgba(139,92,246,0.14)",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
         position: "relative",
         zIndex: 20,
       }}
     >
-      {/* brand */}
       <div
-        className="flex items-center gap-2 px-5 py-4"
+        className="flex items-center gap-2.5 px-5 py-3.5"
         style={{ borderBottom: "1px solid rgba(139,92,246,0.14)" }}
       >
-        <Sparkles className="w-5 h-5" style={{ color: "#a78bfa" }} />
+        <MoleculeLogo size={30} spin />
         <span
-          className="font-semibold text-sm"
+          className={anton.className}
           style={{
-            background: "linear-gradient(120deg,#a78bfa,#22d3ee)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-            letterSpacing: "-.01em",
+            fontSize: "1rem",
+            letterSpacing: "0.01em",
+            textTransform: "uppercase",
+            color: "#f0ebff",
           }}
         >
-          MindMap AI
+          MINDMAP<span style={{ color: "#a78bfa" }}>·AI</span>
         </span>
       </div>
 
-      {/* nav */}
       <nav className="flex-1 px-3 py-4" style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto" }}>
         {sections.map((section, si) => (
           <div key={si} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -118,6 +119,13 @@ export default function Sidebar() {
           </div>
         ))}
       </nav>
+
+      <div
+        className="px-5 py-3"
+        style={{ borderTop: "1px solid rgba(139,92,246,0.1)", fontSize: ".62rem", color: "rgba(139,92,246,.3)", letterSpacing: ".05em" }}
+      >
+        v1.0.0 · MindMap AI
+      </div>
     </aside>
   );
 }

@@ -3,9 +3,12 @@
 import { useState, useRef, useEffect } from "react";
 import type { User } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
+import { Anton } from "next/font/google";
 import { gsap } from "gsap";
-import { LogOut, Bell, Search, Settings, UserIcon, ChevronDown, Check } from "lucide-react";
+import { LogOut, Bell, Search, Settings, UserIcon, ChevronDown } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 const ROUTE_TITLES: Record<string, string> = {
   dashboard: "Dashboard",
@@ -104,19 +107,19 @@ export default function Navbar({ user }: { user: User }) {
 
   const panelStyle: React.CSSProperties = {
     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 260,
-    background: "rgba(10,5,24,0.96)", border: "1px solid rgba(139,92,246,.2)",
+    background: "rgba(8,4,18,0.97)", border: "1px solid rgba(139,92,246,.2)",
     borderRadius: 14, boxShadow: "0 24px 50px -20px rgba(124,58,237,.4)",
-    overflow: "hidden", zIndex: 50, backdropFilter: "blur(14px)",
+    overflow: "hidden", zIndex: 50, backdropFilter: "blur(16px)",
   };
 
   return (
     <header
       className="h-14 flex items-center justify-between px-6 shrink-0"
       style={{
-        background: "rgba(5,4,16,0.55)",
+        background: "rgba(4,3,8,0.6)",
         borderBottom: "1px solid rgba(139,92,246,0.14)",
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
         position: "relative",
         zIndex: 20,
       }}
@@ -124,7 +127,12 @@ export default function Navbar({ user }: { user: User }) {
       <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(255,255,255,0.03), transparent 60%)" }} />
 
       <div className="flex items-center gap-2" style={{ position: "relative" }}>
-        <span className="text-sm font-semibold" style={{ color: "#f0ebff" }}>{title}</span>
+        <span
+          className={anton.className}
+          style={{ fontSize: "1.05rem", textTransform: "uppercase", letterSpacing: "0.01em", color: "#f0ebff" }}
+        >
+          {title}
+        </span>
       </div>
 
       <div className="flex items-center gap-3" style={{ position: "relative" }}>
