@@ -2,10 +2,13 @@
 
 import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Anton } from "next/font/google";
 import { gsap } from "gsap";
 import * as THREE from "three";
 import { Loader2, GitFork, ArrowLeft, Globe } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 function makeRng(seed: number) {
   let s = seed;
@@ -26,20 +29,20 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
-    renderer.setClearColor(0x050410, 1);
+    renderer.setClearColor(0x040308, 1);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x050410, 0.034);
+    scene.fog = new THREE.FogExp2(0x040308, 0.028);
     const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 500);
-    camera.position.set(0, 0, 19);
+    camera.position.set(4, 0, 19);
 
     const rand = makeRng(41);
-    const N = 38;
+    const N = 50;
     const nPos: THREE.Vector3[] = [];
     const nPh: number[] = [];
     const nMats: THREE.MeshBasicMaterial[] = [];
     const nMeshes: THREE.Mesh[] = [];
-    const sGeo = new THREE.SphereGeometry(0.07, 8, 8);
+    const sGeo = new THREE.SphereGeometry(0.08, 8, 8);
 
     for (let i = 0; i < N; i++) {
       const theta = rand() * Math.PI * 2;
@@ -51,14 +54,32 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
         r * Math.cos(phi),
       ));
       nPh.push(rand() * Math.PI * 2);
-      const col = new THREE.Color().setHSL(0.72 - (i / N) * 0.18, 0.75, 0.62);
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4 });
+      const col = new THREE.Color().setHSL(0.72 - (i / N) * 0.18, 0.8, 0.66);
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 });
       nMats.push(mat);
       const m = new THREE.Mesh(sGeo, mat);
       m.position.copy(nPos[i]);
       scene.add(m);
       nMeshes.push(m);
     }
+
+    const spTex = (() => {
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const g = c.getContext("2d")!;
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(167,139,250,1)");
+      gr.addColorStop(0.35, "rgba(109,40,217,.35)");
+      gr.addColorStop(1, "rgba(34,211,238,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    nPos.forEach(p => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, opacity: 0.34, depthWrite: false }));
+      s.position.copy(p);
+      const sc = 0.5 + rand() * 0.9;
+      s.scale.set(sc, sc, 1);
+      scene.add(s);
+    });
 
     const ePts: number[] = [];
     for (let i = 0; i < N; i++)
@@ -67,18 +88,18 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
           ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
     const eGeo = new THREE.BufferGeometry();
     eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
-    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.06 });
+    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.14 });
     scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    const pPos = new Float32Array(320 * 3);
-    for (let i = 0; i < 320; i++) {
+    const pPos = new Float32Array(340 * 3);
+    for (let i = 0; i < 340; i++) {
       pPos[i * 3] = (rand() - 0.5) * 44;
       pPos[i * 3 + 1] = (rand() - 0.5) * 44;
       pPos[i * 3 + 2] = (rand() - 0.5) * 44;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.04, transparent: true, opacity: 0.2 }));
+    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.26 }));
     scene.add(parts);
 
     const clock = new THREE.Clock();
@@ -86,12 +107,12 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = clock.getElapsedTime();
-      angle += 0.0007;
+      angle += 0.0008;
       scene.rotation.y = angle;
       scene.rotation.x = Math.sin(angle * 0.3) * 0.06;
       nMeshes.forEach((m, i) => {
-        m.scale.setScalar(1 + 0.13 * Math.sin(t * 0.8 + nPh[i]));
-        nMats[i].opacity = 0.28 + 0.2 * Math.sin(t * 0.7 + nPh[i]);
+        m.scale.setScalar(1 + 0.14 * Math.sin(t * 0.8 + nPh[i]));
+        nMats[i].opacity = 0.4 + 0.3 * Math.sin(t * 0.7 + nPh[i]);
       });
       parts.rotation.y = t * 0.005;
       camera.lookAt(0, 0, 0);
@@ -108,17 +129,18 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
       ro.disconnect();
+      gsap.killTweensOf("*");
       renderer.dispose();
       inited.current = false;
     };
   }, [canvasRef]);
 }
 
-const border = "rgba(139,92,246,.14)";
+const border = "rgba(139,92,246,.16)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  borderRadius: 16, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)",
-  backdropFilter: "blur(8px)", padding: "1.5rem", position: "relative", overflow: "hidden",
+  borderRadius: 18, border: `1px solid ${border}`, background: "rgba(255,255,255,.05)",
+  backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", padding: "1.5rem", position: "relative", overflow: "hidden",
 };
 
 export default function PublicMapPage() {
@@ -127,10 +149,10 @@ export default function PublicMapPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   usePublicMapBackground(canvasRef);
 
-  const [map,     setMap]     = useState<any>(null);
+  const [map, setMap] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [forking, setForking] = useState(false);
-  const [forked,  setForked]  = useState(false);
+  const [forked, setForked] = useState(false);
 
   useEffect(() => {
     fetch(`/api/maps/${id}`)
@@ -148,7 +170,7 @@ export default function PublicMapPage() {
 
   const handleFork = async () => {
     setForking(true);
-    const res  = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
+    const res = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
     const data = await res.json();
     setForking(false);
     if (data.map) {
@@ -158,13 +180,13 @@ export default function PublicMapPage() {
   };
 
   if (loading) return (
-    <div style={{ minHeight: "100%", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ minHeight: "100%", background: "#040308", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Loader2 className="w-5 h-5 animate-spin" style={{ color: "rgba(167,139,250,.6)" }} />
     </div>
   );
 
   if (!map) return (
-    <div style={{ minHeight: "100%", background: "#050410", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ minHeight: "100%", background: "#040308", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <span style={{ fontSize: ".85rem", color: "rgba(196,181,253,.45)" }}>Map not found.</span>
     </div>
   );
@@ -190,8 +212,12 @@ export default function PublicMapPage() {
   );
 
   return (
-    <div style={{ minHeight: "100%", background: "#050410", position: "relative", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif" }}>
-      <canvas ref={canvasRef} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }} />
+    <div className="relative min-h-full bg-[#040308] font-sans">
+      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
+
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
       <div style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", padding: "2rem 1.5rem 3.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
 
@@ -200,17 +226,16 @@ export default function PublicMapPage() {
           <ArrowLeft className="w-4 h-4" /> Back to explore
         </button>
 
-        {/* Hero */}
         <div id="pm-hero" style={{ ...cardStyle, opacity: 0 }}>
           <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <Globe className="w-4 h-4" style={{ color: "rgba(167,139,250,.6)" }} />
                 <span style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", textTransform: "uppercase", letterSpacing: ".06em" }}>Public map</span>
               </div>
-              <h1 style={{ fontSize: "1.4rem", fontWeight: 800, letterSpacing: "-.03em", color: "#f0ebff" }}>{map.title}</h1>
+              <h1 className={anton.className} style={{ fontSize: "clamp(1.6rem,3.5vw,2.6rem)", textTransform: "uppercase", letterSpacing: "-.01em", lineHeight: 1, color: "#f4f0ff" }}>{map.title}</h1>
               {map.description && (
-                <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 8, lineHeight: 1.6 }}>{map.description}</p>
+                <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 12, lineHeight: 1.6 }}>{map.description}</p>
               )}
             </div>
             {forkBtn(forked ? "Forked! Redirecting…" : "Fork this map")}
@@ -233,13 +258,12 @@ export default function PublicMapPage() {
           </div>
         </div>
 
-        {/* Concepts */}
         <div>
           <h2 id="pm-concepts-title" style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff", marginBottom: 12, opacity: 0 }}>Concepts in this map</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 8 }}>
             {(map.nodes ?? []).map((node: any) => (
               <div key={node.id} data-concept
-                style={{ opacity: 0, borderRadius: 12, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", backdropFilter: "blur(8px)", padding: "0.85rem", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                style={{ opacity: 0, borderRadius: 14, border: `1px solid ${border}`, background: "rgba(255,255,255,.05)", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", padding: "0.85rem", display: "flex", alignItems: "flex-start", gap: 10 }}>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: gradient, marginTop: 6, flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: ".82rem", fontWeight: 600, color: "#f0ebff" }}>{node.label}</p>
@@ -254,7 +278,6 @@ export default function PublicMapPage() {
           </div>
         </div>
 
-        {/* CTA */}
         {(map.nodes ?? []).length > 0 && (
           <div id="pm-cta" style={{ ...cardStyle, opacity: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
             <div>

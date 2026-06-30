@@ -117,6 +117,9 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+:root[data-theme="light"] { /* light color values */ }
+:root[data-density="compact"] { /* tighter spacing tokens */ }
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
