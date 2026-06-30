@@ -13,11 +13,11 @@ const toggles: Toggle[] = [
   { id: "weekly_report",  label: "Weekly study report",   desc: "Your progress summary every Monday morning",    default: false },
 ];
 
-const border = "rgba(139,92,246,.14)";
+const border = "rgba(139,92,246,.16)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.03)", border: `1px solid ${border}`, borderRadius: 16,
-  padding: "1.5rem", backdropFilter: "blur(8px)", position: "relative", overflow: "hidden",
+  background: "rgba(255,255,255,0.05)", border: `1px solid ${border}`, borderRadius: 18,
+  padding: "1.5rem", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", position: "relative", overflow: "hidden",
   transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
 };
 
@@ -36,7 +36,7 @@ export default function NotificationsSettingsPage() {
 
   return (
     <div id="ntf-0" style={cardStyle}
-      onMouseEnter={(e) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.32)", duration: .25 })}
+      onMouseEnter={(e) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.34)", duration: .25 })}
       onMouseLeave={(e) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 })}>
       <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Email &amp; push notifications</h2>
       <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Choose what you want to be notified about.</p>

@@ -15,12 +15,12 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-const border   = "rgba(139,92,246,.14)";
-const fieldBg  = "rgba(255,255,255,.03)";
+const border   = "rgba(139,92,246,.16)";
+const fieldBg  = "rgba(255,255,255,.05)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.03)", border: `1px solid ${border}`, borderRadius: 16,
-  padding: "1.5rem", backdropFilter: "blur(8px)", position: "relative", overflow: "hidden",
+  background: "rgba(255,255,255,0.05)", border: `1px solid ${border}`, borderRadius: 18,
+  padding: "1.5rem", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", position: "relative", overflow: "hidden",
   transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
 };
 const fieldStyle: React.CSSProperties = {
@@ -35,7 +35,7 @@ const focus = {
   onBlur:  (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; },
 };
 const cardHover = {
-  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.32)", duration: .25 }),
+  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.34)", duration: .25 }),
   onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 }),
 };
 

@@ -3,15 +3,18 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { User, Lock, Bell, Trash2, Palette } from "lucide-react";
 
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
+
 const tabs = [
-  { href: "/settings",               label: "Profile",       icon: User    },
-  { href: "/settings/security",      label: "Security",      icon: Lock    },
-  { href: "/settings/notifications", label: "Notifications", icon: Bell    },
-  { href: "/settings/appearance",    label: "Appearance",    icon: Palette },
-  { href: "/settings/danger",        label: "Danger zone",   icon: Trash2  },
+  { href: "/settings", label: "Profile", icon: User },
+  { href: "/settings/security", label: "Security", icon: Lock },
+  { href: "/settings/notifications", label: "Notifications", icon: Bell },
+  { href: "/settings/appearance", label: "Appearance", icon: Palette },
+  { href: "/settings/danger", label: "Danger zone", icon: Trash2 },
 ];
 
 function makeRng(seed: number) {
@@ -19,12 +22,6 @@ function makeRng(seed: number) {
   return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
 }
 
-/**
- * ONE Three.js context for the whole settings section. A separate canvas
- * per page would spawn five WebGL contexts and the browser would start
- * dropping them — so it lives here in the layout, behind every page.
- * Tuned quieter than the dashboard so it doesn't compete with the forms.
- */
 function useSettingsBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
   const inited = useRef(false);
   useEffect(() => {
@@ -39,20 +36,20 @@ function useSettingsBackground(canvasRef: React.RefObject<HTMLCanvasElement | nu
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
-    renderer.setClearColor(0x050410, 1);
+    renderer.setClearColor(0x040308, 1);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x050410, 0.04);
+    scene.fog = new THREE.FogExp2(0x040308, 0.034);
     const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 500);
-    camera.position.set(0, 0, 20);
+    camera.position.set(4, 0, 20);
 
     const rand = makeRng(29);
-    const N = 38;
+    const N = 48;
     const nPos: THREE.Vector3[] = [];
     const nPh: number[] = [];
     const nMats: THREE.MeshBasicMaterial[] = [];
     const nMeshes: THREE.Mesh[] = [];
-    const sGeo = new THREE.SphereGeometry(0.07, 8, 8);
+    const sGeo = new THREE.SphereGeometry(0.08, 8, 8);
 
     for (let i = 0; i < N; i++) {
       const theta = rand() * Math.PI * 2;
@@ -64,14 +61,32 @@ function useSettingsBackground(canvasRef: React.RefObject<HTMLCanvasElement | nu
         r * Math.cos(phi),
       ));
       nPh.push(rand() * Math.PI * 2);
-      const col = new THREE.Color().setHSL(0.72 - (i / N) * 0.18, 0.7, 0.6);
-      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.4 });
+      const col = new THREE.Color().setHSL(0.72 - (i / N) * 0.18, 0.8, 0.65);
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7 });
       nMats.push(mat);
       const m = new THREE.Mesh(sGeo, mat);
       m.position.copy(nPos[i]);
       scene.add(m);
       nMeshes.push(m);
     }
+
+    const spTex = (() => {
+      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+      const g = c.getContext("2d")!;
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(167,139,250,1)");
+      gr.addColorStop(0.35, "rgba(109,40,217,.35)");
+      gr.addColorStop(1, "rgba(34,211,238,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    nPos.forEach(p => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, opacity: 0.3, depthWrite: false }));
+      s.position.copy(p);
+      const sc = 0.5 + rand() * 0.9;
+      s.scale.set(sc, sc, 1);
+      scene.add(s);
+    });
 
     const ePts: number[] = [];
     for (let i = 0; i < N; i++)
@@ -80,18 +95,18 @@ function useSettingsBackground(canvasRef: React.RefObject<HTMLCanvasElement | nu
           ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
     const eGeo = new THREE.BufferGeometry();
     eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
-    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.05 });
+    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.12 });
     scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    const pPos = new Float32Array(300 * 3);
-    for (let i = 0; i < 300; i++) {
+    const pPos = new Float32Array(320 * 3);
+    for (let i = 0; i < 320; i++) {
       pPos[i * 3] = (rand() - 0.5) * 44;
       pPos[i * 3 + 1] = (rand() - 0.5) * 44;
       pPos[i * 3 + 2] = (rand() - 0.5) * 44;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.04, transparent: true, opacity: 0.18 }));
+    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.22 }));
     scene.add(parts);
 
     const clock = new THREE.Clock();
@@ -100,12 +115,12 @@ function useSettingsBackground(canvasRef: React.RefObject<HTMLCanvasElement | nu
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = clock.getElapsedTime();
-      angle += 0.0006;
+      angle += 0.0007;
       scene.rotation.y = angle;
       scene.rotation.x = Math.sin(angle * 0.3) * 0.06;
       nMeshes.forEach((m, i) => {
-        m.scale.setScalar(1 + 0.12 * Math.sin(t * 0.7 + nPh[i]));
-        nMats[i].opacity = 0.25 + 0.18 * Math.sin(t * 0.6 + nPh[i]);
+        m.scale.setScalar(1 + 0.14 * Math.sin(t * 0.7 + nPh[i]));
+        nMats[i].opacity = 0.4 + 0.3 * Math.sin(t * 0.6 + nPh[i]);
       });
       parts.rotation.y = t * 0.004;
       camera.lookAt(0, 0, 0);
@@ -138,20 +153,22 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   useSettingsBackground(canvasRef);
 
   return (
-    <div style={{ minHeight: "100%", background: "#050410", position: "relative", fontFamily: "-apple-system,BlinkMacSystemFont,'Inter',sans-serif" }}>
-      <canvas
-        ref={canvasRef}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none", opacity: 0.5 }}
-      />
+    <div className="relative min-h-full bg-[#040308] font-sans">
+      <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
 
-      <div style={{ position: "relative", zIndex: 10, maxWidth: 960, margin: "0 auto", padding: "2rem 1.5rem 3.5rem" }}>
-        <div style={{ marginBottom: "1.75rem" }}>
-          <h1 style={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-.04em", color: "#f0ebff" }}>
-            Settings
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+
+      <div className="relative z-10 mx-auto max-w-5xl px-6 pb-14 pt-8">
+        <div className="mb-7">
+          <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/15 px-4 py-1.5 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" style={{ boxShadow: "0 0 8px rgba(34,211,238,0.9)" }} />
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">Account &amp; preferences</span>
+          </div>
+          <h1 className={`${anton.className} text-[clamp(2rem,5vw,3.6rem)] uppercase leading-[0.95] tracking-[-0.01em] text-[#f4f0ff]`}>
+            Settings.
           </h1>
-          <p style={{ fontSize: ".8rem", color: "rgba(196,181,253,.38)", marginTop: ".2rem" }}>
-            Manage your account and preferences
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "2rem" }}>
@@ -171,11 +188,11 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                     fontSize: ".82rem",
                     transition: "all .2s",
                     ...(active
-                      ? { background: "rgba(139,92,246,.14)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.14)" }
-                      : { color: "rgba(196,181,253,.38)", border: "1px solid transparent" }),
+                      ? { background: "rgba(139,92,246,.16)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.24)" }
+                      : { color: "rgba(196,181,253,.42)", border: "1px solid transparent" }),
                   }}
                   onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.06)"; e.currentTarget.style.color = "#a78bfa"; } }}
-                  onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.38)"; } }}
+                  onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.42)"; } }}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
                   {label}

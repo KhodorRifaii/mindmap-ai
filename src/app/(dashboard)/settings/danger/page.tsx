@@ -6,11 +6,11 @@ import { AlertTriangle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 
-const border  = "rgba(139,92,246,.14)";
-const fieldBg = "rgba(255,255,255,.03)";
+const border  = "rgba(139,92,246,.16)";
+const fieldBg = "rgba(255,255,255,.05)";
 const dangerBorder = "rgba(248,113,113,.28)";
 const baseCard: React.CSSProperties = {
-  borderRadius: 16, padding: "1.5rem", backdropFilter: "blur(8px)", position: "relative",
+  borderRadius: 18, padding: "1.5rem", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", position: "relative",
   overflow: "hidden", transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
 };
 const fieldStyle: React.CSSProperties = {
@@ -59,8 +59,8 @@ export default function DangerZonePage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-      <div id="dz-0" style={{ ...baseCard, background: "rgba(255,255,255,0.03)", border: `1px solid ${border}` }}
-        onMouseEnter={(e) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.32)", duration: .25 })}
+      <div id="dz-0" style={{ ...baseCard, background: "rgba(255,255,255,0.05)", border: `1px solid ${border}` }}
+        onMouseEnter={(e) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.34)", duration: .25 })}
         onMouseLeave={(e) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 })}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Export your data</h2>
         <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Download all your maps, nodes, flashcards, and quiz history as a JSON file.</p>
