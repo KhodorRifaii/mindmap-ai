@@ -22,6 +22,24 @@ const densities = [
   { id: "relaxed", label: "Relaxed", desc: "More whitespace"          },
 ];
 
+const STORAGE_KEY = "mm-appearance";
+
+function applyAppearance(theme: string, accent: string, density: string) {
+  const root = document.documentElement;
+
+  const resolvedTheme =
+    theme === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : theme;
+  root.setAttribute("data-theme", resolvedTheme);
+  root.style.colorScheme = resolvedTheme;
+
+  const accentHex = accents.find((a) => a.id === accent)?.color ?? "#a78bfa";
+  root.style.setProperty("--accent", accentHex);
+
+  root.setAttribute("data-density", density);
+}
+
 const border = "rgba(139,92,246,.16)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
@@ -41,10 +59,31 @@ export default function AppearanceSettingsPage() {
   const [saved,   setSaved]   = useState(false);
 
   useEffect(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const p = JSON.parse(stored);
+        if (p.theme) setTheme(p.theme);
+        if (p.accent) setAccent(p.accent);
+        if (p.density) setDensity(p.density);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     gsap.to(["#app-0", "#app-1", "#app-2"], { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", delay: .05 });
   }, []);
 
-  const save = () => { setSaved(true); setTimeout(() => setSaved(false), 2500); };
+  useEffect(() => {
+    applyAppearance(theme, accent, density);
+  }, [theme, accent, density]);
+
+  const save = () => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ theme, accent, density })); } catch {}
+    applyAppearance(theme, accent, density);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
