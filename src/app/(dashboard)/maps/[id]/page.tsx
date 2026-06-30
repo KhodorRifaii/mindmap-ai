@@ -69,7 +69,7 @@ export default function MapEditorPage() {
   }, [loading, error]);
 
   if (loading) return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 14, background: "#050410", borderRadius: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 14, background: "#040308", borderRadius: 18 }}>
       <div style={{ position: "relative", width: 48, height: 48 }}>
         <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid rgba(139,92,246,.15)" }} />
         <Loader2 className="w-12 h-12 animate-spin" style={{ color: "rgba(167,139,250,.7)", position: "absolute", inset: 0 }} />
@@ -79,7 +79,7 @@ export default function MapEditorPage() {
   );
 
   if (error) return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#050410", borderRadius: 16 }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#040308", borderRadius: 18 }}>
       <span style={{ fontSize: ".85rem", color: "rgba(248,113,113,.75)" }}>{error}</span>
     </div>
   );
@@ -92,18 +92,18 @@ export default function MapEditorPage() {
         width: "100%",
         height: "100%",
         overflow: "hidden",
-        borderRadius: 16,
-        border: "1px solid rgba(139,92,246,0.18)",
-        background: "#050410",
-        boxShadow: "0 0 0 1px rgba(0,0,0,.4), 0 20px 60px -20px rgba(124,58,237,.25)",
+        borderRadius: 18,
+        border: "1px solid rgba(139,92,246,0.2)",
+        background: "#040308",
+        boxShadow: "0 0 0 1px rgba(0,0,0,.5), 0 24px 70px -20px rgba(124,58,237,.3), inset 0 1px 0 rgba(255,255,255,.04)",
       }}
     >
       <div className="editor-canvas" style={{ position: "absolute", inset: 0 }}>
         <MapCanvas />
       </div>
 
-      <div style={{ position: "absolute", top: 0, left: 0, width: 180, height: 180, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.12), transparent 70%)" }} />
-      <div style={{ position: "absolute", bottom: 0, right: 0, width: 180, height: 180, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.08), transparent 70%)" }} />
+      <div style={{ position: "absolute", top: 0, left: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.16), transparent 70%)" }} />
+      <div style={{ position: "absolute", bottom: 0, right: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.1), transparent 70%)" }} />
 
       <div className="editor-chrome" style={{ display: "contents" }}>
         <MapToolbar
