@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { gsap } from "gsap";
 import { Loader2, Sparkles, ArrowLeft } from "lucide-react";
 import FlashcardDeck from "@/components/flashcards/FlashcardDeck";
 import type { Flashcard } from "@/types/map";
 
-/* ---------- self-disposing Three.js node-field background ---------- */
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
+
 function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const el = ref.current;
@@ -32,7 +34,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     el.appendChild(renderer.domElement);
 
-    const COUNT = 80;
+    const COUNT = 95;
     const positions = new Float32Array(COUNT * 3);
     let seed = 13;
     const rng = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -43,7 +45,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.5, transparent: true, opacity: 0.55 });
+    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.55, transparent: true, opacity: 0.8 });
     const points = new THREE.Points(geo, mat);
     scene.add(points);
 
@@ -58,7 +60,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     }
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linePos), 3));
-    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.1 });
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.18 });
     const lines = new THREE.LineSegments(lineGeo, lineMat);
     scene.add(lines);
 
@@ -148,7 +150,6 @@ export default function QuizSessionPage() {
     return () => { cancelled = true; };
   }, [mapId]);
 
-  // GSAP entrances
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(headRef.current, { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", clearProps: "opacity,transform" });
@@ -177,11 +178,14 @@ export default function QuizSessionPage() {
   };
 
   return (
-    <div style={{ position: "relative", minHeight: "100%", overflow: "hidden" }}>
-      {/* three.js bg — behind everything, clicks pass through */}
-      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none", opacity: 0.6 }} />
+    <div className="relative min-h-full overflow-hidden bg-[#040308]">
+      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none" }} />
 
-      <div className="relative" style={{ zIndex: 1, padding: "2rem 1.5rem", color: "#f0ebff" }}>
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+
+      <div className="relative" style={{ zIndex: 10, padding: "2rem 1.5rem", color: "#f0ebff" }}>
         <div style={{ maxWidth: 640, margin: "0 auto" }}>
           <button
             onClick={() => router.push("/study")}
@@ -194,11 +198,15 @@ export default function QuizSessionPage() {
           </button>
 
           <div ref={headRef} className="mb-7">
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-5 h-5" style={{ color: "#a78bfa" }} />
-              <h1 className="text-3xl font-bold">Quiz Session</h1>
+            <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/15 px-4 py-1.5 backdrop-blur-sm">
+              <Sparkles className="w-3 h-3" style={{ color: "#a78bfa" }} />
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">Flashcard quiz</span>
             </div>
-            {mapTitle && <p className="text-sm mt-1.5" style={{ color: "rgba(196,181,253,.5)" }}>{mapTitle}</p>}
+            <h1 className={`${anton.className} text-[clamp(1.8rem,4.5vw,3.2rem)] uppercase leading-[0.95] tracking-[-0.01em] text-[#f4f0ff]`}>
+              Quiz{" "}
+              <span className="bg-gradient-to-r from-violet-400 via-sky-400 to-cyan-300 bg-clip-text text-transparent">session.</span>
+            </h1>
+            {mapTitle && <p className="text-sm mt-2" style={{ color: "rgba(196,181,253,.5)" }}>{mapTitle}</p>}
           </div>
 
           {(status === "loading" || status === "generating") && (
@@ -218,7 +226,7 @@ export default function QuizSessionPage() {
               <button
                 onClick={() => router.push("/study")}
                 className="rounded-lg text-sm font-semibold"
-                style={{ padding: ".55rem 1.1rem", color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
+                style={{ padding: ".55rem 1.1rem", color: "#c4b5fd", background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.2)", cursor: "pointer" }}
               >
                 Back to Study
               </button>

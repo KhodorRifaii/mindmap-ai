@@ -2,11 +2,13 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { gsap } from "gsap";
 import { RotateCcw, Home, Trophy } from "lucide-react";
 
-/* ---------- self-disposing celebratory particle background ---------- */
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
+
 function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>, tone: number) {
   useEffect(() => {
     const el = ref.current;
@@ -26,8 +28,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>, tone: n
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     el.appendChild(renderer.domElement);
 
-    // rising particles, like gentle confetti/sparks
-    const COUNT = 120;
+    const COUNT = 150;
     const positions = new Float32Array(COUNT * 3);
     const speeds = new Float32Array(COUNT);
     let seed = 21;
@@ -40,7 +41,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>, tone: n
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: tone, size: 0.6, transparent: true, opacity: 0.6 });
+    const mat = new THREE.PointsMaterial({ color: tone, size: 0.7, transparent: true, opacity: 0.8 });
     const points = new THREE.Points(geo, mat);
     scene.add(points);
 
@@ -49,8 +50,8 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>, tone: n
       raf = requestAnimationFrame(tick);
       const pos = geo.attributes.position.array as Float32Array;
       for (let i = 0; i < COUNT; i++) {
-        pos[i * 3 + 1] += speeds[i];           // drift upward
-        if (pos[i * 3 + 1] > 40) pos[i * 3 + 1] = -40; // wrap
+        pos[i * 3 + 1] += speeds[i];
+        if (pos[i * 3 + 1] > 40) pos[i * 3 + 1] = -40;
       }
       geo.attributes.position.needsUpdate = true;
       points.rotation.y += 0.0006;
@@ -99,18 +100,15 @@ function ResultsInner() {
   const r = 52, circ = 2 * Math.PI * r;
 
   useEffect(() => {
-    // card reveal
     if (cardRef.current) {
       gsap.fromTo(cardRef.current, { opacity: 0, scale: 0.9, y: 20 },
         { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: "back.out(1.4)", clearProps: "opacity,transform" });
     }
-    // ring sweep
     if (ringRef.current) {
       const obj = { v: 0 };
       gsap.to(obj, { v: (pct / 100) * circ, duration: 1.3, ease: "power2.out", delay: 0.3,
         onUpdate: () => { if (ringRef.current) ringRef.current.style.strokeDasharray = `${obj.v} ${circ}`; } });
     }
-    // count up
     if (pctRef.current) {
       const obj = { v: 0 };
       gsap.to(obj, { v: pct, duration: 1.3, ease: "power2.out", delay: 0.3,
@@ -119,22 +117,25 @@ function ResultsInner() {
   }, [pct, circ]);
 
   return (
-    <div style={{ position: "relative", minHeight: "100%", overflow: "hidden" }}>
-      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none", opacity: 0.5 }} />
+    <div className="relative min-h-full overflow-hidden bg-[#040308]">
+      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none" }} />
 
-      <div className="relative flex items-center justify-center" style={{ zIndex: 1, minHeight: "100%", padding: "2rem", color: "#f0ebff" }}>
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 70% 60% at 50% 40%, transparent 0%, rgba(4,3,8,0.45) 70%, rgba(4,3,8,0.92) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+
+      <div className="relative flex items-center justify-center" style={{ zIndex: 10, minHeight: "100%", padding: "2rem", color: "#f0ebff" }}>
         <div
           ref={cardRef}
           className="text-center"
           style={{
             maxWidth: 440, width: "100%", padding: "2.5rem 2rem", borderRadius: 24,
-            background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.16)",
-            backdropFilter: "blur(12px)", boxShadow: `0 30px 70px -25px ${toneHex}44`,
+            background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.18)",
+            backdropFilter: "blur(20px)", boxShadow: `0 30px 80px -25px ${toneHex}55, inset 0 1px 0 rgba(255,255,255,.08)`,
           }}
         >
-          <div className="inline-flex mb-2" style={{ color: toneHex }}><Trophy className="w-8 h-8" /></div>
-          <h1 className="text-2xl font-bold mb-1">Quiz complete</h1>
-          <p className="text-sm mb-7" style={{ color: "rgba(196,181,253,.5)" }}>{msg}</p>
+          <div className="inline-flex mb-3" style={{ color: toneHex }}><Trophy className="w-9 h-9" /></div>
+          <h1 className={`${anton.className} text-[2rem] uppercase leading-none tracking-[-0.01em]`} style={{ color: "#f4f0ff" }}>Complete.</h1>
+          <p className="text-sm mb-7 mt-2" style={{ color: "rgba(196,181,253,.5)" }}>{msg}</p>
 
           <div style={{ position: "relative", width: 140, height: 140, margin: "0 auto 28px" }}>
             <svg width="140" height="140" viewBox="0 0 140 140">
@@ -153,7 +154,7 @@ function ResultsInner() {
             <button
               onClick={() => router.push(`/quiz/${mapId}`)}
               className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-transform"
-              style={{ padding: ".7rem 1.2rem", color: "#0a0118", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", border: "none", cursor: "pointer" }}
+              style={{ padding: ".7rem 1.2rem", color: "#0a0118", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", border: "none", cursor: "pointer", boxShadow: "0 0 24px -6px rgba(167,139,250,.6)" }}
               onMouseEnter={(e) => (e.currentTarget.style.transform = "translateY(-2px)")}
               onMouseLeave={(e) => (e.currentTarget.style.transform = "translateY(0)")}
             >
@@ -162,9 +163,9 @@ function ResultsInner() {
             <button
               onClick={() => router.push("/study")}
               className="inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-colors"
-              style={{ padding: ".7rem 1.2rem", color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.18)", cursor: "pointer" }}
+              style={{ padding: ".7rem 1.2rem", color: "#c4b5fd", background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.2)", cursor: "pointer" }}
               onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.4)")}
-              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.18)")}
+              onMouseLeave={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.2)")}
             >
               <Home className="w-4 h-4" /> Study home
             </button>
@@ -177,7 +178,7 @@ function ResultsInner() {
 
 export default function QuizResultsPage() {
   return (
-    <Suspense fallback={<div style={{ minHeight: "100%", background: "transparent" }} />}>
+    <Suspense fallback={<div style={{ minHeight: "100%", background: "#040308" }} />}>
       <ResultsInner />
     </Suspense>
   );

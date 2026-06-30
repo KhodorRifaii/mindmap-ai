@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { gsap } from "gsap";
-import { Loader2, History, ArrowRight, Trophy, Target, TrendingUp } from "lucide-react";
+import { Loader2, ArrowRight, Trophy, Target, TrendingUp } from "lucide-react";
 import { timeAgo } from "@/lib/utils";
+
+const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 interface SessionRow {
   id: string;
@@ -16,7 +19,6 @@ interface SessionRow {
   completedAt: string;
 }
 
-/* ---------- self-disposing Three.js node-field background ---------- */
 function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const el = ref.current;
@@ -34,14 +36,13 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
     } catch {
-      return; // GL unavailable — fail silently, page still works
+      return;
     }
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     el.appendChild(renderer.domElement);
 
-    // seeded points
-    const COUNT = 90;
+    const COUNT = 110;
     const positions = new Float32Array(COUNT * 3);
     let seed = 7;
     const rng = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -52,11 +53,10 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.5, transparent: true, opacity: 0.6 });
+    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.55, transparent: true, opacity: 0.85 });
     const points = new THREE.Points(geo, mat);
     scene.add(points);
 
-    // faint connecting lines
     const linePos: number[] = [];
     for (let i = 0; i < COUNT; i++) {
       for (let j = i + 1; j < COUNT; j++) {
@@ -68,7 +68,7 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     }
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linePos), 3));
-    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.12 });
+    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.22 });
     const lines = new THREE.LineSegments(lineGeo, lineMat);
     scene.add(lines);
 
@@ -93,7 +93,6 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     const ro = new ResizeObserver(onResize);
     ro.observe(el);
 
-    // ---- cleanup: dispose everything so we never leak a WebGL context ----
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
@@ -121,12 +120,11 @@ export default function QuizHistoryPage() {
         const res = await fetch("/api/sessions");
         const data = res.ok ? await res.json() : { sessions: [] };
         setSessions(data.sessions ?? []);
-      } catch {/* ignore */}
+      } catch {}
       setLoading(false);
     })();
   }, []);
 
-  // GSAP entrances once data is in
   useEffect(() => {
     if (loading) return;
     const ctx = gsap.context(() => {
@@ -137,7 +135,6 @@ export default function QuizHistoryPage() {
     return () => ctx.revert();
   }, [loading, sessions]);
 
-  // summary stats
   const totalQuizzes = sessions.length;
   const avgPct = totalQuizzes
     ? Math.round(sessions.reduce((a, s) => a + (s.total ? (s.score / s.total) * 100 : 0), 0) / totalQuizzes)
@@ -153,28 +150,34 @@ export default function QuizHistoryPage() {
   ];
 
   return (
-    <div style={{ position: "relative", minHeight: "100%", overflow: "hidden" }}>
-      {/* three.js bg */}
-      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none", opacity: 0.7 }} />
+    <div className="relative min-h-full overflow-hidden bg-[#040308]">
+      <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none" }} />
 
-      <div className="relative" style={{ zIndex: 1, padding: "2rem 1.5rem", color: "#f0ebff" }}>
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+
+      <div className="relative" style={{ zIndex: 10, padding: "2rem 1.5rem", color: "#f0ebff" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          {/* header */}
-          <div ref={headRef} className="flex items-center gap-3 mb-1">
-            <History className="w-6 h-6" style={{ color: "#a78bfa" }} />
-            <h1 className="text-3xl font-bold">Quiz History</h1>
+          <div ref={headRef} className="mb-7">
+            <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/15 px-4 py-1.5 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" style={{ boxShadow: "0 0 8px rgba(34,211,238,0.9)" }} />
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">Your sessions</span>
+            </div>
+            <h1 className={`${anton.className} text-[clamp(2rem,5vw,3.6rem)] uppercase leading-[0.95] tracking-[-0.01em] text-[#f4f0ff]`}>
+              Quiz{" "}
+              <span className="bg-gradient-to-r from-violet-400 via-sky-400 to-cyan-300 bg-clip-text text-transparent">history.</span>
+            </h1>
           </div>
-          <p className="text-sm mb-7" style={{ color: "rgba(196,181,253,.5)" }}>Your past quiz sessions</p>
 
-          {/* summary stats */}
           {!loading && totalQuizzes > 0 && (
             <div className="grid grid-cols-3 gap-3 mb-8">
               {stats.map(({ label, value, icon: Icon, tone }) => (
                 <div
                   key={label}
                   data-stat
-                  className="rounded-xl p-4"
-                  style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.14)", backdropFilter: "blur(8px)" }}
+                  className="rounded-2xl p-4"
+                  style={{ background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.16)", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)" }}
                 >
                   <div className="flex items-center gap-2 mb-2">
                     <Icon className="w-4 h-4" style={{ color: tone }} />
@@ -210,9 +213,9 @@ export default function QuizHistoryPage() {
                     href={`/quiz/${s.mapId}`}
                     data-row
                     className="flex items-center gap-4 rounded-2xl transition-all"
-                    style={{ padding: "1rem 1.1rem", background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.14)", backdropFilter: "blur(8px)", textDecoration: "none" }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.34)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.14)"; e.currentTarget.style.transform = "translateY(0)"; }}
+                    style={{ padding: "1rem 1.1rem", background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.16)", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", textDecoration: "none" }}
+                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.4)"; e.currentTarget.style.transform = "translateY(-2px)"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.16)"; e.currentTarget.style.transform = "translateY(0)"; }}
                   >
                     <div
                       className="flex items-center justify-center shrink-0"
