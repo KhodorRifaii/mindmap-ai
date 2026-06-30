@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Check, X, Loader2, RotateCcw, ArrowRight, Send } from "lucide-react";
 
 interface Card {
@@ -18,8 +17,13 @@ interface Props {
   onComplete: (results: { flashcardId: string; isCorrect: boolean }[]) => void;
 }
 
-const border   = "rgba(139,92,246,.18)";
+const border   = "rgba(139,92,246,.2)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
+const glass: React.CSSProperties = {
+  background: "rgba(255,255,255,.05)",
+  backdropFilter: "blur(16px)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)",
+};
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
@@ -104,7 +108,7 @@ export default function QuizRunner({ flashcards, onComplete }: Props) {
           <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 4 }}>{correct} of {total} correct</p>
         </div>
         <button onClick={() => { setIndex(0); setResults([]); setDone(false); }}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".85rem", fontWeight: 600, color: "#c4b5fd", background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, cursor: "pointer" }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".85rem", fontWeight: 600, color: "#c4b5fd", ...glass, border: `1px solid ${border}`, cursor: "pointer" }}>
           <RotateCcw className="w-3.5 h-3.5" /> Retry
         </button>
       </div>
@@ -120,7 +124,7 @@ export default function QuizRunner({ flashcards, onComplete }: Props) {
         <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.5)" }}>{index + 1} / {total}</span>
       </div>
 
-      <div style={{ borderRadius: 18, padding: "1.75rem", background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}>
+      <div style={{ borderRadius: 18, padding: "1.75rem", ...glass, border: `1px solid ${border}` }}>
         <p style={{ fontSize: ".68rem", color: "rgba(167,139,250,.6)", textTransform: "uppercase", letterSpacing: ".08em", marginBottom: 10 }}>
           {isMcq ? "Choose the answer" : "Type your answer"}
         </p>
@@ -131,7 +135,7 @@ export default function QuizRunner({ flashcards, onComplete }: Props) {
             {options.map((opt) => {
               const isPicked = picked === opt;
               const isAnswer = opt.trim().toLowerCase() === card.answer.trim().toLowerCase();
-              let bg = "rgba(255,255,255,.03)", bd = border, col = "#f0ebff";
+              let bg = "rgba(255,255,255,.04)", bd = border, col = "#f0ebff";
               if (verdict) {
                 if (isAnswer) { bg = "rgba(74,222,128,.12)"; bd = "rgba(74,222,128,.5)"; col = "#4ade80"; }
                 else if (isPicked) { bg = "rgba(248,113,113,.12)"; bd = "rgba(248,113,113,.5)"; col = "#f87171"; }
@@ -156,7 +160,7 @@ export default function QuizRunner({ flashcards, onComplete }: Props) {
                 onChange={(e) => setTyped(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
                 placeholder="Type your answer…"
-                style={{ flex: 1, resize: "none", borderRadius: 12, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)", padding: ".7rem .9rem", fontSize: ".9rem", color: "#f0ebff", outline: "none" }}
+                style={{ flex: 1, resize: "none", borderRadius: 12, border: `1px solid ${border}`, background: "rgba(255,255,255,.04)", padding: ".7rem .9rem", fontSize: ".9rem", color: "#f0ebff", outline: "none" }}
               />
             </div>
             {verdict && (

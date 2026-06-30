@@ -7,7 +7,7 @@ import { useMapStore } from "@/store/mapStore";
 
 interface Message { role: "user" | "assistant"; content: string; }
 
-const border = "rgba(139,92,246,.18)";
+const border = "rgba(139,92,246,.2)";
 
 function renderInline(text: string, keyPrefix: string) {
   const parts: React.ReactNode[] = [];
@@ -177,8 +177,8 @@ export default function AiTutorPanel() {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -360 }}
           transition={{ type: "spring", stiffness: 280, damping: 28 }}
-          className="absolute left-4 top-4 bottom-4 w-80 rounded-xl flex flex-col overflow-hidden z-30"
-          style={{ background: "rgba(5,4,16,0.92)", border: `1px solid ${border}`, backdropFilter: "blur(16px)", boxShadow: "0 20px 50px -20px rgba(124,58,237,.4)" }}
+          className="absolute left-4 top-4 bottom-4 w-80 rounded-2xl flex flex-col overflow-hidden z-30"
+          style={{ background: "rgba(4,3,8,0.92)", border: `1px solid ${border}`, backdropFilter: "blur(20px)", boxShadow: "0 24px 60px -20px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.06)" }}
         >
           <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${border}` }}>
             <Sparkles className="w-4 h-4" style={{ color: "#a78bfa" }} />
@@ -210,7 +210,7 @@ export default function AiTutorPanel() {
                   className="max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed"
                   style={msg.role === "user"
                     ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", borderBottomRightRadius: 4 }
-                    : { background: "rgba(255,255,255,.05)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
+                    : { background: "rgba(255,255,255,.06)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
                 >
                   {msg.content
                     ? (msg.role === "assistant" ? <Markdown text={msg.content} /> : msg.content)
@@ -222,7 +222,7 @@ export default function AiTutorPanel() {
           </div>
 
           <div className="px-3 py-3" style={{ borderTop: `1px solid ${border}` }}>
-            <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.03)" }}>
+            <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.05)" }}>
               <textarea
                 rows={1}
                 value={input}
