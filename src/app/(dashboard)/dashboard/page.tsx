@@ -5,7 +5,7 @@ import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { gsap } from "gsap";
 import Link from "next/link";
-import { Map, BookOpen, Brain, ArrowRight, Loader2 } from "lucide-react";
+import { Map, BookOpen, Brain, ArrowRight } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
@@ -160,6 +160,75 @@ function useThreeBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>
   }, [canvasRef, ready]);
 }
 
+function Shimmer({ className = "", style }: { className?: string; style?: React.CSSProperties }) {
+  return (
+    <div
+      className={`mm-shimmer ${className}`}
+      style={{
+        borderRadius: 8,
+        background: "linear-gradient(90deg, rgba(255,255,255,.04) 0%, rgba(167,139,250,.1) 50%, rgba(255,255,255,.04) 100%)",
+        backgroundSize: "200% 100%",
+        animation: "mmShimmerMove 1.4s ease-in-out infinite",
+        ...style,
+      }}
+    />
+  );
+}
+
+function DashboardSkeleton() {
+  const skelCard: React.CSSProperties = {
+    background: "rgba(255,255,255,.04)", border: "1px solid rgba(139,92,246,.14)",
+    borderRadius: 18, padding: "1.35rem", backdropFilter: "blur(16px)",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
+  };
+  return (
+    <div className="mx-auto max-w-5xl px-6 pb-16">
+      <div className="flex min-h-[42vh] flex-col justify-end pb-8 pt-16">
+        <Shimmer style={{ width: 150, height: 26, borderRadius: 99, marginBottom: 20 }} />
+        <Shimmer style={{ width: "70%", height: 64, borderRadius: 14, marginBottom: 12 }} />
+        <Shimmer style={{ width: "45%", height: 64, borderRadius: 14 }} />
+      </div>
+
+      <div className="mb-5 grid grid-cols-3 gap-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} style={{ ...skelCard, textAlign: "center", padding: "1rem .85rem" }}>
+            <Shimmer style={{ width: 18, height: 18, borderRadius: 6, margin: "0 auto .6rem" }} />
+            <Shimmer style={{ width: "55%", height: 26, margin: "0 auto .5rem" }} />
+            <Shimmer style={{ width: "70%", height: 10, margin: "0 auto" }} />
+          </div>
+        ))}
+      </div>
+
+      <div style={{ ...skelCard, marginBottom: "1rem" }}>
+        <Shimmer style={{ width: 110, height: 12, marginBottom: "1.1rem" }} />
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".6rem" }}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} style={{ borderRadius: 12, padding: ".85rem", background: "rgba(255,255,255,.02)", border: "1px solid rgba(139,92,246,.1)" }}>
+              <Shimmer style={{ width: "75%", height: 13, marginBottom: 8 }} />
+              <Shimmer style={{ width: "45%", height: 10 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={skelCard}>
+        <Shimmer style={{ width: 90, height: 12, marginBottom: "1.1rem" }} />
+        <div style={{ display: "flex", gap: ".6rem" }}>
+          <Shimmer style={{ flex: 1, height: 44, borderRadius: 12 }} />
+          <Shimmer style={{ flex: 1, height: 44, borderRadius: 12 }} />
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes mmShimmerMove {
+          0% { background-position: 200% 0; }
+          100% { background-position: -200% 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 function StatPill({ id, val, label, delta, up, color, icon: Icon }: {
   id: string; val: string; label: string; delta?: string; up?: boolean; color: string;
   icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
@@ -242,11 +311,8 @@ export default function DashboardPage() {
   );
 
   if (!data) return (
-    <div style={{ minHeight: "100%", background: "#040308", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
-        <Loader2 className="w-5 h-5 animate-spin" style={{ color: "rgba(167,139,250,.6)" }} />
-        <span style={{ fontSize: ".75rem", color: "rgba(139,92,246,.4)", letterSpacing: ".05em" }}>Loading dashboard…</span>
-      </div>
+    <div className="relative min-h-full bg-[#040308] font-sans">
+      <DashboardSkeleton />
     </div>
   );
 
