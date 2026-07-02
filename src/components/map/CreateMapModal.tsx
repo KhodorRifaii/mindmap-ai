@@ -1,106 +1,207 @@
 "use client";
 
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { X, Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import type { KnowledgeMap } from "@/types/map";
-
-const schema = z.object({
-  title:       z.string().min(1, "Title is required").max(100),
-  description: z.string().max(300).optional(),
-  isPublic:    z.boolean().default(false),
-});
-type FormValues = z.infer<typeof schema>;
+import { useState, useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X, Sparkles, Globe, Lock, Loader2, ArrowRight } from "lucide-react";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onCreate: (data: FormValues) => Promise<KnowledgeMap>;
+  onCreate: (data: { title: string; description: string; isPublic: boolean }) => Promise<void> | void;
 }
 
-const border = "rgba(139,92,246,0.18)";
-const fieldStyle: React.CSSProperties = {
-  width: "100%", borderRadius: 10, border: `1px solid ${border}`, background: "rgba(255,255,255,.03)",
-  padding: ".55rem .75rem", fontSize: ".85rem", color: "#f0ebff", outline: "none",
-};
-const focus = {
-  onFocus: (e: React.FocusEvent<any>) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; },
-  onBlur:  (e: React.FocusEvent<any>) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; },
-};
+const border = "rgba(139,92,246,0.2)";
 
 export default function CreateMapModal({ open, onClose, onCreate }: Props) {
-  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [isPublic, setIsPublic] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
-    useForm<FormValues>({ resolver: zodResolver(schema) });
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (open) {
+      setTitle("");
+      setDescription("");
+      setIsPublic(false);
+      setError(null);
+      setTimeout(() => inputRef.current?.focus(), 60);
+    }
+  }, [open]);
 
-  const onSubmit = async (values: FormValues) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    if (open) document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  const submit = async () => {
+    if (!title.trim()) { setError("Give your map a title."); inputRef.current?.focus(); return; }
+    setSubmitting(true);
     setError(null);
     try {
-      const map = await onCreate(values);
-      reset();
+      await onCreate({ title: title.trim(), description: description.trim(), isPublic });
       onClose();
-      router.push(`/maps/${map.id}`);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (e: any) {
+      setError(e?.message ?? "Couldn't create the map. Try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const fieldStyle: React.CSSProperties = {
+    width: "100%", borderRadius: 12, border: `1px solid ${border}`,
+    background: "rgba(255,255,255,.04)", padding: ".7rem .9rem",
+    fontSize: ".9rem", color: "#f0ebff", outline: "none", transition: "all .2s",
+  };
+  const focusProps = {
+    onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      e.currentTarget.style.borderColor = "rgba(139,92,246,.5)";
+      e.currentTarget.style.background = "rgba(139,92,246,.06)";
+      e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)";
+    },
+    onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      e.currentTarget.style.borderColor = border;
+      e.currentTarget.style.background = "rgba(255,255,255,.04)";
+      e.currentTarget.style.boxShadow = "none";
+    },
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0" style={{ background: "rgba(5,4,16,.6)", backdropFilter: "blur(6px)" }} onClick={onClose} />
-      <div className="relative rounded-2xl w-full max-w-md mx-4 p-6 space-y-5"
-        style={{ background: "rgba(10,5,24,0.95)", border: `1px solid ${border}`, boxShadow: "0 30px 60px -20px rgba(124,58,237,.4)" }}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold" style={{ color: "#f0ebff" }}>Create a new map</h2>
-          <button onClick={onClose} className="rounded-md p-1 transition-colors" style={{ color: "rgba(196,181,253,.6)" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.12)")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          style={{ background: "rgba(4,3,8,0.72)", backdropFilter: "blur(6px)" }}
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 300, damping: 26 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md overflow-hidden rounded-2xl"
+            style={{
+              background: "rgba(8,5,18,0.9)",
+              border: `1px solid ${border}`,
+              backdropFilter: "blur(24px)",
+              boxShadow: "0 40px 100px -30px rgba(124,58,237,.6), inset 0 1px 0 rgba(255,255,255,.07)",
+            }}
+          >
+            <div className="absolute left-0 top-0 h-[2px] w-full" style={{ background: "linear-gradient(90deg,#a78bfa,#22d3ee)", boxShadow: "0 0 14px rgba(139,92,246,.6)" }} />
+            <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse 70% 50% at 50% 0%, rgba(139,92,246,.1), transparent 70%)" }} />
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" style={{ color: "rgba(196,181,253,.55)" }}>Title</label>
-            <input type="text" placeholder="e.g. Immune System — Biology 101" style={fieldStyle} {...focus} {...register("title")} />
-            {errors.title && <p className="text-xs" style={{ color: "#f87171" }}>{errors.title.message}</p>}
-          </div>
+            <div className="relative flex items-center justify-between px-6 pt-6">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)" }}>
+                  <Sparkles className="w-4 h-4" style={{ color: "#0a0118" }} />
+                </span>
+                <h2 className="text-base font-bold" style={{ color: "#f4f0ff" }}>New knowledge map</h2>
+              </div>
+              <button
+                onClick={onClose}
+                aria-label="Close"
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+                style={{ color: "rgba(196,181,253,.6)" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(139,92,246,.14)"; e.currentTarget.style.color = "#c4b5fd"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.6)"; }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" style={{ color: "rgba(196,181,253,.55)" }}>
-              Description <span style={{ color: "rgba(196,181,253,.35)", fontWeight: 400 }}>(optional)</span>
-            </label>
-            <textarea rows={3} placeholder="What is this map about?" style={{ ...fieldStyle, resize: "none" }} {...focus} {...register("description")} />
-          </div>
+            <div className="relative px-6 pb-6 pt-5 space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[.78rem] font-medium" style={{ color: "rgba(196,181,253,.6)" }}>Title</label>
+                <input
+                  ref={inputRef}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") submit(); }}
+                  placeholder="e.g. Organic Chemistry — Chapter 4"
+                  style={fieldStyle}
+                  {...focusProps}
+                />
+              </div>
 
-          <label className="flex items-center gap-2.5 cursor-pointer select-none">
-            <input type="checkbox" {...register("isPublic")} />
-            <span className="text-sm" style={{ color: "rgba(196,181,253,.7)" }}>Make this map public</span>
-          </label>
+              <div className="space-y-1.5">
+                <label className="text-[.78rem] font-medium" style={{ color: "rgba(196,181,253,.6)" }}>
+                  Description <span style={{ color: "rgba(196,181,253,.3)" }}>(optional)</span>
+                </label>
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="What's this map about?"
+                  rows={3}
+                  style={{ ...fieldStyle, resize: "none" }}
+                  {...focusProps}
+                />
+              </div>
 
-          {error && <p className="text-xs rounded-md px-3 py-2" style={{ color: "#f87171", background: "rgba(248,113,113,.1)" }}>{error}</p>}
+              <div className="space-y-1.5">
+                <label className="text-[.78rem] font-medium" style={{ color: "rgba(196,181,253,.6)" }}>Visibility</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { pub: false, icon: Lock, label: "Private", desc: "Only you" },
+                    { pub: true, icon: Globe, label: "Public", desc: "Anyone can fork" },
+                  ].map(({ pub, icon: Icon, label, desc }) => {
+                    const active = isPublic === pub;
+                    return (
+                      <button
+                        key={label}
+                        onClick={() => setIsPublic(pub)}
+                        className="flex flex-col items-start gap-1 rounded-xl px-3 py-2.5 text-left transition-all"
+                        style={active
+                          ? { background: "rgba(139,92,246,.14)", border: "1px solid rgba(139,92,246,.5)" }
+                          : { background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}
+                      >
+                        <span className="flex items-center gap-1.5 text-[.82rem] font-semibold" style={{ color: active ? "#c4b5fd" : "rgba(196,181,253,.65)" }}>
+                          <Icon className="w-3.5 h-3.5" /> {label}
+                        </span>
+                        <span className="text-[.68rem]" style={{ color: "rgba(196,181,253,.4)" }}>{desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-          <div className="flex justify-end gap-2 pt-1">
-            <button type="button" onClick={onClose}
-              className="rounded-lg px-4 py-2 text-sm transition-colors"
-              style={{ color: "rgba(196,181,253,.6)", background: "rgba(255,255,255,.03)", border: `1px solid ${border}` }}>
-              Cancel
-            </button>
-            <button type="submit" disabled={isSubmitting}
-              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
-              style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", opacity: isSubmitting ? .5 : 1 }}>
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Create map
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+              {error && (
+                <div className="rounded-xl px-3.5 py-2.5 text-[.8rem]" style={{ background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.22)", color: "#f87171" }}>
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  onClick={onClose}
+                  className="flex-1 rounded-xl px-4 py-2.5 text-[.85rem] font-semibold transition-colors"
+                  style={{ color: "rgba(196,181,253,.6)", background: "rgba(255,255,255,.04)", border: `1px solid ${border}` }}
+                  onMouseEnter={(e) => (e.currentTarget.style.borderColor = "rgba(139,92,246,.35)")}
+                  onMouseLeave={(e) => (e.currentTarget.style.borderColor = border)}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={submit}
+                  disabled={submitting}
+                  className="group flex flex-[1.4] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[.85rem] font-bold transition-[filter]"
+                  style={{ color: "#0a0118", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", boxShadow: "0 0 28px -6px rgba(167,139,250,.6)", opacity: submitting ? 0.6 : 1 }}
+                  onMouseEnter={(e) => { if (!submitting) e.currentTarget.style.filter = "brightness(1.08)"; }}
+                  onMouseLeave={(e) => (e.currentTarget.style.filter = "brightness(1)")}
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create map <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" /></>}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
