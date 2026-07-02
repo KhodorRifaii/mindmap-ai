@@ -5,12 +5,12 @@
 <p>AI-powered 3D knowledge mapping & collaborative study platform</p>
 
 <p>
-  <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js" />
+  <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js" />
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?style=flat-square&logo=supabase" />
   <img src="https://img.shields.io/badge/Firebase-Realtime-FFCA28?style=flat-square&logo=firebase" />
   <img src="https://img.shields.io/badge/Three.js-3D-black?style=flat-square&logo=three.js" />
   <img src="https://img.shields.io/badge/React_Native-Expo-0000FF?style=flat-square&logo=expo" />
-  <img src="https://img.shields.io/badge/Claude-AI-7C3AED?style=flat-square" />
+  <img src="https://img.shields.io/badge/Gemini-AI-4285F4?style=flat-square&logo=googlegemini" />
 </p>
 
 <p>
@@ -29,7 +29,7 @@
 
 ## Overview
 
-MindMap AI is a full-stack graduation project that turns passive studying into active, visual, AI-assisted learning. Students upload PDFs or paste notes — Claude AI extracts concepts and builds an interactive 3D knowledge graph. They can then study with an AI tutor, collaborate in real-time, take AI-generated quizzes, and track their progress over time.
+MindMap AI is a full-stack graduation project that turns passive studying into active, visual, AI-assisted learning. Students upload PDFs or Word documents (or paste notes) — Gemini extracts concepts and builds an interactive 3D knowledge graph. They can then study with an AI tutor, collaborate in real-time, take AI-generated active-recall quizzes with AI-graded answers, and track their progress over time.
 
 ---
 
@@ -42,10 +42,11 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 - Click any node to inspect, summarize, or ask the AI about it
 - Drag to orbit, scroll to zoom
 
-### 🤖 AI Features (Claude API)
-- **PDF → Map generation** — upload a PDF, Claude extracts concepts and auto-builds the graph
+### 🤖 AI Features (Google AI Studio — Gemini)
+- **PDF/DOCX → Map generation** — upload a PDF or Word document, Gemini extracts concepts and auto-builds the graph
 - **AI Tutor** — streaming chat panel contextually aware of your map and selected node
-- **Quiz generation** — auto-generates flashcard Q&A pairs from your map nodes
+- **Active recall quiz generation** — Gemini generates a mix of multiple-choice and short-answer (typed) questions from your map nodes
+- **AI answer grading** — typed answers are graded by Gemini for correctness/partial credit, not just exact string match
 - **Node summarizer** — one-click AI summary for any concept
 - **Semantic search** — find nodes by meaning using pgvector embeddings
 
@@ -83,7 +84,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | Next.js 15 App Router, shadcn/ui, Tailwind CSS |
+| **Frontend** | Next.js 16 App Router, shadcn/ui, Tailwind CSS |
 | **Animations** | Framer Motion (UI), GSAP (3D canvas + timelines) |
 | **3D Rendering** | Three.js + custom raycasting |
 | **Backend** | Next.js API Routes + Server Actions |
@@ -96,7 +97,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 | **Push Notifications** | Firebase Cloud Messaging (FCM) |
 | **In-session data** | Firestore |
 | **Mobile** | React Native (Expo) + NativeWind |
-| **AI** | Anthropic Claude API (claude-sonnet-4-20250514) |
+| **AI** | Google AI Studio — Gemini API (gemini-2.5-flash) |
 | **State management** | Zustand |
 | **Form validation** | React Hook Form + Zod |
 | **CI/CD** | GitHub Actions → Vercel |
@@ -122,12 +123,13 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
        │              │              │
        ▼              ▼              ▼
 ┌──────────┐  ┌──────────────┐  ┌───────────────────┐
-│ Supabase │  │   Firebase   │  │  Anthropic Claude │
-│          │  │              │  │                   │
-│ Postgres │  │ Realtime DB  │  │ Map generation    │
-│ Auth     │  │ Firestore    │  │ AI tutor chat     │
-│ Storage  │  │ Presence     │  │ Quiz generation   │
-│ pgvector │  │ FCM          │  │ Node summarizer   │
+│ Supabase │  │   Firebase   │  │  Google AI Studio  │
+│          │  │              │  │      (Gemini)      │
+│ Postgres │  │ Realtime DB  │  │ Map generation     │
+│ Auth     │  │ Firestore    │  │ AI tutor chat      │
+│ Storage  │  │ Presence     │  │ Quiz generation     │
+│ pgvector │  │ FCM          │  │ Answer grading      │
+│          │  │              │  │ Node summarizer     │
 └──────────┘  └──────────────┘  └───────────────────┘
 ```
 
@@ -137,7 +139,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 |---|---|---|
 | Users, maps, nodes, edges | Supabase PostgreSQL | Relational, consistent, SQL queries |
 | Auth sessions | Supabase Auth | RLS policies enforce per-user access |
-| PDF uploads, avatars | Supabase Storage | Integrated with RLS |
+| PDF/DOCX uploads, avatars | Supabase Storage | Integrated with RLS |
 | Vector embeddings | pgvector (Supabase) | Same DB, cosine similarity search |
 | Live node positions | Firebase RTDB | Sub-50ms sync, ephemeral data |
 | User presence / cursors | Firebase RTDB | onDisconnect() auto-cleanup |
@@ -153,7 +155,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 - Node.js 20+
 - A [Supabase](https://supabase.com) project
 - A [Firebase](https://console.firebase.google.com) project
-- An [Anthropic](https://console.anthropic.com) API key
+- A [Google AI Studio](https://aistudio.google.com) API key
 
 ### 1. Clone the repo
 
@@ -197,7 +199,7 @@ FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
 
 # AI
-ANTHROPIC_API_KEY=
+GEMINI_API_KEY=
 
 # Database
 DATABASE_URL=
@@ -254,7 +256,7 @@ mindmap-ai/
 │   │   │   ├── maps/              # Map list + editor
 │   │   │   │   ├── page.tsx
 │   │   │   │   └── [id]/page.tsx  # 3D map editor
-│   │   │   ├── study/page.tsx     # Flashcard review
+│   │   │   ├── study/page.tsx     # Flashcard + quiz review
 │   │   │   ├── explore/           # Public map discovery
 │   │   │   ├── analytics/page.tsx # Progress charts
 │   │   │   └── settings/          # Profile, security, etc.
@@ -268,9 +270,10 @@ mindmap-ai/
 │   │   │   ├── analytics/         # Progress stats
 │   │   │   ├── collaborators/     # Invite management
 │   │   │   ├── ai/
-│   │   │   │   ├── chat/          # Streaming Claude tutor
-│   │   │   │   ├── generate-map/  # PDF → map generation
-│   │   │   │   ├── quiz/          # Quiz generation
+│   │   │   │   ├── chat/          # Streaming Gemini tutor
+│   │   │   │   ├── generate-map/  # PDF/DOCX → map generation
+│   │   │   │   ├── quiz/          # Active-recall quiz generation
+│   │   │   │   ├── grade/         # AI grading of typed quiz answers
 │   │   │   │   └── summarize/     # Node summarizer
 │   │   │   └── user/
 │   │   │       ├── profile/       # GET + PATCH user
@@ -287,7 +290,7 @@ mindmap-ai/
 │   │   │   ├── AddNodeModal.tsx   # Create node modal
 │   │   │   ├── CreateMapModal.tsx # Create map modal
 │   │   │   ├── MapCard.tsx        # Map grid card
-│   │   │   └── PdfUploadModal.tsx # PDF upload + AI generate
+│   │   │   └── PdfUploadModal.tsx # PDF/DOCX upload + AI generate
 │   │   ├── ai/
 │   │   │   └── AiTutorPanel.tsx   # Streaming chat panel
 │   │   ├── flashcards/
@@ -318,7 +321,7 @@ mindmap-ai/
 │   │   ├── supabase/              # Browser + server clients
 │   │   ├── firebase/              # Client + admin + presence
 │   │   ├── prisma/                # Singleton client
-│   │   └── ai/                    # Anthropic client + prompts
+│   │   └── ai/                    # Gemini client + prompts
 │   ├── store/
 │   │   ├── mapStore.ts            # Active map + nodes state
 │   │   ├── authStore.ts           # Current user
@@ -345,13 +348,14 @@ mindmap-ai/
 | POST | `/api/nodes` | Create a node |
 | GET | `/api/flashcards?mapId=` | Get flashcards for a map |
 | POST | `/api/quiz-sessions` | Save a completed quiz session |
-| POST | `/api/upload` | Upload PDF to Supabase Storage |
+| POST | `/api/upload` | Upload PDF or DOCX to Supabase Storage |
 | GET | `/api/explore` | Search public maps (paginated) |
 | GET | `/api/analytics` | Full progress stats |
 | POST | `/api/collaborators` | Invite collaborator by email |
-| POST | `/api/ai/chat` | Streaming Claude tutor |
-| POST | `/api/ai/generate-map` | PDF text → map nodes + edges |
-| POST | `/api/ai/quiz` | Generate flashcard quiz from nodes |
+| POST | `/api/ai/chat` | Streaming Gemini tutor |
+| POST | `/api/ai/generate-map` | PDF/DOCX text → map nodes + edges |
+| POST | `/api/ai/quiz` | Generate active-recall quiz (MCQ + typed) from nodes |
+| POST | `/api/ai/grade` | Grade a typed quiz answer with AI |
 | POST | `/api/ai/summarize` | Summarize a single node |
 | GET | `/api/user/profile` | Get user profile + stats |
 | PATCH | `/api/user/profile` | Update profile |
@@ -425,12 +429,16 @@ users ──< maps ──< nodes ──< node_embeddings
                     └──< documents
 ```
 
+- **flashcards** carry a `type` (multiple-choice / typed) plus `options` for MCQ items
+- **quiz_answers** record `isCorrect`, set either by direct match (MCQ) or by AI grading (typed)
+- **documents** store uploaded PDF/DOCX filenames processed into a map
+
 ---
 
 ## Ethical Considerations
 
 - **AI transparency** — every AI-generated element is visually labeled
-- **Data minimalism** — PDFs deleted after processing, no behavioral data sold
+- **Data minimalism** — uploaded documents deleted after processing, no behavioral data sold
 - **No dark patterns** — no streak-shaming, no addictive loops
 - **Accessibility** — 2D fallback map, ARIA labels, reduced-motion mode
 - **Academic integrity** — AI output watermarked, no essay generation
@@ -449,7 +457,7 @@ users ──< maps ──< nodes ──< node_embeddings
 | [Framer Motion](https://framer.motion.com) | React UI animations |
 | [shadcn/ui](https://ui.shadcn.com) | Component library |
 | [Prisma](https://prisma.io) | ORM + migrations |
-| [Anthropic Claude](https://anthropic.com) | AI features |
+| [Google AI Studio (Gemini)](https://aistudio.google.com) | AI features |
 | [Expo](https://expo.dev) | React Native build tooling |
 
 ---
