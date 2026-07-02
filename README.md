@@ -433,6 +433,18 @@ users ──< maps ──< nodes ──< node_embeddings
 - **quiz_answers** record `isCorrect`, set either by direct match (MCQ) or by AI grading (typed)
 - **documents** store uploaded PDF/DOCX filenames processed into a map
 
+Full entity-relationship diagram: [`docs/erd.png`](./docs/erd.png)
+
+![ERD](./docs/erd.png)
+
+---
+
+## Use Case Diagram
+
+Covers all actors (Guest, Registered User, Map Owner, Collaborator) and system boundaries (Gemini, Firebase, Supabase): [`docs/usecase.png`](./docs/usecase.png)
+
+![Use Case Diagram](./docs/usecase.png)
+
 ---
 
 ## Ethical Considerations
