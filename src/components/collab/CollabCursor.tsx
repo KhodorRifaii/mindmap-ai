@@ -1,4 +1,5 @@
 "use client";
+
 import { motion } from "framer-motion";
 import type { PresenceUser } from "@/lib/firebase/presence";
 
@@ -22,41 +23,54 @@ export default function CollabCursor({ user, screenX, screenY }: Props) {
         scale: { type: "spring", stiffness: 500, damping: 30 },
       }}
     >
-      <div
-        className="absolute -inset-2 rounded-full blur-md opacity-30"
-        style={{ backgroundColor: user.color }}
+      <motion.div
+        className="absolute rounded-full blur-lg"
+        style={{ inset: -10, backgroundColor: user.color }}
+        animate={{ opacity: [0.18, 0.34, 0.18], scale: [1, 1.15, 1] }}
+        transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
       />
 
-      <svg
-        width="20"
-        height="24"
-        viewBox="0 0 20 24"
-        fill="none"
-        className="relative drop-shadow-[0_2px_4px_rgba(0,0,0,0.25)]"
-      >
-        <path
-          d="M2.5 1.8 L2.5 18.2 L7 13.6 L10.4 21.5 L13 20.4 L9.7 12.7 L16.2 12.7 Z"
-          fill={user.color}
-          stroke="white"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <div className="relative">
+        <svg
+          width="22"
+          height="26"
+          viewBox="0 0 20 24"
+          fill="none"
+          className="relative"
+          style={{ filter: `drop-shadow(0 2px 6px rgba(0,0,0,0.35)) drop-shadow(0 0 8px ${user.color}55)` }}
+        >
+          <path
+            d="M2.5 1.8 L2.5 18.2 L7 13.6 L10.4 21.5 L13 20.4 L9.7 12.7 L16.2 12.7 Z"
+            fill={user.color}
+            stroke="white"
+            strokeWidth="1.5"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M2.5 1.8 L2.5 10 L6 6.5 Z"
+            fill="rgba(255,255,255,0.35)"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
 
       <motion.div
-        className="relative ml-3.5 -mt-1 inline-flex items-center text-white text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap shadow-sm backdrop-blur-sm"
+        className="relative ml-3.5 -mt-1 inline-flex items-center text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap"
         style={{
-          backgroundColor: user.color,
-          boxShadow: `0 4px 14px -2px ${user.color}66`,
+          background: `linear-gradient(120deg, ${user.color}, ${user.color}cc)`,
+          color: "#fff",
+          border: "1px solid rgba(255,255,255,0.18)",
+          boxShadow: `0 6px 18px -4px ${user.color}88, inset 0 1px 0 rgba(255,255,255,0.25)`,
         }}
         initial={{ opacity: 0, x: -4, scale: 0.9 }}
         animate={{ opacity: 1, x: 0, scale: 1 }}
         transition={{ delay: 0.05, type: "spring", stiffness: 400, damping: 28 }}
       >
         <motion.span
-          className="mr-1.5 h-1.5 w-1.5 rounded-full bg-white/90"
-          animate={{ opacity: [0.4, 1, 0.4] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+          className="mr-1.5 h-1.5 w-1.5 rounded-full bg-white"
+          animate={{ opacity: [0.45, 1, 0.45], scale: [1, 1.25, 1] }}
+          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+          style={{ boxShadow: "0 0 6px rgba(255,255,255,0.8)" }}
         />
         {user.name}
       </motion.div>
