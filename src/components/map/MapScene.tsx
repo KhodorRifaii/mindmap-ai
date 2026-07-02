@@ -97,10 +97,10 @@ export function useMapScene(containerRef: React.RefObject<HTMLDivElement>) {
     };
     window.addEventListener("resize", onResize);
 
-    const clock = new THREE.Clock();
+    const startTime = performance.now();
     const animate = () => {
       frameRef.current = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const t = (performance.now() - startTime) / 1000;
       scene.rotation.y += 0.0004;
       stars.rotation.y = t * 0.006;
       dust.rotation.y = -t * 0.01;
