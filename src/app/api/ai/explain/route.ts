@@ -43,7 +43,7 @@ Respond ONLY with valid JSON, no markdown, in this exact shape:
   "examples": [{"title": "Example name", "detail": "1 sentence explaining it"}, {"title": "...", "detail": "..."}],
   "imageQuery": "2-4 words for an image search that best represents this concept visually"
 }
-Keep it concise, accurate, and student-friendly. 3-4 key points, 2-3 examples.`;
+Keep it concise, accurate, and student-friendly. 3-4 key points, 2-3 examples. Do NOT use markdown formatting (no asterisks, no bold markers) inside any string values — write plain text only.`;
 
     const prompt = `Concept: "${label}"${summary ? `\nExisting summary: ${summary}` : ""}${mapTitle ? `\nFrom knowledge map: ${mapTitle}` : ""}\n\nExplain this concept.`;
 

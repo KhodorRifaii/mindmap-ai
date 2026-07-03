@@ -7,6 +7,24 @@ import { useMapStore } from "@/store/mapStore";
 
 const border = "rgba(139,92,246,0.2)";
 
+function renderInline(text: string) {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  while ((m = regex.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[2] !== undefined) parts.push(<strong key={i} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
+    else if (m[3] !== undefined) parts.push(<em key={i}>{m[3]}</em>);
+    else if (m[4] !== undefined) parts.push(<code key={i} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".85em" }}>{m[4]}</code>);
+    last = m.index + m[0].length;
+    i++;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 interface Explanation {
   overview: string;
   keyPoints: string[];
@@ -117,7 +135,7 @@ export default function NodeInfoPanel() {
                     Overview
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: "rgba(224,214,255,.78)" }}>
-                    {data?.overview || selectedNode.summary || "No summary yet."}
+                    {data?.overview ? renderInline(data.overview) : (selectedNode.summary || "No summary yet.")}
                   </p>
 
                   {data?.keyPoints && data.keyPoints.length > 0 && (
@@ -129,7 +147,7 @@ export default function NodeInfoPanel() {
                         {data.keyPoints.map((pt, i) => (
                           <li key={i} className="flex items-start gap-2 text-xs leading-relaxed" style={{ color: "rgba(224,214,255,.72)" }}>
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full" style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)" }} />
-                            {pt}
+                            <span>{renderInline(pt)}</span>
                           </li>
                         ))}
                       </ul>
@@ -148,8 +166,8 @@ export default function NodeInfoPanel() {
                             className="rounded-lg px-3 py-2"
                             style={{ background: "rgba(139,92,246,.08)", border: "1px solid rgba(139,92,246,.14)" }}
                           >
-                            <p className="text-xs font-semibold" style={{ color: "#f0ebff" }}>{ex.title}</p>
-                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "rgba(196,181,253,.6)" }}>{ex.detail}</p>
+                            <p className="text-xs font-semibold" style={{ color: "#f0ebff" }}>{renderInline(ex.title)}</p>
+                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "rgba(196,181,253,.6)" }}>{renderInline(ex.detail)}</p>
                           </div>
                         ))}
                       </div>
