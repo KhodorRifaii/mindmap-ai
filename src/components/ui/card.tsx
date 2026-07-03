@@ -1,5 +1,4 @@
 import * as React from "react"
-
 import { cn } from "@/lib/utils"
 
 const Card = React.forwardRef<
@@ -9,7 +8,10 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-lg border bg-card text-card-foreground shadow-sm",
+      "relative rounded-2xl border text-[#f0ebff] transition-all duration-300",
+      "border-[rgba(139,92,246,.16)] [background:rgba(255,255,255,.03)] backdrop-blur-md",
+      "shadow-[0_20px_60px_-25px_rgba(124,58,237,.35),inset_0_1px_0_rgba(255,255,255,.04)]",
+      "hover:border-[rgba(139,92,246,.28)]",
       className
     )}
     {...props}
@@ -36,7 +38,7 @@ const CardTitle = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "text-2xl font-semibold leading-none tracking-tight",
+      "text-xl font-bold leading-none tracking-tight text-[#f0ebff]",
       className
     )}
     {...props}
@@ -50,7 +52,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("text-sm text-[rgba(196,181,253,.5)]", className)}
     {...props}
   />
 ))
