@@ -53,17 +53,13 @@ export default function MapCard({ map, onDelete }: Props) {
 
       <Link href={`/maps/${map.id}`} className="relative block p-5">
         <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold text-sm leading-snug line-clamp-2 flex-1" style={{ color: "#f0ebff" }}>
+          <h3 className="font-semibold text-sm leading-snug line-clamp-2 flex-1 pr-8" style={{ color: "#f0ebff" }}>
             {map.title}
           </h3>
-          <ArrowRight
-            className="w-4 h-4 shrink-0 mt-0.5 transition-transform duration-200 group-hover:translate-x-0.5"
-            style={{ color: "rgba(167,139,250,.5)" }}
-          />
         </div>
 
         {map.description && (
-          <p className="text-xs mt-1.5 line-clamp-2 leading-relaxed" style={{ color: "rgba(196,181,253,.45)" }}>
+          <p className="text-xs mt-1.5 line-clamp-2 leading-relaxed pr-2" style={{ color: "rgba(196,181,253,.45)" }}>
             {map.description}
           </p>
         )}
@@ -87,8 +83,12 @@ export default function MapCard({ map, onDelete }: Props) {
             {map.isPublic ? <Globe className="w-2.5 h-2.5" /> : <Lock className="w-2.5 h-2.5" />}
             {map.isPublic ? "Public" : "Private"}
           </span>
-          <span className="ml-auto text-[10px]" style={{ color: "rgba(196,181,253,.4)" }}>
+          <span className="ml-auto flex items-center gap-2 text-[10px]" style={{ color: "rgba(196,181,253,.4)" }}>
             {formatDate(map.updatedAt)}
+            <ArrowRight
+              className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+              style={{ color: "rgba(167,139,250,.5)" }}
+            />
           </span>
         </div>
       </Link>
@@ -96,10 +96,10 @@ export default function MapCard({ map, onDelete }: Props) {
       <button
         onClick={handleDelete}
         aria-label="Delete map"
-        className="absolute top-3 right-3 z-10 flex h-7 w-7 items-center justify-center rounded-lg opacity-0 transition-all duration-200 group-hover:opacity-100"
-        style={{ color: "rgba(196,181,253,.5)", background: "rgba(4,3,8,.4)", backdropFilter: "blur(4px)" }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(248,113,113,.14)"; e.currentTarget.style.color = "#f87171"; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(4,3,8,.4)"; e.currentTarget.style.color = "rgba(196,181,253,.5)"; }}
+        className="absolute top-3 right-3 z-20 flex h-7 w-7 items-center justify-center rounded-lg opacity-0 transition-all duration-200 group-hover:opacity-100"
+        style={{ color: "rgba(196,181,253,.5)", background: "rgba(4,3,8,.55)", backdropFilter: "blur(4px)", border: "1px solid rgba(139,92,246,.14)" }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(248,113,113,.16)"; e.currentTarget.style.color = "#f87171"; e.currentTarget.style.borderColor = "rgba(248,113,113,.3)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(4,3,8,.55)"; e.currentTarget.style.color = "rgba(196,181,253,.5)"; e.currentTarget.style.borderColor = "rgba(139,92,246,.14)"; }}
       >
         <Trash2 className="w-3.5 h-3.5" />
       </button>
