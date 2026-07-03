@@ -3,12 +3,13 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { gsap } from "gsap";
-import { Loader2 } from "lucide-react";
+import { Loader2, Boxes, Orbit } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 import { useAuthStore } from "@/store/authStore";
 import { useCollaboration } from "@/hooks/useCollaboration";
 import { usePresence } from "@/hooks/usePresence";
 import MapCanvas from "@/components/map/MapCanvas";
+import RadialOrbitalMap from "@/components/map/RadialOrbitalMap";
 import MapToolbar from "@/components/map/MapToolbar";
 import NodeInfoPanel from "@/components/map/NodeInfoPanel";
 import AiTutorPanel from "@/components/ai/AiTutorPanel";
@@ -39,9 +40,10 @@ export default function MapEditorPage() {
   const [addNodeOpen, setAddNodeOpen] = useState(false);
   const [pdfOpen,     setPdfOpen]     = useState(false);
   const [inviteOpen,  setInviteOpen]  = useState(false);
+  const [view,        setView]        = useState<"3d" | "orbital">("3d");
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const { setActiveMap, setNodes, setEdges, reset } = useMapStore();
+  const { setActiveMap, setNodes, setEdges, reset, nodes, edges, selectNode } = useMapStore();
 
   useEffect(() => {
     reset();
@@ -99,11 +101,28 @@ export default function MapEditorPage() {
       }}
     >
       <div className="editor-canvas" style={{ position: "absolute", inset: 0 }}>
-        <MapCanvas />
+        {view === "3d" ? (
+          <MapCanvas />
+        ) : (
+          <RadialOrbitalMap nodes={nodes} edges={edges} onNodeSelect={(node) => selectNode(node)} />
+        )}
       </div>
 
       <div style={{ position: "absolute", top: 0, left: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.16), transparent 70%)" }} />
       <div style={{ position: "absolute", bottom: 0, right: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.1), transparent 70%)" }} />
+
+      <div
+        className="editor-chrome"
+        style={{
+          position: "absolute", top: 16, right: 16, zIndex: 20,
+          display: "inline-flex", alignItems: "center", gap: 4, padding: 4,
+          borderRadius: 12, background: "rgba(4,3,8,.82)", border: "1px solid rgba(139,92,246,.2)",
+          backdropFilter: "blur(16px)", boxShadow: "0 12px 32px -10px rgba(0,0,0,.6)",
+        }}
+      >
+        <ViewBtn active={view === "3d"} onClick={() => setView("3d")} icon={Boxes} label="3D" />
+        <ViewBtn active={view === "orbital"} onClick={() => setView("orbital")} icon={Orbit} label="Orbital" />
+      </div>
 
       <div className="editor-chrome" style={{ display: "contents" }}>
         <MapToolbar
@@ -122,5 +141,23 @@ export default function MapEditorPage() {
       <PdfUploadModal open={pdfOpen}     mapId={mapId} onClose={() => setPdfOpen(false)} />
       <InviteModal    open={inviteOpen}  mapId={mapId} onClose={() => setInviteOpen(false)} />
     </div>
+  );
+}
+
+function ViewBtn({ active, onClick, icon: Icon, label }: {
+  active: boolean; onClick: () => void; icon: React.ElementType; label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
+      style={active
+        ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118" }
+        : { background: "transparent", color: "rgba(196,181,253,.6)" }}
+      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "rgba(139,92,246,.14)"; }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
+    >
+      <Icon className="w-3.5 h-3.5" /> {label}
+    </button>
   );
 }
