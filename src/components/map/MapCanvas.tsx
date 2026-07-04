@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useState } from "react";
 import * as THREE from "three";
 import { gsap } from "gsap";
 import { useMapStore } from "@/store/mapStore";
@@ -12,83 +12,22 @@ const NODE_COLORS = [
   0xf87171, 0xa78bfa, 0x38bdf8, 0xf472b6,
 ];
 
-function makeLabelSprite(text: string): THREE.Sprite {
-  const padding = 24;
-  const fontSize = 48;
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d")!;
-  ctx.font = `600 ${fontSize}px Inter, Arial, sans-serif`;
-
-  const maxWidth = 460;
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-      if (lines.length === 2) break;
-    } else {
-      line = test;
-    }
-  }
-  if (line && lines.length < 2) lines.push(line);
-  if (lines.length === 2 && ctx.measureText(lines[1]).width > maxWidth) {
-    while (ctx.measureText(lines[1] + "…").width > maxWidth && lines[1].length > 1) {
-      lines[1] = lines[1].slice(0, -1);
-    }
-    lines[1] += "…";
-  }
-
-  const textW = Math.min(maxWidth, Math.max(...lines.map((l) => ctx.measureText(l).width)));
-  const lineHeight = fontSize * 1.25;
-  canvas.width = textW + padding * 2;
-  canvas.height = lineHeight * lines.length + padding * 2;
-
-  ctx.font = `600 ${fontSize}px Inter, Arial, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  const r = 18;
-  ctx.fillStyle = "rgba(6,4,14,0.78)";
-  ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, r);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(139,92,246,0.4)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.fillStyle = "#f0ebff";
-  lines.forEach((l, i) => {
-    const y = padding + lineHeight * (i + 0.5);
-    ctx.fillText(l, canvas.width / 2, y);
-  });
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.minFilter = THREE.LinearFilter;
-  const mat = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-
-  const worldHeight = 1.6;
-  const aspect = canvas.width / canvas.height;
-  sprite.scale.set(worldHeight * aspect, worldHeight, 1);
-  sprite.renderOrder = 999;
-  return sprite;
-}
+interface LabelPos { id: string; label: string; x: number; y: number; dist: number; opacity: number; visible: boolean; }
 
 export default function MapCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
   const meshMapRef = useRef<Map<string, THREE.Mesh>>(new Map());
-  const labelMapRef = useRef<Map<string, THREE.Sprite>>(new Map());
-  const edgeLinesRef = useRef<THREE.Line[]>([]);
   const glowMapRef = useRef<Map<string, THREE.Sprite>>(new Map());
+  const edgeLinesRef = useRef<THREE.Line[]>([]);
   const raycasterRef = useRef(new THREE.Raycaster());
   const mouseRef = useRef(new THREE.Vector2());
   const isDraggingRef = useRef(false);
   const movedRef = useRef(false);
   const downPosRef = useRef({ x: 0, y: 0 });
   const prevMouseRef = useRef({ x: 0, y: 0 });
+  const labelRafRef = useRef(0);
+
+  const [labelPositions, setLabelPositions] = useState<LabelPos[]>([]);
 
   const { nodes, edges, selectedNode, selectNode, registerControls } = useMapStore();
   const { sceneRef, cameraRef, rendererRef } = useMapScene(containerRef as React.RefObject<HTMLDivElement>);
@@ -108,83 +47,122 @@ export default function MapCanvas() {
   }
 
   useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene) return;
+    let cancelled = false;
 
-    meshMapRef.current.forEach((m) => scene.remove(m));
-    meshMapRef.current.clear();
-    labelMapRef.current.forEach((s) => scene.remove(s));
-    labelMapRef.current.clear();
-    glowMapRef.current.forEach((s) => scene.remove(s));
-    glowMapRef.current.clear();
-    edgeLinesRef.current.forEach((l) => scene.remove(l));
-    edgeLinesRef.current = [];
-
-    nodes.forEach((node, i) => {
-      const color = node.color ? new THREE.Color(node.color).getHex() : NODE_COLORS[i % NODE_COLORS.length];
-      const geo = new THREE.SphereGeometry(1.2, 48, 48);
-      const mat = new THREE.MeshPhysicalMaterial({
-        color,
-        emissive: color,
-        emissiveIntensity: 0.35,
-        roughness: 0.18,
-        metalness: 0.1,
-        clearcoat: 1,
-        clearcoatRoughness: 0.15,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(node.positionX, node.positionY, node.positionZ);
-      mesh.userData = { nodeId: node.id, label: node.label };
-      mesh.scale.set(0, 0, 0);
-      gsap.to(mesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, delay: i * 0.05, ease: "back.out(1.7)" });
-      scene.add(mesh);
-      meshMapRef.current.set(node.id, mesh);
-
-      if (glowTex.current) {
-        const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: glowTex.current, color, transparent: true, opacity: 0.5,
-          depthWrite: false, blending: THREE.AdditiveBlending,
-        }));
-        glow.scale.set(5, 5, 1);
-        glow.position.copy(mesh.position);
-        scene.add(glow);
-        glowMapRef.current.set(node.id, glow);
+    const build = () => {
+      const scene = sceneRef.current;
+      if (!scene) {
+        if (!cancelled) requestAnimationFrame(build);
+        return;
       }
 
-      const sprite = makeLabelSprite(node.label || "Untitled");
-      sprite.position.set(node.positionX, node.positionY - 2.1, node.positionZ);
-      (sprite.material as THREE.SpriteMaterial).opacity = 0;
-      gsap.to(sprite.material, { opacity: 1, duration: 0.5, delay: i * 0.05 + 0.3 });
-      scene.add(sprite);
-      labelMapRef.current.set(node.id, sprite);
-    });
+      meshMapRef.current.forEach((m) => scene.remove(m));
+      meshMapRef.current.clear();
+      glowMapRef.current.forEach((s) => scene.remove(s));
+      glowMapRef.current.clear();
+      edgeLinesRef.current.forEach((l) => scene.remove(l));
+      edgeLinesRef.current = [];
 
-    edges.forEach((edge) => {
-      const s = meshMapRef.current.get(edge.sourceNodeId);
-      const t = meshMapRef.current.get(edge.targetNodeId);
-      if (!s || !t) return;
-      const geo = new THREE.BufferGeometry().setFromPoints([s.position, t.position]);
-      const mat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.35 });
-      const line = new THREE.Line(geo, mat);
-      scene.add(line);
-      edgeLinesRef.current.push(line);
-    });
+      nodes.forEach((node, i) => {
+        const color = node.color ? new THREE.Color(node.color).getHex() : NODE_COLORS[i % NODE_COLORS.length];
+        const geo = new THREE.SphereGeometry(1.2, 48, 48);
+        const mat = new THREE.MeshPhysicalMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.35,
+          roughness: 0.18,
+          metalness: 0.1,
+          clearcoat: 1,
+          clearcoatRoughness: 0.15,
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(node.positionX, node.positionY, node.positionZ);
+        mesh.userData = { nodeId: node.id, label: node.label };
+        mesh.scale.set(0, 0, 0);
+        gsap.to(mesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, delay: i * 0.05, ease: "back.out(1.7)" });
+        scene.add(mesh);
+        meshMapRef.current.set(node.id, mesh);
+
+        if (glowTex.current) {
+          const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: glowTex.current, color, transparent: true, opacity: 0.35,
+            depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+          }));
+          glow.scale.set(4, 4, 1);
+          glow.position.copy(mesh.position);
+          scene.add(glow);
+          glowMapRef.current.set(node.id, glow);
+        }
+      });
+
+      edges.forEach((edge) => {
+        const s = meshMapRef.current.get(edge.sourceNodeId);
+        const t = meshMapRef.current.get(edge.targetNodeId);
+        if (!s || !t) return;
+        const geo = new THREE.BufferGeometry().setFromPoints([s.position, t.position]);
+        const mat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.35 });
+        const line = new THREE.Line(geo, mat);
+        scene.add(line);
+        edgeLinesRef.current.push(line);
+      });
+    };
+
+    build();
+    return () => { cancelled = true; };
   }, [nodes, edges, sceneRef]);
+
+  useEffect(() => {
+    const project = () => {
+      labelRafRef.current = requestAnimationFrame(project);
+      const camera = cameraRef.current;
+      const scene = sceneRef.current;
+      const container = containerRef.current;
+      if (!camera || !scene || !container) return;
+
+      const rect = container.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      const camPos = camera.position;
+
+      const next: LabelPos[] = [];
+      meshMapRef.current.forEach((mesh, id) => {
+        const world = new THREE.Vector3();
+        mesh.getWorldPosition(world);
+        const projected = world.clone().project(camera);
+        const behind = projected.z > 1;
+        const x = (projected.x * 0.5 + 0.5) * w;
+        const y = (-projected.y * 0.5 + 0.5) * h + 34;
+        const dist = camPos.distanceTo(world);
+        const node = nodes.find((n) => n.id === id);
+        const fade = Math.max(0, Math.min(1, 1 - (dist - 20) / 45));
+        next.push({
+          id,
+          label: node?.label ?? mesh.userData.label ?? "",
+          x, y,
+          dist,
+          opacity: fade,
+          visible: !behind && dist < 65 && x > -50 && x < w + 50 && y > -20 && y < h + 20,
+        });
+      });
+      next.sort((a, b) => b.dist - a.dist);
+      setLabelPositions(next);
+    };
+    project();
+    return () => cancelAnimationFrame(labelRafRef.current);
+  }, [nodes, cameraRef, sceneRef]);
 
   useEffect(() => {
     meshMapRef.current.forEach((mesh, id) => {
       const mat = mesh.material as THREE.MeshPhysicalMaterial;
-      const sprite = labelMapRef.current.get(id);
       const glow = glowMapRef.current.get(id);
       if (selectedNode?.id === id) {
         gsap.to(mat, { emissiveIntensity: 1.1, duration: 0.3 });
         gsap.to(mesh.scale, { x: 1.35, y: 1.35, z: 1.35, duration: 0.3, ease: "back.out(2)" });
-        if (glow) gsap.to(glow.scale, { x: 8, y: 8, duration: 0.3 });
-        if (sprite) gsap.to(sprite.scale, { x: sprite.scale.x * 1.15, y: sprite.scale.y * 1.15, duration: 0.3 });
+        if (glow) gsap.to(glow.scale, { x: 6.5, y: 6.5, duration: 0.3 });
       } else {
         gsap.to(mat, { emissiveIntensity: 0.35, duration: 0.3 });
         gsap.to(mesh.scale, { x: 1, y: 1, z: 1, duration: 0.3 });
-        if (glow) gsap.to(glow.scale, { x: 5, y: 5, duration: 0.3 });
+        if (glow) gsap.to(glow.scale, { x: 4, y: 4, duration: 0.3 });
       }
     });
   }, [selectedNode]);
@@ -280,8 +258,41 @@ export default function MapCanvas() {
   return (
     <div
       ref={containerRef}
-      className="w-full h-full cursor-grab active:cursor-grabbing"
+      className="relative w-full h-full cursor-grab active:cursor-grabbing overflow-hidden"
       style={{ background: "radial-gradient(ellipse at center, #0a0714 0%, #040308 100%)" }}
-    />
+    >
+      <div className="pointer-events-none absolute inset-0 z-10">
+        {labelPositions.map((lp) =>
+          lp.visible ? (
+            <div
+              key={lp.id}
+              style={{
+                position: "absolute",
+                left: lp.x,
+                top: lp.y,
+                transform: "translate(-50%, 0)",
+                padding: "3px 10px",
+                borderRadius: 8,
+                background: selectedNode?.id === lp.id ? "rgba(20,10,40,0.95)" : "rgba(6,4,14,0.78)",
+                border: `1px solid ${selectedNode?.id === lp.id ? "rgba(167,139,250,0.6)" : "rgba(139,92,246,0.35)"}`,
+                color: "#f0ebff",
+                fontSize: selectedNode?.id === lp.id ? 14 : 12,
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                maxWidth: 180,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                boxShadow: selectedNode?.id === lp.id ? "0 4px 16px -4px rgba(124,58,237,0.6)" : "none",
+                fontFamily: "Inter, system-ui, -apple-system, Arial, sans-serif",
+                opacity: selectedNode?.id === lp.id ? 1 : lp.opacity,
+                zIndex: selectedNode?.id === lp.id ? 50 : Math.round(lp.opacity * 30),
+              }}
+            >
+              {lp.label}
+            </div>
+          ) : null
+        )}
+      </div>
+    </div>
   );
 }

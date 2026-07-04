@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Sparkles, Hash, Loader2, Lightbulb, CheckCircle2, MessageSquare, Send, Trash2, Reply, CornerDownRight } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 import { useAuthStore } from "@/store/authStore";
-import MoleculeLogo from "@/components/MoleculeLogo";
 
 const border = "rgba(139,92,246,0.2)";
 
@@ -377,7 +376,7 @@ export default function NodeInfoPanel() {
               onMouseEnter={(e) => (e.currentTarget.style.filter = "brightness(1.08)")}
               onMouseLeave={(e) => (e.currentTarget.style.filter = "brightness(1)")}
             >
-              <MoleculeLogo size={18} spin interactive={false} /> Ask AI about this node
+              <Sparkles className="w-3.5 h-3.5 transition-transform group-hover:rotate-12" /> Ask AI about this node
             </button>
           </div>
         </motion.div>
