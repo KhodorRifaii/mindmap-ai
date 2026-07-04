@@ -47,6 +47,7 @@ model Map {
   flashcards     Flashcard[]
   quizSessions   QuizSession[]
   documents      Document[]
+  comments       Comment[]
 
   @@map("maps")
 }
@@ -77,12 +78,12 @@ model Node {
 
 // ── Edges ─────────────────────────────────────────────────────────
 model Edge {
-  id           String  @id @default(uuid())
+  id           String   @id @default(uuid())
   mapId        String
   sourceNodeId String
   targetNodeId String
   label        String?
-  aiGenerated  Boolean @default(false)
+  aiGenerated  Boolean  @default(false)
   createdAt    DateTime @default(now())
 
   map        Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
@@ -94,11 +95,11 @@ model Edge {
 
 // ── Collaborators ─────────────────────────────────────────────────
 model Collaborator {
-  id       String          @id @default(uuid())
+  id       String           @id @default(uuid())
   mapId    String
   userId   String
   role     CollaboratorRole @default(VIEWER)
-  joinedAt DateTime        @default(now())
+  joinedAt DateTime         @default(now())
 
   map  Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -114,13 +115,13 @@ enum CollaboratorRole {
 
 // ── Flashcards ────────────────────────────────────────────────────
 model Flashcard {
-  id           String  @id @default(uuid())
-  mapId        String
-  nodeId       String?
-  question     String
-  answer       String
-  aiGenerated  Boolean @default(false)
-  createdAt    DateTime @default(now())
+  id          String   @id @default(uuid())
+  mapId       String
+  nodeId      String?
+  question    String
+  answer      String
+  aiGenerated Boolean  @default(false)
+  createdAt   DateTime @default(now())
 
   map         Map          @relation(fields: [mapId], references: [id], onDelete: Cascade)
   node        Node?        @relation(fields: [nodeId], references: [id], onDelete: SetNull)
@@ -175,25 +176,32 @@ model NodeEmbedding {
 // ── Comments ──────────────────────────────────────────────────────
 model Comment {
   id        String   @id @default(uuid())
-  nodeId    String
+  mapId     String
+  nodeId    String?
   userId    String
+  parentId  String?
   body      String
   createdAt DateTime @default(now())
 
-  node Node @relation(fields: [nodeId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  map     Map       @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  node    Node?     @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
 
+  @@index([mapId])
+  @@index([nodeId])
   @@map("comments")
 }
 
 // ── Documents ─────────────────────────────────────────────────────
 model Document {
-  id          String   @id @default(uuid())
-  mapId       String
-  filename    String
-  fileUrl     String
-  processed   Boolean  @default(false)
-  uploadedAt  DateTime @default(now())
+  id         String   @id @default(uuid())
+  mapId      String
+  filename   String
+  fileUrl    String
+  processed  Boolean  @default(false)
+  uploadedAt DateTime @default(now())
 
   map Map @relation(fields: [mapId], references: [id], onDelete: Cascade)
 
