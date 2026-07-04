@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, MessageSquare, Hash, Loader2, Lightbulb, CheckCircle2, ImageOff } from "lucide-react";
+import { X, Sparkles, Hash, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
+import MoleculeLogo from "@/components/MoleculeLogo";
 
 const border = "rgba(139,92,246,0.2)";
 
@@ -187,7 +188,7 @@ export default function NodeInfoPanel() {
             </div>
           </div>
 
-          <div className="relative px-4 py-3.5 space-y-2 shrink-0" style={{ borderTop: `1px solid ${border}` }}>
+          <div className="relative px-4 py-3.5 shrink-0" style={{ borderTop: `1px solid ${border}` }}>
             <button
               onClick={toggleAiPanel}
               className="group w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-[filter]"
@@ -195,15 +196,7 @@ export default function NodeInfoPanel() {
               onMouseEnter={(e) => (e.currentTarget.style.filter = "brightness(1.08)")}
               onMouseLeave={(e) => (e.currentTarget.style.filter = "brightness(1)")}
             >
-              <Sparkles className="w-3.5 h-3.5 transition-transform group-hover:rotate-12" /> Ask AI about this node
-            </button>
-            <button
-              className="w-full flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors"
-              style={{ color: "rgba(196,181,253,.65)", background: "rgba(255,255,255,.04)", border: `1px solid ${border}` }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.4)"; e.currentTarget.style.color = "#c4b5fd"; }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.color = "rgba(196,181,253,.65)"; }}
-            >
-              <MessageSquare className="w-3.5 h-3.5" /> Add comment
+              <MoleculeLogo size={18} spin interactive={false} /> Ask AI about this node
             </button>
           </div>
         </motion.div>
