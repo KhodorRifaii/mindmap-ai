@@ -1,14 +1,28 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Sparkles, Hash, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
+import { X, Sparkles, Hash, Loader2, Lightbulb, CheckCircle2, MessageSquare, Send, Trash2, Reply, CornerDownRight } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
+import { useAuthStore } from "@/store/authStore";
 import MoleculeLogo from "@/components/MoleculeLogo";
 
 const border = "rgba(139,92,246,0.2)";
 
-function renderInline(text: string) {
+interface Explanation {
+  overview: string;
+  keyPoints: string[];
+  examples: { title: string; detail: string }[];
+  imageUrl: string | null;
+}
+
+interface CommentUser { id: string; name: string | null; email: string; avatarUrl: string | null; }
+interface CommentItem {
+  id: string; body: string; createdAt: string; userId: string;
+  parentId: string | null; nodeId: string | null; user: CommentUser;
+}
+
+function renderInline(text: string, keyPrefix: string) {
   const parts: React.ReactNode[] = [];
   const regex = /(\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`)/g;
   let last = 0;
@@ -16,9 +30,9 @@ function renderInline(text: string) {
   let i = 0;
   while ((m = regex.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
-    if (m[2] !== undefined) parts.push(<strong key={i} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
-    else if (m[3] !== undefined) parts.push(<em key={i}>{m[3]}</em>);
-    else if (m[4] !== undefined) parts.push(<code key={i} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".85em" }}>{m[4]}</code>);
+    if (m[2] !== undefined) parts.push(<strong key={`${keyPrefix}-b-${i}`} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
+    else if (m[3] !== undefined) parts.push(<em key={`${keyPrefix}-i-${i}`}>{m[3]}</em>);
+    else if (m[4] !== undefined) parts.push(<code key={`${keyPrefix}-c-${i}`} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".85em" }}>{m[4]}</code>);
     last = m.index + m[0].length;
     i++;
   }
@@ -26,11 +40,177 @@ function renderInline(text: string) {
   return parts;
 }
 
-interface Explanation {
-  overview: string;
-  keyPoints: string[];
-  examples: { title: string; detail: string }[];
-  imageUrl: string | null;
+function timeAgo(iso: string) {
+  const d = Date.now() - new Date(iso).getTime();
+  const mn = Math.floor(d / 60000);
+  if (mn < 1) return "just now";
+  if (mn < 60) return `${mn}m`;
+  const h = Math.floor(mn / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}
+
+function initialsOf(u: CommentUser) {
+  const n = u.name ?? u.email ?? "U";
+  return n.split(" ").map((s) => s[0]).join("").slice(0, 2).toUpperCase();
+}
+
+function NodeComments({ mapId, nodeId }: { mapId: string; nodeId: string }) {
+  const { user } = useAuthStore();
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [input, setInput] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/comments?mapId=${mapId}&nodeId=${nodeId}`);
+      if (res.ok) {
+        const d = await res.json();
+        setComments(d.comments ?? []);
+      }
+    } catch {}
+    setLoading(false);
+  }, [mapId, nodeId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const post = async (body: string, parentId: string | null) => {
+    if (!body.trim()) return;
+    setPosting(true);
+    try {
+      const res = await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mapId, nodeId, parentId, body }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setComments((prev) => [...prev, d.comment]);
+        setInput("");
+        setReplyText("");
+        setReplyTo(null);
+      }
+    } catch {}
+    setPosting(false);
+  };
+
+  const remove = async (id: string) => {
+    setComments((prev) => prev.filter((c) => c.id !== id && c.parentId !== id));
+    try { await fetch(`/api/comments/${id}`, { method: "DELETE" }); } catch { load(); }
+  };
+
+  const roots = comments.filter((c) => !c.parentId);
+  const repliesOf = (id: string) => comments.filter((c) => c.parentId === id);
+
+  const renderComment = (c: CommentItem, isReply = false) => (
+    <div key={c.id} style={{ display: "flex", gap: 8, marginLeft: isReply ? 26 : 0, marginTop: 10 }}>
+      {isReply && <CornerDownRight className="w-3 h-3 shrink-0 mt-2" style={{ color: "rgba(139,92,246,.4)" }} />}
+      <div
+        className="shrink-0 flex items-center justify-center rounded-full text-[9px] font-bold overflow-hidden"
+        style={{ width: 24, height: 24, background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118" }}
+      >
+        {c.user.avatarUrl
+          ? <img src={c.user.avatarUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          : initialsOf(c.user)}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span className="text-[11px] font-semibold truncate" style={{ color: "#f0ebff" }}>
+            {c.user.name ?? c.user.email}
+          </span>
+          <span className="text-[10px]" style={{ color: "rgba(196,181,253,.4)" }}>{timeAgo(c.createdAt)}</span>
+        </div>
+        <p className="text-xs mt-0.5 leading-relaxed break-words" style={{ color: "rgba(224,214,255,.75)" }}>{c.body}</p>
+        <div style={{ display: "flex", gap: 10, marginTop: 3 }}>
+          {!isReply && (
+            <button
+              onClick={() => { setReplyTo(replyTo === c.id ? null : c.id); setReplyText(""); }}
+              className="inline-flex items-center gap-1 text-[10px]"
+              style={{ color: "rgba(196,181,253,.5)", background: "none", border: "none", cursor: "pointer" }}
+            >
+              <Reply className="w-2.5 h-2.5" /> Reply
+            </button>
+          )}
+          {user?.id === c.userId && (
+            <button
+              onClick={() => remove(c.id)}
+              className="inline-flex items-center gap-1 text-[10px]"
+              style={{ color: "rgba(248,113,113,.6)", background: "none", border: "none", cursor: "pointer" }}
+            >
+              <Trash2 className="w-2.5 h-2.5" /> Delete
+            </button>
+          )}
+        </div>
+
+        {replyTo === c.id && (
+          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+            <input
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") post(replyText, c.id); }}
+              placeholder="Reply…"
+              autoFocus
+              className="flex-1 text-xs rounded-lg px-2.5 py-1.5 outline-none"
+              style={{ background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, color: "#f0ebff" }}
+            />
+            <button
+              onClick={() => post(replyText, c.id)}
+              disabled={posting || !replyText.trim()}
+              className="shrink-0 rounded-lg px-2 flex items-center justify-center"
+              style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", opacity: (posting || !replyText.trim()) ? .4 : 1 }}
+            >
+              <Send className="w-3 h-3" />
+            </button>
+          </div>
+        )}
+
+        {repliesOf(c.id).map((r) => renderComment(r, true))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="mt-5 pt-4" style={{ borderTop: `1px solid ${border}` }}>
+      <p className="mb-3 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em]" style={{ color: "rgba(167,139,250,.5)" }}>
+        <MessageSquare className="w-3 h-3" /> Comments {comments.length > 0 && `(${comments.length})`}
+      </p>
+
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") post(input, null); }}
+          placeholder="Add a comment…"
+          className="flex-1 text-xs rounded-lg px-3 py-2 outline-none"
+          style={{ background: "rgba(255,255,255,.03)", border: `1px solid ${border}`, color: "#f0ebff" }}
+        />
+        <button
+          onClick={() => post(input, null)}
+          disabled={posting || !input.trim()}
+          className="shrink-0 rounded-lg px-2.5 flex items-center justify-center"
+          style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", opacity: (posting || !input.trim()) ? .4 : 1 }}
+        >
+          {posting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-4">
+          <Loader2 className="w-4 h-4 animate-spin" style={{ color: "rgba(167,139,250,.5)" }} />
+        </div>
+      ) : roots.length === 0 ? (
+        <p className="text-[11px] text-center py-4" style={{ color: "rgba(196,181,253,.35)" }}>
+          No comments yet. Start the discussion.
+        </p>
+      ) : (
+        <div>{roots.map((c) => renderComment(c))}</div>
+      )}
+    </div>
+  );
 }
 
 export default function NodeInfoPanel() {
@@ -109,7 +289,6 @@ export default function NodeInfoPanel() {
           </div>
 
           <div className="relative flex-1 overflow-y-auto">
-            {/* image */}
             {data?.imageUrl && !imgFailed && (
               <div className="relative h-36 w-full overflow-hidden" style={{ borderBottom: `1px solid ${border}` }}>
                 <img
@@ -136,7 +315,7 @@ export default function NodeInfoPanel() {
                     Overview
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: "rgba(224,214,255,.78)" }}>
-                    {data?.overview ? renderInline(data.overview) : (selectedNode.summary || "No summary yet.")}
+                    {data?.overview ? renderInline(data.overview, "ov") : (selectedNode.summary || "No summary yet.")}
                   </p>
 
                   {data?.keyPoints && data.keyPoints.length > 0 && (
@@ -148,7 +327,7 @@ export default function NodeInfoPanel() {
                         {data.keyPoints.map((pt, i) => (
                           <li key={i} className="flex items-start gap-2 text-xs leading-relaxed" style={{ color: "rgba(224,214,255,.72)" }}>
                             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full" style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)" }} />
-                            <span>{renderInline(pt)}</span>
+                            <span>{renderInline(pt, `kp-${i}`)}</span>
                           </li>
                         ))}
                       </ul>
@@ -167,8 +346,8 @@ export default function NodeInfoPanel() {
                             className="rounded-lg px-3 py-2"
                             style={{ background: "rgba(139,92,246,.08)", border: "1px solid rgba(139,92,246,.14)" }}
                           >
-                            <p className="text-xs font-semibold" style={{ color: "#f0ebff" }}>{renderInline(ex.title)}</p>
-                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "rgba(196,181,253,.6)" }}>{renderInline(ex.detail)}</p>
+                            <p className="text-xs font-semibold" style={{ color: "#f0ebff" }}>{renderInline(ex.title, `ext-${i}`)}</p>
+                            <p className="text-[11px] mt-0.5 leading-relaxed" style={{ color: "rgba(196,181,253,.6)" }}>{renderInline(ex.detail, `exd-${i}`)}</p>
                           </div>
                         ))}
                       </div>
@@ -183,6 +362,8 @@ export default function NodeInfoPanel() {
                       <Sparkles className="w-3 h-3" style={{ color: "#a78bfa" }} /> AI-generated
                     </div>
                   )}
+
+                  {activeMap && <NodeComments mapId={activeMap.id} nodeId={selectedNode.id} />}
                 </>
               )}
             </div>
