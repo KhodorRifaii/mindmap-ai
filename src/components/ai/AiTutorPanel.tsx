@@ -2,12 +2,13 @@
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Sparkles, Loader2, MessageSquarePlus } from "lucide-react";
+import { X, Send, Loader2, MessageSquarePlus } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
+import MoleculeLogo from "@/components/MoleculeLogo";
 
 interface Message { role: "user" | "assistant"; content: string; }
 
-const border = "rgba(139,92,246,.2)";
+const border = "rgba(139,92,246,.18)";
 
 function renderInline(text: string, keyPrefix: string) {
   const parts: React.ReactNode[] = [];
@@ -17,13 +18,9 @@ function renderInline(text: string, keyPrefix: string) {
   let i = 0;
   while ((m = regex.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
-    if (m[2] !== undefined) {
-      parts.push(<strong key={`${keyPrefix}-b-${i}`} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
-    } else if (m[3] !== undefined) {
-      parts.push(<em key={`${keyPrefix}-i-${i}`}>{m[3]}</em>);
-    } else if (m[4] !== undefined) {
-      parts.push(<code key={`${keyPrefix}-c-${i}`} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".82em" }}>{m[4]}</code>);
-    }
+    if (m[2] !== undefined) parts.push(<strong key={`${keyPrefix}-b-${i}`} style={{ fontWeight: 700, color: "#fff" }}>{m[2]}</strong>);
+    else if (m[3] !== undefined) parts.push(<em key={`${keyPrefix}-i-${i}`}>{m[3]}</em>);
+    else if (m[4] !== undefined) parts.push(<code key={`${keyPrefix}-c-${i}`} style={{ background: "rgba(139,92,246,.18)", borderRadius: 4, padding: "1px 5px", fontSize: ".82em" }}>{m[4]}</code>);
     last = m.index + m[0].length;
     i++;
   }
@@ -74,9 +71,7 @@ function TypingDots() {
         <span
           key={i}
           style={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
+            width: 6, height: 6, borderRadius: "50%",
             background: "linear-gradient(120deg,#a78bfa,#22d3ee)",
             display: "inline-block",
             animation: "tutorBounce 1.2s infinite ease-in-out",
@@ -177,11 +172,11 @@ export default function AiTutorPanel() {
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -360 }}
           transition={{ type: "spring", stiffness: 280, damping: 28 }}
-          className="absolute left-4 top-4 bottom-4 w-80 rounded-2xl flex flex-col overflow-hidden z-30"
-          style={{ background: "rgba(4,3,8,0.92)", border: `1px solid ${border}`, backdropFilter: "blur(20px)", boxShadow: "0 24px 60px -20px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.06)" }}
+          className="absolute left-4 top-4 bottom-4 w-80 rounded-xl flex flex-col overflow-hidden z-30"
+          style={{ background: "rgba(5,4,16,0.92)", border: `1px solid ${border}`, backdropFilter: "blur(16px)", boxShadow: "0 20px 50px -20px rgba(124,58,237,.4)" }}
         >
           <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${border}` }}>
-            <Sparkles className="w-4 h-4" style={{ color: "#a78bfa" }} />
+            <MoleculeLogo size={22} spin interactive={false} />
             <span className="font-semibold text-sm flex-1" style={{ color: "#f0ebff" }}>AI Tutor</span>
             {messages.length > 0 && (
               <button onClick={clearChat} title="New chat" className="p-1 rounded-md transition-colors mr-0.5" style={{ color: "rgba(196,181,253,.6)" }}
@@ -199,8 +194,8 @@ export default function AiTutorPanel() {
 
           <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {messages.length === 0 && (
-              <div className="text-center py-8 space-y-2">
-                <Sparkles className="w-8 h-8 mx-auto" style={{ color: "rgba(167,139,250,.4)" }} />
+              <div className="flex flex-col items-center text-center py-8 gap-3">
+                <MoleculeLogo size={64} spin interactive />
                 <p className="text-xs" style={{ color: "rgba(196,181,253,.45)" }}>Ask anything about your knowledge map.</p>
               </div>
             )}
@@ -210,7 +205,7 @@ export default function AiTutorPanel() {
                   className="max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed"
                   style={msg.role === "user"
                     ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", borderBottomRightRadius: 4 }
-                    : { background: "rgba(255,255,255,.06)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
+                    : { background: "rgba(255,255,255,.05)", color: "#f0ebff", border: `1px solid ${border}`, borderBottomLeftRadius: 4 }}
                 >
                   {msg.content
                     ? (msg.role === "assistant" ? <Markdown text={msg.content} /> : msg.content)
@@ -222,7 +217,7 @@ export default function AiTutorPanel() {
           </div>
 
           <div className="px-3 py-3" style={{ borderTop: `1px solid ${border}` }}>
-            <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.05)" }}>
+            <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.03)" }}>
               <textarea
                 rows={1}
                 value={input}
