@@ -5,8 +5,9 @@ import type { User } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { Anton } from "next/font/google";
 import { gsap } from "gsap";
-import { LogOut, Bell, Search, Settings, UserIcon, ChevronDown } from "lucide-react";
+import { LogOut, Bell, Settings, UserIcon, ChevronDown } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import MapSearch from "@/components/map/MapSearch";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
@@ -36,10 +37,7 @@ function Avatar({ src, initials, size = 28 }: { src?: string | null; initials: s
         src={src}
         alt={initials}
         onError={() => setErrored(true)}
-        style={{
-          width: size, height: size, borderRadius: "50%", objectFit: "cover",
-          border: "1px solid rgba(139,92,246,.3)",
-        }}
+        style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(139,92,246,.3)" }}
       />
     );
   }
@@ -47,12 +45,7 @@ function Avatar({ src, initials, size = 28 }: { src?: string | null; initials: s
   return (
     <div
       className="rounded-full flex items-center justify-center font-semibold"
-      style={{
-        width: size, height: size,
-        background: "linear-gradient(120deg,#a78bfa,#22d3ee)",
-        color: "#0a0118",
-        fontSize: size * 0.4,
-      }}
+      style={{ width: size, height: size, background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", fontSize: size * 0.4 }}
     >
       {initials}
     </div>
@@ -73,7 +66,6 @@ export default function Navbar({ user }: { user: User }) {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const unread = NOTES.filter((n) => n.unread).length;
 
   const menuRef = useRef<HTMLDivElement>(null);
@@ -98,12 +90,6 @@ export default function Navbar({ user }: { user: User }) {
     if (notifOpen && notifPanel.current)
       gsap.fromTo(notifPanel.current, { opacity: 0, y: -8, scale: 0.97 }, { opacity: 1, y: 0, scale: 1, duration: 0.22, ease: "power2.out" });
   }, [notifOpen]);
-
-  const onSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = query.trim();
-    if (q) router.push(`/maps?q=${encodeURIComponent(q)}`);
-  };
 
   const panelStyle: React.CSSProperties = {
     position: "absolute", right: 0, top: "calc(100% + 10px)", width: 260,
@@ -136,17 +122,7 @@ export default function Navbar({ user }: { user: User }) {
       </div>
 
       <div className="flex items-center gap-3" style={{ position: "relative" }}>
-        <form onSubmit={onSearch} className="hidden md:flex items-center gap-2 rounded-lg px-3 py-1.5"
-          style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.12)" }}>
-          <Search className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)" }} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search maps…"
-            className="bg-transparent text-sm outline-none"
-            style={{ color: "#f0ebff", width: 150 }}
-          />
-        </form>
+        <MapSearch />
 
         <div ref={notifRef} style={{ position: "relative" }}>
           <button
