@@ -48,14 +48,21 @@ export async function POST(request: Request) {
     });
     if (!map) return NextResponse.json({ error: "Map not found" }, { status: 404 });
 
+    const cleanAnswers = Array.isArray(answers)
+      ? answers
+          .filter((a: any) => a && typeof a.flashcardId === "string" && typeof a.isCorrect === "boolean")
+          .map((a: any) => ({ flashcardId: a.flashcardId, isCorrect: a.isCorrect }))
+      : [];
+
     const session = await prisma.quizSession.create({
       data: {
         mapId,
         userId: user.id,
         score,
         total,
-        answers: answers ?? [],
+        answers: cleanAnswers.length ? { create: cleanAnswers } : undefined,
       },
+      include: { answers: true },
     });
 
     return NextResponse.json({ session }, { status: 201 });

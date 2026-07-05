@@ -167,12 +167,18 @@ export default function QuizSessionPage() {
     const score = results.filter((r) => r.isCorrect).length;
     const total = results.length;
     try {
-      await fetch("/api/sessions", {
+      const res = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mapId, score, total, answers: results }),
       });
-    } catch {}
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        console.error("Session save failed:", res.status, detail);
+      }
+    } catch (err) {
+      console.error("Session save request threw:", err);
+    }
     const pct = Math.round((score / total) * 100);
     router.push(`/quiz/${mapId}/results?score=${score}&total=${total}&pct=${pct}`);
   };
