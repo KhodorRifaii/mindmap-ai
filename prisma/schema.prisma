@@ -6,7 +6,6 @@ datasource db {
   provider = "postgresql"
 }
 
-// ── Users ─────────────────────────────────────────────────────────
 model User {
   id         String   @id @default(uuid())
   email      String   @unique
@@ -20,6 +19,7 @@ model User {
   collaborations Collaborator[]
   quizSessions   QuizSession[]
   comments       Comment[]
+  notifications  Notification[]
 
   @@map("users")
 }
@@ -29,7 +29,6 @@ enum Provider {
   GOOGLE
 }
 
-// ── Maps ──────────────────────────────────────────────────────────
 model Map {
   id          String   @id @default(uuid())
   title       String
@@ -52,7 +51,6 @@ model Map {
   @@map("maps")
 }
 
-// ── Nodes ─────────────────────────────────────────────────────────
 model Node {
   id           String   @id @default(uuid())
   mapId        String
@@ -76,7 +74,6 @@ model Node {
   @@map("nodes")
 }
 
-// ── Edges ─────────────────────────────────────────────────────────
 model Edge {
   id           String   @id @default(uuid())
   mapId        String
@@ -93,7 +90,6 @@ model Edge {
   @@map("edges")
 }
 
-// ── Collaborators ─────────────────────────────────────────────────
 model Collaborator {
   id       String           @id @default(uuid())
   mapId    String
@@ -113,7 +109,6 @@ enum CollaboratorRole {
   EDITOR
 }
 
-// ── Flashcards ────────────────────────────────────────────────────
 model Flashcard {
   id          String   @id @default(uuid())
   mapId       String
@@ -130,7 +125,6 @@ model Flashcard {
   @@map("flashcards")
 }
 
-// ── Quiz Sessions ─────────────────────────────────────────────────
 model QuizSession {
   id          String   @id @default(uuid())
   userId      String
@@ -146,7 +140,6 @@ model QuizSession {
   @@map("quiz_sessions")
 }
 
-// ── Quiz Answers ──────────────────────────────────────────────────
 model QuizAnswer {
   id          String   @id @default(uuid())
   sessionId   String
@@ -160,20 +153,17 @@ model QuizAnswer {
   @@map("quiz_answers")
 }
 
-// ── Node Embeddings ───────────────────────────────────────────────
 model NodeEmbedding {
   id        String   @id @default(uuid())
   nodeId    String   @unique
   model     String   @default("text-embedding-3-small")
   createdAt DateTime @default(now())
 
-  // Vector stored as raw string; pgvector handles it via raw SQL
   node Node @relation(fields: [nodeId], references: [id], onDelete: Cascade)
 
   @@map("node_embeddings")
 }
 
-// ── Comments ──────────────────────────────────────────────────────
 model Comment {
   id        String   @id @default(uuid())
   mapId     String
@@ -194,7 +184,6 @@ model Comment {
   @@map("comments")
 }
 
-// ── Documents ─────────────────────────────────────────────────────
 model Document {
   id         String   @id @default(uuid())
   mapId      String
@@ -206,4 +195,18 @@ model Document {
   map Map @relation(fields: [mapId], references: [id], onDelete: Cascade)
 
   @@map("documents")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+  @@map("notifications")
 }
