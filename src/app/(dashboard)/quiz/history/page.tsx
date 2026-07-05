@@ -117,7 +117,7 @@ export default function QuizHistoryPage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/sessions");
+        const res = await fetch("/api/sessions", { cache: "no-store" });
         const data = res.ok ? await res.json() : { sessions: [] };
         setSessions(data.sessions ?? []);
       } catch {}
