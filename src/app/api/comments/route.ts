@@ -37,14 +37,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "mapId and body required" }, { status: 400 });
     }
 
+    const avatarUrl = user.user_metadata?.avatar_url ?? user.user_metadata?.picture ?? undefined;
+    const fullName  = user.user_metadata?.full_name ?? undefined;
+
     await prisma.user.upsert({
       where:  { id: user.id },
-      update: {},
+      update: {
+        name:      fullName,
+        avatarUrl: avatarUrl,
+      },
       create: {
-        id:       user.id,
-        email:    user.email ?? "",
-        name: user.user_metadata?.full_name ?? null,
-        avatarUrl: user.user_metadata?.avatar_url ?? null,
+        id:        user.id,
+        email:     user.email ?? "",
+        name:      fullName ?? null,
+        avatarUrl: avatarUrl ?? null,
       },
     });
 
