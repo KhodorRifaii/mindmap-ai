@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma/client";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    console.log("[GET /api/sessions] user.id =", user?.id);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const rows = await prisma.quizSession.findMany({
