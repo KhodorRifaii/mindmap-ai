@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
     const comments = await prisma.comment.findMany({
       where: { mapId, ...(nodeId ? { nodeId } : {}) },
-      include: { user: { select: { id: true, fullName: true, email: true, avatarUrl: true } } },
+      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
       orderBy: { createdAt: "asc" },
     });
 
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       create: {
         id:       user.id,
         email:    user.email ?? "",
-        fullName: user.user_metadata?.full_name ?? null,
+        name: user.user_metadata?.full_name ?? null,
         avatarUrl: user.user_metadata?.avatar_url ?? null,
       },
     });
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
         userId:   user.id,
         body:     body.trim().slice(0, 2000),
       },
-      include: { user: { select: { id: true, fullName: true, email: true, avatarUrl: true } } },
+      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
     });
 
     return NextResponse.json({ comment }, { status: 201 });
