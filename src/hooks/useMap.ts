@@ -3,6 +3,20 @@
 import { useState, useEffect, useCallback } from "react";
 import type { KnowledgeMap } from "@/types/map";
 
+function extractError(data: any, status: number): string {
+  if (!data?.error) return `Request failed (${status})`;
+  if (typeof data.error === "string") return data.error;
+  const fe = data.error.fieldErrors;
+  if (fe && typeof fe === "object") {
+    const first = Object.entries(fe).find(([, msgs]) => Array.isArray(msgs) && msgs.length);
+    if (first) return `${first[0]}: ${(first[1] as string[])[0]}`;
+  }
+  if (Array.isArray(data.error.formErrors) && data.error.formErrors.length) {
+    return data.error.formErrors[0];
+  }
+  return `Request failed (${status})`;
+}
+
 export function useMaps() {
   const [maps, setMaps]         = useState<KnowledgeMap[]>([]);
   const [isLoading, setLoading] = useState(true);
@@ -15,10 +29,7 @@ export function useMaps() {
       const res = await fetch("/api/maps");
       if (!res.ok) {
         let message = `Request failed (${res.status})`;
-        try {
-          const data = await res.json();
-          if (data?.error) message = typeof data.error === "string" ? data.error : message;
-        } catch {}
+        try { message = extractError(await res.json(), res.status); } catch {}
         throw new Error(message);
       }
       const data = await res.json();
@@ -37,19 +48,24 @@ export function useMaps() {
     description?: string;
     isPublic?: boolean;
   }) => {
+    const body = {
+      title: payload.title,
+      ...(payload.description ? { description: payload.description } : {}),
+      isPublic: !!payload.isPublic,
+    };
+
     const res = await fetch("/api/maps", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify(payload),
+      body:    JSON.stringify(body),
     });
+
     if (!res.ok) {
       let message = `Request failed (${res.status})`;
-      try {
-        const data = await res.json();
-        if (data?.error) message = typeof data.error === "string" ? data.error : message;
-      } catch {}
+      try { message = extractError(await res.json(), res.status); } catch {}
       throw new Error(message);
     }
+
     const data = await res.json();
     setMaps((prev) => [data.map, ...prev]);
     return data.map as KnowledgeMap;
