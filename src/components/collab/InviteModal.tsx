@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, UserPlus, Copy, Check, Loader2, Link2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { X, Users, Link2, Copy, Check, Send, Loader2, Eye, Pencil } from "lucide-react";
 
 interface Props {
   open: boolean;
@@ -10,254 +10,209 @@ interface Props {
   onClose: () => void;
 }
 
+const border = "rgba(139,92,246,0.2)";
+
 export default function InviteModal({ open, mapId, onClose }: Props) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"VIEWER" | "EDITOR">("EDITOR");
-  const [sending, setSending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [access, setAccess] = useState<"editor" | "viewer">("editor");
   const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
+  const [sent, setSent] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
-  const shareUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/maps/${mapId}`
-      : "";
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const t = setTimeout(() => inputRef.current?.focus(), 120);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      clearTimeout(t);
-    };
-  }, [open, onClose]);
+  const shareLink = typeof window !== "undefined" ? `${window.location.origin}/maps/${mapId}` : `/maps/${mapId}`;
 
   useEffect(() => {
     if (open) {
-      setSentTo(null);
+      setEmail("");
+      setAccess("editor");
+      setCopied(false);
       setError(null);
+      setSent(false);
     }
   }, [open]);
 
-  const handleInvite = useCallback(
-    async (e: React.FormEvent) => {
-      e.preventDefault();
-      const trimmed = email.trim();
-      if (!trimmed) return;
-      setSending(true);
-      setError(null);
-
-      try {
-        const res = await fetch("/api/collaborators", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mapId, email: trimmed, role }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Couldn't send the invite. Try again.");
-        setSentTo(trimmed);
-        setEmail("");
-        inputRef.current?.focus();
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setSending(false);
-      }
-    },
-    [email, role, mapId]
-  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    if (open) document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   const copyLink = async () => {
-    await navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  };
+
+  const sendInvite = async () => {
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      inputRef.current?.focus();
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/maps/${mapId}/collaborators`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), role: access }),
+      });
+      if (!res.ok) {
+        let msg = "Couldn't send the invite. Try again.";
+        try { const d = await res.json(); if (typeof d?.error === "string") msg = d.error; } catch {}
+        throw new Error(msg);
+      }
+      setSent(true);
+      setEmail("");
+      setTimeout(() => setSent(false), 2200);
+    } catch (e: any) {
+      setError(e?.message ?? "Something went wrong.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          style={{ background: "rgba(4,3,8,0.72)", backdropFilter: "blur(6px)" }}
+          onClick={onClose}
+        >
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={onClose}
-          />
-          <motion.div
-            ref={dialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="invite-title"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="relative z-50 w-full max-w-md mx-4 overflow-hidden rounded-2xl border border-border/70 bg-background shadow-[0_24px_60px_-12px_rgba(0,0,0,0.45)]"
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 300, damping: 26 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md overflow-hidden rounded-2xl"
+            style={{
+              background: "rgba(8,5,18,0.92)",
+              border: `1px solid ${border}`,
+              backdropFilter: "blur(24px)",
+              boxShadow: "0 40px 100px -30px rgba(124,58,237,.6), inset 0 1px 0 rgba(255,255,255,.07)",
+            }}
           >
-            <div className="flex items-center gap-3 px-6 pt-5 pb-4">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary ring-1 ring-primary/20">
-                <UserPlus className="h-4 w-4" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 id="invite-title" className="text-sm font-semibold leading-tight">
-                  Invite collaborators
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Anyone with the link can open this map.
-                </p>
+            <div className="absolute left-0 top-0 h-[2px] w-full" style={{ background: "linear-gradient(90deg,#a78bfa,#22d3ee)", boxShadow: "0 0 14px rgba(139,92,246,.6)" }} />
+            <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse 70% 50% at 50% 0%, rgba(139,92,246,.1), transparent 70%)" }} />
+
+            <div className="relative flex items-start justify-between px-6 pt-6">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: "linear-gradient(120deg,#a78bfa,#22d3ee)", boxShadow: "0 0 20px -4px rgba(167,139,250,.7)" }}>
+                  <Users className="w-4 h-4" style={{ color: "#0a0118" }} />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold" style={{ color: "#f4f0ff" }}>Invite collaborators</h2>
+                  <p className="text-xs mt-0.5" style={{ color: "rgba(196,181,253,.45)" }}>Anyone with the link can open this map.</p>
+                </div>
               </div>
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors"
+                style={{ color: "rgba(196,181,253,.6)" }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(139,92,246,.14)"; e.currentTarget.style.color = "#c4b5fd"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.6)"; }}
               >
-                <X className="h-4 w-4" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="h-px bg-gradient-to-r from-transparent via-border to-transparent" />
-
-            <div className="space-y-5 px-6 py-5">
+            <div className="relative px-6 pb-6 pt-5 space-y-5">
               <div className="space-y-2">
-                <label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                  <Link2 className="h-3 w-3" />
-                  Share link
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    readOnly
-                    value={shareUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                    className="flex-1 truncate rounded-lg border border-input bg-muted/60 px-3 py-2 text-xs text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                  />
+                <span className="flex items-center gap-1.5 text-[.72rem] font-semibold uppercase tracking-[0.1em]" style={{ color: "rgba(167,139,250,.55)" }}>
+                  <Link2 className="w-3 h-3" /> Share link
+                </span>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 truncate rounded-xl px-3 py-2.5 text-xs" style={{ background: "rgba(255,255,255,.04)", border: `1px solid ${border}`, color: "rgba(196,181,253,.7)" }}>
+                    {shareLink}
+                  </div>
                   <button
                     onClick={copyLink}
-                    className="flex shrink-0 items-center gap-1.5 rounded-lg border border-input px-3 py-2 text-xs font-medium transition-colors hover:bg-accent"
+                    className="flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all shrink-0"
+                    style={copied
+                      ? { background: "rgba(74,222,128,.14)", color: "#4ade80", border: "1px solid rgba(74,222,128,.3)" }
+                      : { background: "rgba(139,92,246,.12)", color: "#c4b5fd", border: `1px solid ${border}` }}
                   >
-                    <AnimatePresence mode="wait" initial={false}>
-                      {copied ? (
-                        <motion.span
-                          key="check"
-                          initial={{ scale: 0.5, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={{ scale: 0.5, opacity: 0 }}
-                          transition={{ type: "spring", stiffness: 500, damping: 20 }}
-                          className="flex items-center gap-1.5 text-emerald-500"
-                        >
-                          <Check className="h-3.5 w-3.5" /> Copied
-                        </motion.span>
-                      ) : (
-                        <motion.span
-                          key="copy"
-                          initial={{ scale: 0.5, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={{ scale: 0.5, opacity: 0 }}
-                          className="flex items-center gap-1.5"
-                        >
-                          <Copy className="h-3.5 w-3.5" /> Copy
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
+                    {copied ? <><Check className="w-3.5 h-3.5" /> Copied</> : <><Copy className="w-3.5 h-3.5" /> Copy</>}
                   </button>
                 </div>
               </div>
 
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-background px-2 text-xs text-muted-foreground">
-                    or invite by email
-                  </span>
+              <div className="flex items-center gap-3">
+                <div className="h-px flex-1" style={{ background: "rgba(139,92,246,.14)" }} />
+                <span className="text-[.68rem] uppercase tracking-[0.15em]" style={{ color: "rgba(196,181,253,.35)" }}>or invite by email</span>
+                <div className="h-px flex-1" style={{ background: "rgba(139,92,246,.14)" }} />
+              </div>
+
+              <div className="space-y-3">
+                <input
+                  ref={inputRef}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") sendInvite(); }}
+                  placeholder="colleague@example.com"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition-all"
+                  style={{ background: "rgba(255,255,255,.04)", border: `1px solid ${border}`, color: "#f0ebff" }}
+                  onFocus={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.background = "rgba(139,92,246,.06)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; }}
+                  onBlur={(e) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.background = "rgba(255,255,255,.04)"; e.currentTarget.style.boxShadow = "none"; }}
+                />
+
+                <div className="flex items-center justify-between">
+                  <span className="text-[.78rem] font-medium" style={{ color: "rgba(196,181,253,.55)" }}>Access level</span>
+                  <div className="flex gap-1 rounded-xl p-1" style={{ background: "rgba(255,255,255,.04)", border: `1px solid ${border}` }}>
+                    {([
+                      { id: "editor", label: "Editor", icon: Pencil },
+                      { id: "viewer", label: "Viewer", icon: Eye },
+                    ] as const).map(({ id, label, icon: Icon }) => {
+                      const on = access === id;
+                      return (
+                        <button
+                          key={id}
+                          onClick={() => setAccess(id)}
+                          className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
+                          style={on
+                            ? { background: "linear-gradient(120deg,rgba(167,139,250,.3),rgba(34,211,238,.22))", color: "#f0ebff", boxShadow: "inset 0 0 0 1px rgba(139,92,246,.4)" }
+                            : { background: "transparent", color: "rgba(196,181,253,.45)" }}
+                        >
+                          <Icon className="w-3 h-3" /> {label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              <form onSubmit={handleInvite} className="space-y-3">
-                <input
-                  ref={inputRef}
-                  type="email"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (error) setError(null);
-                  }}
-                  placeholder="colleague@example.com"
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm transition-shadow focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs text-muted-foreground">Access level</span>
-                  <div className="relative inline-flex rounded-lg border border-input bg-muted/50 p-0.5 text-xs font-medium">
-                    {(["EDITOR", "VIEWER"] as const).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRole(r)}
-                        className={`relative z-10 rounded-md px-3 py-1 capitalize transition-colors ${
-                          role === r ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {role === r && (
-                          <motion.span
-                            layoutId="role-pill"
-                            transition={{ type: "spring", stiffness: 500, damping: 32 }}
-                            className="absolute inset-0 -z-10 rounded-md bg-background shadow-sm ring-1 ring-border"
-                          />
-                        )}
-                        {r.toLowerCase()}
-                      </button>
-                    ))}
-                  </div>
+              {error && (
+                <div className="rounded-xl px-3.5 py-2.5 text-[.8rem]" style={{ background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.22)", color: "#f87171" }}>
+                  {error}
                 </div>
+              )}
 
-                <AnimatePresence mode="wait">
-                  {error && (
-                    <motion.p
-                      key="err"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="text-xs text-destructive"
-                    >
-                      {error}
-                    </motion.p>
-                  )}
-                  {sentTo && !error && (
-                    <motion.div
-                      key="ok"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="flex items-center gap-1.5 text-xs text-emerald-600"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Invite sent to <span className="font-medium">{sentTo}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <button
-                  type="submit"
-                  disabled={sending || !email.trim()}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {sending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {sending ? "Sending…" : "Send invite"}
-                </button>
-              </form>
+              <button
+                onClick={sendInvite}
+                disabled={sending || sent}
+                className="group w-full flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition-[filter]"
+                style={{ color: "#0a0118", background: sent ? "linear-gradient(120deg,#4ade80,#22d3ee)" : "linear-gradient(120deg,#a78bfa,#22d3ee)", boxShadow: "0 0 28px -6px rgba(167,139,250,.6)", opacity: sending ? 0.7 : 1 }}
+                onMouseEnter={(e) => { if (!sending && !sent) e.currentTarget.style.filter = "brightness(1.08)"; }}
+                onMouseLeave={(e) => (e.currentTarget.style.filter = "brightness(1)")}
+              >
+                {sending ? <Loader2 className="w-4 h-4 animate-spin" />
+                  : sent ? <><Check className="w-4 h-4" /> Invite sent</>
+                  : <><Send className="w-4 h-4 transition-transform group-hover:translate-x-0.5" /> Send invite</>}
+              </button>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );
