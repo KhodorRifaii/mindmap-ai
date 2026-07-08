@@ -118,7 +118,6 @@ export default function AiTutorPanel() {
     if (!input.trim() || loading) return;
     const userMsg: Message = { role: "user", content: input.trim() };
 
-    // ensure there's an active chat; create one if needed
     let chatId = activeChatId;
     if (!chatId) {
       chatId = `chat_${Date.now()}`;
@@ -179,7 +178,6 @@ export default function AiTutorPanel() {
           className="absolute left-4 top-4 bottom-4 w-80 rounded-xl flex flex-col overflow-hidden z-30"
           style={{ background: "rgba(5,4,16,0.94)", border: `1px solid ${border}`, backdropFilter: "blur(16px)", boxShadow: "0 20px 50px -20px rgba(124,58,237,.4)" }}
         >
-          {/* header */}
           <div className="flex items-center gap-2 px-3 py-3" style={{ borderBottom: `1px solid ${border}` }}>
             <button onClick={() => setSidebarOpen((v) => !v)} title="Chat history" className="p-1 rounded-md transition-colors" style={{ color: "rgba(196,181,253,.7)" }}
               onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(139,92,246,.12)")}
@@ -202,7 +200,6 @@ export default function AiTutorPanel() {
           </div>
 
           <div className="relative flex-1 overflow-hidden">
-            {/* chat history sidebar (slide-out) */}
             <AnimatePresence>
               {sidebarOpen && (
                 <motion.div
@@ -246,7 +243,6 @@ export default function AiTutorPanel() {
               )}
             </AnimatePresence>
 
-            {/* messages */}
             <div className="h-full overflow-y-auto px-4 py-3 space-y-3">
               {messages.length === 0 && (
                 <div className="flex flex-col items-center text-center py-10 gap-3">
@@ -268,7 +264,6 @@ export default function AiTutorPanel() {
             </div>
           </div>
 
-          {/* input */}
           <div className="px-3 py-3" style={{ borderTop: `1px solid ${border}` }}>
             <div className="flex items-end gap-2 rounded-lg px-3 py-2" style={{ border: `1px solid ${border}`, background: "rgba(255,255,255,.03)" }}>
               <textarea rows={1} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown}
