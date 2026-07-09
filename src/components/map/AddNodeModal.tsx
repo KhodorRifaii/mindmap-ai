@@ -52,19 +52,29 @@ export default function AddNodeModal({ open, mapId, onClose }: Props) {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/maps/${mapId}/nodes`, {
+      const res = await fetch(`/api/nodes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          mapId,
           label: label.trim(),
-          summary: summary.trim() || null,
+          summary: summary.trim() || undefined,
           color,
           positionX: (Math.random() - 0.5) * 20,
           positionY: (Math.random() - 0.5) * 20,
           positionZ: (Math.random() - 0.5) * 20,
         }),
       });
-      if (!res.ok) throw new Error("Couldn't add the node. Try again.");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const msg =
+          typeof data.error === "string"
+            ? data.error
+            : res.status === 403
+            ? "You don't have edit access to this map."
+            : "Couldn't add the node. Try again.";
+        throw new Error(msg);
+      }
       const data = await res.json();
       if (data.node) addNode(data.node);
       onClose();
