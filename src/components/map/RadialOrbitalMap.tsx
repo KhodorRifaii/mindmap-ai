@@ -237,16 +237,14 @@ export default function RadialOrbitalMap({ nodes, edges, onNodeSelect }: Props) 
             return (
               <div
                 key={node.id}
-                className="absolute cursor-pointer"
+                className="absolute"
                 style={{
                   transform: `translate(${pos.x}px, ${pos.y}px)`,
                   zIndex: isExpanded ? 220 : pos.zIndex,
                   opacity: isExpanded ? 1 : dimmed ? 0.28 : pos.opacity,
                   transition: "opacity .5s ease, transform .7s cubic-bezier(.22,1,.36,1)",
+                  pointerEvents: "none",
                 }}
-                onMouseEnter={() => setHoveredId(node.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onClick={(e) => { e.stopPropagation(); toggleNode(node); }}
               >
                 <div
                   className="absolute rounded-full"
@@ -258,14 +256,19 @@ export default function RadialOrbitalMap({ nodes, edges, onNodeSelect }: Props) 
                     top: -12,
                     opacity: isExpanded || isRelated ? 1 : 0.5,
                     transition: "opacity .4s",
+                    pointerEvents: "none",
                   }}
                 />
 
                 <div
-                  className="rounded-full flex items-center justify-center"
+                  className="rounded-full flex items-center justify-center cursor-pointer"
+                  onMouseEnter={() => setHoveredId(node.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                  onClick={(e) => { e.stopPropagation(); toggleNode(node); }}
                   style={{
                     width: 40,
                     height: 40,
+                    pointerEvents: "auto",
                     background: isExpanded
                       ? `radial-gradient(circle at 38% 32%, #ffffff, ${color} 60%)`
                       : isRelated
@@ -283,13 +286,15 @@ export default function RadialOrbitalMap({ nodes, edges, onNodeSelect }: Props) 
                 />
 
                 <div
-                  className="absolute top-12 left-1/2 whitespace-nowrap text-[11px] font-semibold tracking-wide"
+                  className="absolute top-12 left-1/2 whitespace-nowrap text-[11px] font-semibold tracking-wide cursor-pointer"
+                  onClick={(e) => { e.stopPropagation(); toggleNode(node); }}
                   style={{
                     color: isExpanded ? "#f2f4ff" : dimmed ? "rgba(210,215,240,.35)" : "rgba(210,215,240,.7)",
                     transform: `translateX(-50%) scale(${isExpanded ? 1.12 : 1})`,
                     textShadow: "0 2px 10px rgba(0,0,0,.9)",
                     transition: "color .4s, transform .4s",
                     letterSpacing: ".01em",
+                    pointerEvents: "auto",
                   }}
                 >
                   {node.label}
@@ -305,6 +310,7 @@ export default function RadialOrbitalMap({ nodes, edges, onNodeSelect }: Props) 
                       backdropFilter: "blur(24px)",
                       boxShadow: "0 30px 70px -24px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.02) inset",
                       animation: "cardin .35s cubic-bezier(.22,1,.36,1)",
+                      pointerEvents: "auto",
                     }}
                   >
                     <div
