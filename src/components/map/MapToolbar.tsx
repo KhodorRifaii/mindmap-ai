@@ -1,5 +1,4 @@
 "use client";
-
 import { motion } from "framer-motion";
 import { gsap } from "gsap";
 import { Plus, Sparkles, Users, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
@@ -12,11 +11,13 @@ interface Props {
   onInvite:     () => void;
 }
 
+const GRAD = "linear-gradient(120deg,#7c9cff,#5ce1e6)";
+
 const clusterStyle: React.CSSProperties = {
-  background: "rgba(4,3,8,0.82)",
-  border: "1px solid rgba(139,92,246,0.2)",
-  backdropFilter: "blur(16px)",
-  boxShadow: "0 12px 32px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05)",
+  background: "linear-gradient(180deg, rgba(18,22,38,.9), rgba(8,10,20,.9))",
+  border: "1px solid rgba(124,156,255,0.16)",
+  backdropFilter: "blur(20px)",
+  boxShadow: "0 16px 40px -14px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)",
 };
 
 export default function MapToolbar({ onAddNode, onGenerateAI, onInvite }: Props) {
@@ -58,21 +59,21 @@ function ToolBtn({ icon: Icon, label, onClick, primary = false }: {
       aria-label={label}
       className="group relative flex h-9 w-9 items-center justify-center rounded-xl transition-all"
       style={primary
-        ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", boxShadow: "0 0 22px -6px rgba(167,139,250,.7)" }
-        : { color: "rgba(196,181,253,.6)", background: "transparent" }}
+        ? { background: GRAD, color: "#0a0c16", boxShadow: "0 0 24px -6px rgba(124,156,255,.7)" }
+        : { color: "rgba(180,190,240,.65)", background: "transparent" }}
       onMouseEnter={(e) => {
         if (primary) { e.currentTarget.style.filter = "brightness(1.1)"; }
-        else { e.currentTarget.style.background = "rgba(139,92,246,.14)"; e.currentTarget.style.color = "#f0ebff"; }
+        else { e.currentTarget.style.background = "rgba(124,156,255,.12)"; e.currentTarget.style.color = "#f2f4ff"; }
       }}
       onMouseLeave={(e) => {
         if (primary) { e.currentTarget.style.filter = "brightness(1)"; }
-        else { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.6)"; }
+        else { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(180,190,240,.65)"; }
       }}
     >
       <Icon className={`w-4 h-4 ${primary ? "transition-transform group-hover:rotate-12" : ""}`} />
       <span
         className="pointer-events-none absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-medium opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-        style={{ background: "rgba(4,3,8,.95)", color: "rgba(224,214,255,.85)", border: "1px solid rgba(139,92,246,.2)", boxShadow: "0 6px 16px -6px rgba(0,0,0,.6)" }}
+        style={{ background: "rgba(8,10,20,.96)", color: "rgba(210,215,240,.88)", border: "1px solid rgba(124,156,255,.18)", boxShadow: "0 8px 20px -8px rgba(0,0,0,.8)" }}
       >
         {label}
       </span>
