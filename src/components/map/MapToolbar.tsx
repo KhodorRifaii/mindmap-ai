@@ -1,14 +1,15 @@
 "use client";
 import { motion } from "framer-motion";
 import { gsap } from "gsap";
-import { Plus, Sparkles, Users, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
+import { Plus, Sparkles, Video, Users, ZoomIn, ZoomOut, RotateCcw } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 
 interface Props {
-  mapId:        string;
-  onAddNode:    () => void;
-  onGenerateAI: () => void;
-  onInvite:     () => void;
+  mapId:            string;
+  onAddNode:        () => void;
+  onGenerateAI:     () => void;
+  onImportYoutube:  () => void;
+  onInvite:         () => void;
 }
 
 const GRAD = "linear-gradient(120deg,#7c9cff,#5ce1e6)";
@@ -20,7 +21,7 @@ const clusterStyle: React.CSSProperties = {
   boxShadow: "0 16px 40px -14px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05)",
 };
 
-export default function MapToolbar({ onAddNode, onGenerateAI, onInvite }: Props) {
+export default function MapToolbar({ onAddNode, onGenerateAI, onImportYoutube, onInvite }: Props) {
   const zoomIn    = useMapStore((s) => s.zoomIn);
   const zoomOut   = useMapStore((s) => s.zoomOut);
   const resetView = useMapStore((s) => s.resetView);
@@ -33,9 +34,10 @@ export default function MapToolbar({ onAddNode, onGenerateAI, onInvite }: Props)
       className="absolute top-4 left-4 flex items-center gap-2 z-20"
     >
       <div className="flex items-center gap-1 rounded-2xl p-1.5" style={clusterStyle}>
-        <ToolBtn icon={Plus}     label="Add node"    onClick={onAddNode} />
-        <ToolBtn icon={Sparkles} label="AI generate" onClick={onGenerateAI} primary />
-        <ToolBtn icon={Users}    label="Invite"      onClick={onInvite} />
+        <ToolBtn icon={Plus}     label="Add node"                    onClick={onAddNode} />
+        <ToolBtn icon={Sparkles} label="Generate from document"      onClick={onGenerateAI} primary />
+        <ToolBtn icon={Video}  label="Import from YouTube"         onClick={onImportYoutube} />
+        <ToolBtn icon={Users}    label="Invite"                      onClick={onInvite} />
       </div>
       <div className="flex items-center gap-1 rounded-2xl p-1.5" style={clusterStyle}>
         <ToolBtn icon={ZoomIn}    label="Zoom in"    onClick={() => zoomIn?.()} />

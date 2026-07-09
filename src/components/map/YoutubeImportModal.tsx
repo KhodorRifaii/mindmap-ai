@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Youtube, Loader2, Sparkles, Link2 } from "lucide-react";
+import { X, Video, Loader2, Sparkles, Link2 } from "lucide-react";
 import { useMapStore } from "@/store/mapStore";
 
 interface Props {
@@ -51,7 +51,7 @@ export default function YoutubeImportModal({ open, mapId, onClose }: Props) {
       if (!res.ok) throw new Error(data?.error ?? "Couldn't process this video.");
 
       setStatus("generating");
-      const gen = await fetch("/api/ai/generate", {
+      const gen = await fetch("/api/ai/generate-map", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mapId, text: data.text }),
@@ -102,7 +102,7 @@ export default function YoutubeImportModal({ open, mapId, onClose }: Props) {
             <div className="relative flex items-center justify-between px-6 pt-6">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: GRAD, boxShadow: "0 0 18px -4px rgba(124,156,255,.7)" }}>
-                  <Youtube className="w-4 h-4" style={{ color: "#0a0c16" }} />
+                  <Video className="w-4 h-4" style={{ color: "#0a0c16" }} />
                 </span>
                 <h2 className="text-base font-bold tracking-tight" style={{ color: "#f2f4ff" }}>Import from YouTube</h2>
               </div>

@@ -15,6 +15,7 @@ import NodeInfoPanel from "@/components/map/NodeInfoPanel";
 import AiTutorPanel from "@/components/ai/AiTutorPanel";
 import AddNodeModal from "@/components/map/AddNodeModal";
 import PdfUploadModal from "@/components/map/PdfUploadModal";
+import YoutubeImportModal from "@/components/map/YoutubeImportModal";
 import CollabPresence from "@/components/collab/CollabPresence";
 import InviteModal from "@/components/collab/InviteModal";
 import type { KnowledgeMap } from "@/types/map";
@@ -39,6 +40,7 @@ export default function MapEditorPage() {
   const [error,       setError]       = useState<string | null>(null);
   const [addNodeOpen, setAddNodeOpen] = useState(false);
   const [pdfOpen,     setPdfOpen]     = useState(false);
+  const [youtubeOpen, setYoutubeOpen] = useState(false);
   const [inviteOpen,  setInviteOpen]  = useState(false);
   const [view,        setView]        = useState<"3d" | "orbital">("3d");
   const frameRef = useRef<HTMLDivElement>(null);
@@ -127,9 +129,10 @@ export default function MapEditorPage() {
       <div className="editor-chrome" style={{ display: "contents" }}>
         <MapToolbar
           mapId={mapId}
-          onAddNode={()    => setAddNodeOpen(true)}
-          onGenerateAI={() => setPdfOpen(true)}
-          onInvite={()     => setInviteOpen(true)}
+          onAddNode={()      => setAddNodeOpen(true)}
+          onGenerateAI={()   => setPdfOpen(true)}
+          onImportYoutube={() => setYoutubeOpen(true)}
+          onInvite={()       => setInviteOpen(true)}
         />
       </div>
       <div className="editor-chrome" style={{ display: "contents" }}><NodeInfoPanel /></div>
@@ -137,9 +140,10 @@ export default function MapEditorPage() {
 
       <CollabLayer mapId={mapId} />
 
-      <AddNodeModal   open={addNodeOpen} mapId={mapId} onClose={() => setAddNodeOpen(false)} />
-      <PdfUploadModal open={pdfOpen}     mapId={mapId} onClose={() => setPdfOpen(false)} />
-      <InviteModal    open={inviteOpen}  mapId={mapId} onClose={() => setInviteOpen(false)} />
+      <AddNodeModal       open={addNodeOpen} mapId={mapId} onClose={() => setAddNodeOpen(false)} />
+      <PdfUploadModal     open={pdfOpen}     mapId={mapId} onClose={() => setPdfOpen(false)} />
+      <YoutubeImportModal open={youtubeOpen} mapId={mapId} onClose={() => setYoutubeOpen(false)} />
+      <InviteModal        open={inviteOpen}  mapId={mapId} onClose={() => setInviteOpen(false)} />
     </div>
   );
 }
