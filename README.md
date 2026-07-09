@@ -123,13 +123,13 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
        │              │              │
        ▼              ▼              ▼
 ┌──────────┐  ┌──────────────┐  ┌───────────────────┐
-│ Supabase │  │   Firebase   │  │  Google AI Studio  │
-│          │  │              │  │      (Gemini)      │
-│ Postgres │  │ Realtime DB  │  │ Map generation     │
-│ Auth     │  │ Firestore    │  │ AI tutor chat      │
-│ Storage  │  │ Presence     │  │ Quiz generation     │
-│ pgvector │  │ FCM          │  │ Answer grading      │
-│          │  │              │  │ Node summarizer     │
+│ Supabase │  │   Firebase   │  │  Google AI Studio │
+│          │  │              │  │      (Gemini)     │
+│ Postgres │  │ Realtime DB  │  │ Map generation    │
+│ Auth     │  │ Firestore    │  │ AI tutor chat     │
+│ Storage  │  │ Presence     │  │ Quiz generation   │
+│ pgvector │  │ FCM          │  │ Answer grading    │
+│          │  │              │  │ Node summarizer   │
 └──────────┘  └──────────────┘  └───────────────────┘
 ```
 
