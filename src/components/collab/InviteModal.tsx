@@ -56,10 +56,14 @@ export default function InviteModal({ open, mapId, onClose }: Props) {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch(`/api/maps/${mapId}/collaborators`, {
+      const res = await fetch(`/api/collaborators`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), role: access }),
+        body: JSON.stringify({
+          mapId,
+          email: email.trim(),
+          role: access === "editor" ? "EDITOR" : "VIEWER",
+        }),
       });
       if (!res.ok) {
         let msg = "Couldn't send the invite. Try again.";
