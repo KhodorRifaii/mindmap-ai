@@ -30,8 +30,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: first }, { status: 400 });
     }
 
-    const { mapId, email, role } = parsed.data;
-    const normalizedEmail = email.trim().toLowerCase();
+    const { mapId, role } = parsed.data;
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
 
     const map = await prisma.map.findFirst({ where: { id: mapId, ownerId: user.id } });
     if (!map) {
@@ -50,11 +50,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const collaborator = await prisma.collaborator.upsert({
-      where:  { mapId_userId: { mapId, userId: invitee.id } },
-      update: { role },
-      create: { mapId, userId: invitee.id, role },
-    });
+    const inviterName = user.user_metadata?.full_name ?? user.email ?? "Someone";
+    const roleLabel = role === "EDITOR" ? "an editor" : "a viewer";
+
+    const [collaborator] = await prisma.$transaction([
+      prisma.collaborator.upsert({
+        where:  { mapId_userId: { mapId, userId: invitee.id } },
+        update: { role },
+        create: { mapId, userId: invitee.id, role },
+      }),
+      prisma.notification.create({
+        data: {
+          userId:  invitee.id,
+          type:    "MAP_INVITE",
+          message: `${inviterName} invited you to "${map.title}" as ${roleLabel}.`,
+          link:    `/maps/${mapId}`,
+        },
+      }),
+    ]);
 
     return NextResponse.json({ collaborator }, { status: 201 });
   } catch (err) {
