@@ -1,7 +1,33 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform, useAnimationFrame } from "framer-motion";
+
+type OrbitNode = { radius: number; phase: number; size: number; variant: "violet" | "cyan" };
+
+const ORBIT_NODES: OrbitNode[] = [
+  { radius: 15, phase: 0, size: 5, variant: "cyan" },
+  { radius: 15, phase: Math.PI / 2, size: 5, variant: "violet" },
+  { radius: 15, phase: Math.PI, size: 5, variant: "violet" },
+  { radius: 15, phase: (3 * Math.PI) / 2, size: 5, variant: "cyan" },
+];
+
+const CENTER_SIZE = 13;
+const CENTER_ACTIVE_SIZE = 17;
+const CENTER_PRESSED_SIZE = 10;
+
+const PALETTE = {
+  violet: {
+    fill: "radial-gradient(circle at 35% 30%, #c4b5fd 0%, #a78bfa 30%, #7c3aed 65%, #5b21b6 100%)",
+    glow: "0 0 10px rgba(139,92,246,0.75), 0 0 22px rgba(139,92,246,0.35)",
+    bond: "rgba(167,139,250,0.55)",
+  },
+  cyan: {
+    fill: "radial-gradient(circle at 35% 30%, #a5f3fc 0%, #67e8f9 30%, #06b6d4 65%, #0e7490 100%)",
+    glow: "0 0 10px rgba(34,211,238,0.75), 0 0 22px rgba(34,211,238,0.35)",
+    bond: "rgba(34,211,238,0.55)",
+  },
+} as const;
 
 export default function CustomCursor() {
   const [hidden, setHidden] = useState(true);
@@ -9,23 +35,30 @@ export default function CustomCursor() {
   const [pressed, setPressed] = useState(false);
   const [mounted, setMounted] = useState(false);
 
+  const activeRef = useRef(false);
+  const isCoarse = useRef(false);
+
   const x = useMotionValue(-100);
   const y = useMotionValue(-100);
 
-  const ringX = useSpring(x, { stiffness: 350, damping: 32, mass: 0.6 });
-  const ringY = useSpring(y, { stiffness: 350, damping: 32, mass: 0.6 });
+  const ringX = useSpring(x, { stiffness: 260, damping: 26, mass: 0.5 });
+  const ringY = useSpring(y, { stiffness: 260, damping: 26, mass: 0.5 });
 
-  const trailX = useSpring(x, { stiffness: 140, damping: 26, mass: 0.9 });
-  const trailY = useSpring(y, { stiffness: 140, damping: 26, mass: 0.9 });
+  const trailX = useSpring(x, { stiffness: 120, damping: 24, mass: 0.9 });
+  const trailY = useSpring(y, { stiffness: 120, damping: 24, mass: 0.9 });
 
-  const velX = useRef(0);
-  const velY = useRef(0);
-  const lastX = useRef(0);
-  const lastY = useRef(0);
-  const rotation = useMotionValue(0);
-  const stretch = useMotionValue(1);
+  const angle = useMotionValue(0);
+  const orbitScale = useSpring(1, { stiffness: 260, damping: 22 });
 
-  const isCoarse = useRef(false);
+  useEffect(() => {
+    activeRef.current = active;
+    orbitScale.set(active ? 1.55 : pressed ? 0.75 : 1);
+  }, [active, pressed, orbitScale]);
+
+  useAnimationFrame((t) => {
+    const speed = activeRef.current ? 0.0011 : 0.00045;
+    angle.set(t * speed);
+  });
 
   useEffect(() => {
     isCoarse.current = window.matchMedia("(pointer: coarse)").matches;
@@ -36,21 +69,6 @@ export default function CustomCursor() {
       x.set(e.clientX);
       y.set(e.clientY);
       setHidden(false);
-
-      const dx = e.clientX - lastX.current;
-      const dy = e.clientY - lastY.current;
-      lastX.current = e.clientX;
-      lastY.current = e.clientY;
-      velX.current = dx;
-      velY.current = dy;
-
-      const speed = Math.min(Math.sqrt(dx * dx + dy * dy), 40);
-      if (speed > 2) {
-        rotation.set((Math.atan2(dy, dx) * 180) / Math.PI);
-        stretch.set(1 + speed / 55);
-      } else {
-        stretch.set(1);
-      }
 
       const el = e.target as HTMLElement;
       setActive(!!el.closest('a, button, [role="button"], input, select, textarea, label'));
@@ -70,60 +88,92 @@ export default function CustomCursor() {
       window.removeEventListener("mouseup", up);
       document.removeEventListener("mouseleave", leave);
     };
-  }, [x, y, rotation, stretch]);
-
-  const scaleX = useTransform(stretch, (s) => (active ? 1 : s));
-  const scaleY = useTransform(stretch, (s) => (active ? 1 : 2 - s));
+  }, [x, y]);
 
   if (!mounted) return null;
 
   return (
     <>
       <motion.div
-        className="pointer-events-none fixed left-0 top-0 z-[9998] h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full blur-md"
+        className="pointer-events-none fixed left-0 top-0 z-[9997] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full blur-lg"
         style={{
           x: trailX,
           y: trailY,
-          background: "radial-gradient(circle, rgba(167,139,250,0.55), rgba(34,211,238,0) 70%)",
-          opacity: hidden ? 0 : active ? 0.9 : 0.5,
+          background: "radial-gradient(circle, rgba(139,92,246,0.45), rgba(34,211,238,0) 70%)",
+          opacity: hidden ? 0 : active ? 0.8 : 0.45,
         }}
         transition={{ opacity: { duration: 0.3 } }}
       />
 
-      <motion.div
-        className="pointer-events-none fixed left-0 top-0 z-[9999] h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full mix-blend-difference"
-        style={{
-          x,
-          y,
-          rotate: rotation,
-          scaleX,
-          scaleY,
-          background: "#ffffff",
-          opacity: hidden ? 0 : 1,
-        }}
-        animate={{ scale: pressed ? 0.7 : active ? 0.4 : 1 }}
-        transition={{ scale: { type: "spring", stiffness: 500, damping: 28 }, opacity: { duration: 0.25 } }}
-      />
+      <svg className="pointer-events-none fixed inset-0 z-[9998] h-full w-full" style={{ opacity: hidden ? 0 : 1 }}>
+        {ORBIT_NODES.map((n, i) => (
+          <Bond key={i} centerX={ringX} centerY={ringY} angle={angle} node={n} active={active} color={PALETTE[n.variant].bond} />
+        ))}
+      </svg>
 
-      <motion.div
-        className="pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full"
-        style={{
-          x: ringX,
-          y: ringY,
-          opacity: hidden ? 0 : 1,
-          border: "1.5px solid",
-          borderColor: active ? "#22d3ee" : "rgba(167,139,250,0.6)",
-          boxShadow: active
-            ? "0 0 18px 2px rgba(34,211,238,0.45), inset 0 0 10px rgba(34,211,238,0.2)"
-            : "0 0 10px rgba(167,139,250,0.18)",
-        }}
-        animate={{
-          width: pressed ? 26 : active ? 48 : 32,
-          height: pressed ? 26 : active ? 48 : 32,
-          borderWidth: active ? 2 : 1.5,
-        }}
-        transition={{ type: "spring", stiffness: 300, damping: 24, opacity: { duration: 0.25 } }}
-      />
+      {ORBIT_NODES.map((n, i) => (
+        <OrbitDot key={i} centerX={ringX} centerY={ringY} angle={angle} node={n} scale={orbitScale} palette={PALETTE[n.variant]} />
+      ))}
+
+      <CenterAtom x={ringX} y={ringY} active={active} pressed={pressed} hidden={hidden} />
     </>
+  );
+}
+
+function CenterAtom({ x, y, active, pressed, hidden }: any) {
+  return (
+    <motion.div
+      className="pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full"
+      style={{
+        x,
+        y,
+        background: PALETTE.violet.fill,
+        boxShadow: active
+          ? "0 0 16px rgba(139,92,246,0.85), 0 0 34px rgba(34,211,238,0.35), inset -1px -1px 3px rgba(0,0,0,0.35)"
+          : "0 0 12px rgba(139,92,246,0.6), inset -1px -1px 3px rgba(0,0,0,0.35)",
+        opacity: hidden ? 0 : 1,
+      }}
+      animate={{
+        width: pressed ? CENTER_PRESSED_SIZE : active ? CENTER_ACTIVE_SIZE : CENTER_SIZE,
+        height: pressed ? CENTER_PRESSED_SIZE : active ? CENTER_ACTIVE_SIZE : CENTER_SIZE,
+      }}
+      transition={{ type: "spring", stiffness: 400, damping: 26, opacity: { duration: 0.25 } }}
+    />
+  );
+}
+
+function OrbitDot({ centerX, centerY, angle, node, scale, palette }: any) {
+  const px = useTransform([centerX, angle, scale], ([cx, a, s]: number[]) => cx + Math.cos(a + node.phase) * node.radius * s);
+  const py = useTransform([centerY, angle, scale], ([cy, a, s]: number[]) => cy + Math.sin(a + node.phase) * node.radius * s);
+
+  return (
+    <motion.div
+      className="pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full"
+      style={{
+        x: px,
+        y: py,
+        width: node.size,
+        height: node.size,
+        background: palette.fill,
+        boxShadow: palette.glow,
+      }}
+    />
+  );
+}
+
+function Bond({ centerX, centerY, angle, node, active, color }: any) {
+  const x2 = useTransform([centerX, angle], ([cx, a]: number[]) => cx + Math.cos(a + node.phase) * node.radius);
+  const y2 = useTransform([centerY, angle], ([cy, a]: number[]) => cy + Math.sin(a + node.phase) * node.radius);
+
+  return (
+    <motion.line
+      x1={centerX}
+      y1={centerY}
+      x2={x2}
+      y2={y2}
+      stroke={color}
+      strokeWidth={active ? 1.6 : 1}
+      strokeLinecap="round"
+    />
   );
 }

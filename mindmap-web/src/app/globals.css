@@ -117,8 +117,10 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-:root[data-theme="light"] { /* light color values */ }
-:root[data-density="compact"] { /* tighter spacing tokens */ }
+:root[data-theme="light"] {
+}
+:root[data-density="compact"] {
+}
 
 @layer base {
   * {
@@ -133,5 +135,7 @@
 }
 
 @media (pointer: fine) {
-  * { cursor: none !important; }
+  * {
+    cursor: none !important;
+  }
 }
