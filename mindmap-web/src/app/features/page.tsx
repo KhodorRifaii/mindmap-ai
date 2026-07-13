@@ -6,8 +6,14 @@ import { Anton } from "next/font/google";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
-  Network, FileSearch, MessageSquareQuote, Repeat,
-  Layers, GitБранchPlus, Zap, ShieldCheck,
+  Network,
+  FileSearch,
+  MessageSquareQuote,
+  Repeat,
+  Layers,
+  GitBranchPlus,
+  Zap,
+  ShieldCheck,
 } from "lucide-react";
 import GraphBackdrop from "@/components/GraphBackdrop";
 import SiteNav from "@/components/SiteNav";
