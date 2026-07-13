@@ -1,139 +1,256 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ScrollView, Alert,
+  View,
+  Text,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Pressable,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import Animated, {
-  useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing,
-} from "react-native-reanimated";
 import { router } from "expo-router";
-import { supabase } from "@/lib/supabase";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Mail, Lock } from "lucide-react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withDelay,
+  Easing,
+  FadeIn,
+} from "react-native-reanimated";
 
-const AnimatedView = Animated.View;
+import { supabase } from "@/lib/supabase";
+import MoleculeLogo from "@/components/MoleculeLogo";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import AuthField from "@/components/auth/AuthField";
+import AuthButton from "@/components/auth/AuthButton";
+
 const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
-const SUBTLE = "rgba(196,181,253,0.5)";
 
-function useEntrance(delay: number) {
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(18);
+function useEntrance(delay: number, dy = 20) {
+  const o = useSharedValue(0);
+  const y = useSharedValue(dy);
+
   useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
-    translateY.value = withDelay(delay, withTiming(0, { duration: 600, easing: Easing.out(Easing.cubic) }));
+    o.value = withDelay(delay, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    y.value = withDelay(delay, withTiming(0, { duration: 800, easing: Easing.out(Easing.cubic) }));
   }, []);
-  return useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
+
+  return useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: y.value }],
+  }));
 }
 
 export default function LoginScreen() {
+  const insets = useSafeAreaInsets();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [focused, setFocused] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const headerStyle = useEntrance(0);
-  const fieldsStyle = useEntrance(120);
-  const ctaStyle = useEntrance(240);
+  const logo = useEntrance(0, 12);
+  const header = useEntrance(120);
+  const fields = useEntrance(260);
+  const cta = useEntrance(400);
+  const foot = useEntrance(520);
 
   const handleLogin = async () => {
-    if (!email || !password) return;
+    setError(null);
+
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
+
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error: err } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
     setLoading(false);
-    if (error) Alert.alert("Login failed", error.message);
+
+    if (err) setError(err.message);
     else router.replace("/(tabs)/dashboard");
   };
 
-  const fieldStyle = (key: string) => ({
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    color: "#fff",
-    borderWidth: 1,
-    borderColor: focused === key ? "rgba(167,139,250,0.7)" : "rgba(167,139,250,0.15)",
-    backgroundColor: focused === key ? "rgba(124,58,237,0.12)" : "rgba(255,255,255,0.05)",
-  });
-
   return (
-    <View style={{ flex: 1, backgroundColor: "#050410" }}>
-      <LinearGradient
-        colors={["rgba(124,58,237,0.18)", "rgba(34,211,238,0.06)", "transparent"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: "70%" }}
-      />
+    <View style={styles.root}>
+      <AuthBackdrop tint="violet" />
+
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
-          contentContainerStyle={{
-            flexGrow: 1, justifyContent: "center", padding: 24,
-            maxWidth: 440, width: "100%", alignSelf: "center",
-          }}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 32 },
+          ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <AnimatedView style={[headerStyle, { marginBottom: 40 }]}>
-            <Text style={{ fontSize: 13, fontWeight: "600", letterSpacing: 2, marginBottom: 8, color: VIOLET }}>
-              MINDMAP AI
+          <Animated.View style={[styles.logoRow, logo]}>
+            <MoleculeLogo size={34} animate={false} />
+            <Text style={styles.wordmark}>
+              MINDMAP<Text style={{ color: VIOLET }}>·AI</Text>
             </Text>
-            <Text style={{ color: "#fff", fontSize: 30, fontWeight: "700", marginBottom: 6, letterSpacing: -0.5 }}>
-              Welcome back
-            </Text>
-            <Text style={{ fontSize: 14, color: SUBTLE }}>
-              Sign in to continue studying
-            </Text>
-          </AnimatedView>
+          </Animated.View>
 
-          <AnimatedView style={[fieldsStyle, { gap: 12, marginBottom: 20 }]}>
-            <TextInput
+          <Animated.View style={[styles.header, header]}>
+            <View style={styles.pill}>
+              <View style={styles.pillDot} />
+              <Text style={styles.pillText}>Pick up where you left off</Text>
+            </View>
+
+            <Text style={styles.h1}>Welcome</Text>
+            <Text style={[styles.h1, styles.h1Accent]}>back.</Text>
+
+            <Text style={styles.sub}>
+              Sign in to continue your knowledge graph.
+            </Text>
+          </Animated.View>
+
+          <Animated.View style={fields}>
+            <AuthField
+              label="Email"
+              Icon={Mail}
               value={email}
               onChangeText={setEmail}
-              onFocus={() => setFocused("email")}
-              onBlur={() => setFocused(null)}
-              placeholder="Email"
-              placeholderTextColor="rgba(196,181,253,0.35)"
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              style={fieldStyle("email")}
+              accent={VIOLET}
             />
-            <TextInput
+
+            <AuthField
+              label="Password"
+              Icon={Lock}
               value={password}
               onChangeText={setPassword}
-              onFocus={() => setFocused("password")}
-              onBlur={() => setFocused(null)}
-              placeholder="Password"
-              placeholderTextColor="rgba(196,181,253,0.35)"
-              secureTextEntry
-              style={fieldStyle("password")}
+              autoComplete="current-password"
+              isPassword
+              accent={VIOLET}
             />
-          </AnimatedView>
 
-          <AnimatedView style={ctaStyle}>
-            <TouchableOpacity onPress={handleLogin} disabled={loading} activeOpacity={0.85} style={{ marginBottom: 16 }}>
-              <LinearGradient
-                colors={loading ? ["#4c1d95", "#4c1d95"] : [VIOLET, CYAN]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{ borderRadius: 12, padding: 16, alignItems: "center" }}
-              >
-                <Text style={{ fontWeight: "600", fontSize: 15, color: "#0a0118" }}>
-                  {loading ? "Signing in…" : "Sign in"}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+            {error ? (
+              <Animated.View entering={FadeIn.duration(240)} style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
+              </Animated.View>
+            ) : null}
 
-            <TouchableOpacity onPress={() => router.push("/(auth)/register")} style={{ alignItems: "center" }}>
-              <Text style={{ fontSize: 14, color: SUBTLE }}>
+            <Pressable style={styles.forgot} hitSlop={8}>
+              <Text style={styles.forgotText}>Forgot password?</Text>
+            </Pressable>
+          </Animated.View>
+
+          <Animated.View style={[styles.ctaWrap, cta]}>
+            <AuthButton
+              label="Sign in"
+              onPress={handleLogin}
+              loading={loading}
+              colors={[VIOLET, CYAN]}
+            />
+          </Animated.View>
+
+          <Animated.View style={[styles.footer, foot]}>
+            <Pressable
+              onPress={() => router.push("/(auth)/register")}
+              hitSlop={8}
+            >
+              <Text style={styles.footText}>
                 No account?{" "}
-                <Text style={{ fontWeight: "600", color: VIOLET }}>Create one</Text>
+                <Text style={styles.footLink}>Create one free</Text>
               </Text>
-            </TouchableOpacity>
-          </AnimatedView>
+            </Pressable>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#050409" },
+  flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 26,
+    maxWidth: 460,
+    width: "100%",
+    alignSelf: "center",
+  },
+  logoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 44,
+  },
+  wordmark: {
+    color: "#ede9fe",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  header: { marginBottom: 32 },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.3)",
+    backgroundColor: "rgba(76,29,149,0.18)",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 18,
+  },
+  pillDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: VIOLET,
+  },
+  pillText: {
+    color: "#c4b5fd",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  h1: {
+    color: "#f4f0ff",
+    fontSize: 42,
+    fontWeight: "800",
+    letterSpacing: -1.2,
+    lineHeight: 46,
+  },
+  h1Accent: { color: CYAN },
+  sub: {
+    marginTop: 14,
+    color: "rgba(196,181,253,0.5)",
+    fontSize: 14,
+    lineHeight: 21,
+    maxWidth: 280,
+  },
+  errorBox: {
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.25)",
+    backgroundColor: "rgba(248,113,113,0.09)",
+    borderRadius: 12,
+    padding: 13,
+    marginBottom: 4,
+  },
+  errorText: { color: "rgba(252,165,165,0.95)", fontSize: 13 },
+  forgot: { alignSelf: "flex-end", marginTop: 2, padding: 4 },
+  forgotText: { color: "rgba(167,139,250,0.6)", fontSize: 13 },
+  ctaWrap: { marginTop: 22 },
+  footer: { marginTop: 26, alignItems: "center" },
+  footText: { color: "rgba(196,181,253,0.45)", fontSize: 14 },
+  footLink: { color: VIOLET, fontWeight: "700" },
+});
