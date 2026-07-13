@@ -1,146 +1,366 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  View, Text, TextInput, TouchableOpacity,
-  KeyboardAvoidingView, Platform, ScrollView, Alert,
+  View,
+  Text,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Pressable,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import Animated, {
-  useSharedValue, useAnimatedStyle, withTiming, withDelay, Easing,
-} from "react-native-reanimated";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Mail, Lock, User } from "lucide-react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withDelay,
+  withSpring,
+  Easing,
+  FadeIn,
+  LinearTransition,
+} from "react-native-reanimated";
+
 import { supabase } from "@/lib/supabase";
+import MoleculeLogo from "@/components/MoleculeLogo";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import AuthField from "@/components/auth/AuthField";
+import AuthButton from "@/components/auth/AuthButton";
 
-const AnimatedView = Animated.View;
-const VIOLET = "#a78bfa";
+const TEAL = "#2dd4bf";
 const CYAN = "#22d3ee";
-const SUBTLE = "rgba(196,181,253,0.5)";
+const VIOLET = "#a78bfa";
 
-function useEntrance(delay: number) {
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(18);
+const RULES = [
+  { label: "8+ chars", test: (p: string) => p.length >= 8 },
+  { label: "A number", test: (p: string) => /[0-9]/.test(p) },
+  { label: "A letter", test: (p: string) => /[a-zA-Z]/.test(p) },
+];
+
+function useEntrance(delay: number, dy = 20) {
+  const o = useSharedValue(0);
+  const y = useSharedValue(dy);
+
   useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
-    translateY.value = withDelay(delay, withTiming(0, { duration: 600, easing: Easing.out(Easing.cubic) }));
+    o.value = withDelay(delay, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    y.value = withDelay(delay, withTiming(0, { duration: 800, easing: Easing.out(Easing.cubic) }));
   }, []);
-  return useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ translateY: translateY.value }] }));
+
+  return useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: y.value }],
+  }));
+}
+
+function StrengthBar({ index, active }: { index: number; active: boolean }) {
+  const v = useSharedValue(0);
+
+  useEffect(() => {
+    v.value = withDelay(index * 70, withSpring(active ? 1 : 0, { damping: 16 }));
+  }, [active]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.12 + v.value * 0.88,
+    transform: [{ scaleX: 0.4 + v.value * 0.6 }],
+    backgroundColor: active ? TEAL : "rgba(255,255,255,0.1)",
+  }));
+
+  return <Animated.View style={[styles.bar, style]} />;
 }
 
 export default function RegisterScreen() {
+  const insets = useSafeAreaInsets();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [focused, setFocused] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const headerStyle = useEntrance(0);
-  const fieldsStyle = useEntrance(120);
-  const ctaStyle = useEntrance(240);
+  const logo = useEntrance(0, 12);
+  const header = useEntrance(120);
+  const fields = useEntrance(260);
+  const cta = useEntrance(420);
+  const foot = useEntrance(540);
+
+  const passed = useMemo(
+    () => RULES.map((r) => r.test(password)),
+    [password],
+  );
 
   const handleRegister = async () => {
-    if (!name || !email || !password) return;
+    setError(null);
+
+    if (!name.trim() || !email.trim() || !password) {
+      setError("Fill in every field to continue.");
+      return;
+    }
+
+    if (!passed.every(Boolean)) {
+      setError("Your password doesn't meet the requirements yet.");
+      return;
+    }
+
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email, password,
-      options: { data: { full_name: name } },
+    const { error: err } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { full_name: name.trim() } },
     });
     setLoading(false);
-    if (error) Alert.alert("Registration failed", error.message);
-    else {
-      Alert.alert("Check your email", "We sent you a confirmation link.");
-      router.replace("/(auth)/login");
+
+    if (err) {
+      setError(err.message);
+      return;
     }
+
+    router.replace({
+      pathname: "/(auth)/login",
+      params: { checkEmail: "1" },
+    });
   };
 
-  const fields = [
-    { key: "name", val: name, set: setName, ph: "Full name", type: "default", secure: false },
-    { key: "email", val: email, set: setEmail, ph: "Email", type: "email-address", secure: false },
-    { key: "password", val: password, set: setPassword, ph: "Password", type: "default", secure: true },
-  ] as const;
-
-  const fieldStyle = (key: string) => ({
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 15,
-    color: "#fff",
-    borderWidth: 1,
-    borderColor: focused === key ? "rgba(167,139,250,0.7)" : "rgba(167,139,250,0.15)",
-    backgroundColor: focused === key ? "rgba(124,58,237,0.12)" : "rgba(255,255,255,0.05)",
-  });
-
   return (
-    <View style={{ flex: 1, backgroundColor: "#050410" }}>
-      <LinearGradient
-        colors={["rgba(124,58,237,0.18)", "rgba(34,211,238,0.06)", "transparent"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: "absolute", top: 0, left: 0, right: 0, height: "70%" }}
-      />
+    <View style={styles.root}>
+      <AuthBackdrop tint="teal" />
+
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
-          contentContainerStyle={{
-            flexGrow: 1, justifyContent: "center", padding: 24,
-            maxWidth: 440, width: "100%", alignSelf: "center",
-          }}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 32 },
+          ]}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          <AnimatedView style={[headerStyle, { marginBottom: 40 }]}>
-            <Text style={{ fontSize: 13, fontWeight: "600", letterSpacing: 2, marginBottom: 8, color: VIOLET }}>
-              MINDMAP AI
+          <Animated.View style={[styles.logoRow, logo]}>
+            <MoleculeLogo size={34} animate={false} />
+            <Text style={styles.wordmark}>
+              MINDMAP<Text style={{ color: TEAL }}>·AI</Text>
             </Text>
-            <Text style={{ color: "#fff", fontSize: 30, fontWeight: "700", marginBottom: 6, letterSpacing: -0.5 }}>
-              Create account
-            </Text>
-            <Text style={{ fontSize: 14, color: SUBTLE }}>
-              Start mapping your knowledge
-            </Text>
-          </AnimatedView>
+          </Animated.View>
 
-          <AnimatedView style={[fieldsStyle, { gap: 12, marginBottom: 20 }]}>
-            {fields.map(({ key, val, set, ph, type, secure }) => (
-              <TextInput
-                key={key}
-                value={val}
-                onChangeText={set}
-                onFocus={() => setFocused(key)}
-                onBlur={() => setFocused(null)}
-                placeholder={ph}
-                placeholderTextColor="rgba(196,181,253,0.35)"
-                keyboardType={type as any}
-                autoCapitalize={type === "email-address" ? "none" : "words"}
-                autoComplete={key === "email" ? "email" : key === "password" ? "password-new" : "name"}
-                secureTextEntry={secure}
-                style={fieldStyle(key)}
-              />
-            ))}
-          </AnimatedView>
+          <Animated.View style={[styles.header, header]}>
+            <View style={styles.pill}>
+              <View style={styles.pillDot} />
+              <Text style={styles.pillText}>Free forever · No card</Text>
+            </View>
 
-          <AnimatedView style={ctaStyle}>
-            <TouchableOpacity onPress={handleRegister} disabled={loading} activeOpacity={0.85} style={{ marginBottom: 16 }}>
-              <LinearGradient
-                colors={loading ? ["#4c1d95", "#4c1d95"] : [VIOLET, CYAN]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={{ borderRadius: 12, padding: 16, alignItems: "center" }}
+            <Text style={styles.h1}>Study</Text>
+            <Text style={[styles.h1, styles.h1Accent]}>smarter.</Text>
+
+            <Text style={styles.sub}>
+              Turn everything you read into a graph you can walk through.
+            </Text>
+          </Animated.View>
+
+          <Animated.View style={fields}>
+            <AuthField
+              label="Full name"
+              Icon={User}
+              value={name}
+              onChangeText={setName}
+              autoCapitalize="words"
+              autoComplete="name"
+              accent={TEAL}
+            />
+
+            <AuthField
+              label="Email"
+              Icon={Mail}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              accent={TEAL}
+            />
+
+            <AuthField
+              label="Password"
+              Icon={Lock}
+              value={password}
+              onChangeText={setPassword}
+              autoComplete="password-new"
+              isPassword
+              accent={TEAL}
+            />
+
+            {password.length > 0 && (
+              <Animated.View
+                entering={FadeIn.duration(260)}
+                layout={LinearTransition.springify()}
+                style={styles.strength}
               >
-                <Text style={{ fontWeight: "600", fontSize: 15, color: "#0a0118" }}>
-                  {loading ? "Creating account…" : "Create account"}
-                </Text>
-              </LinearGradient>
-            </TouchableOpacity>
+                <View style={styles.bars}>
+                  {RULES.map((_, i) => (
+                    <StrengthBar key={i} index={i} active={passed[i]} />
+                  ))}
+                </View>
 
-            <TouchableOpacity onPress={() => router.push("/(auth)/login")} style={{ alignItems: "center" }}>
-              <Text style={{ fontSize: 14, color: SUBTLE }}>
+                <View style={styles.rules}>
+                  {RULES.map((r, i) => (
+                    <View key={r.label} style={styles.rule}>
+                      <View
+                        style={[
+                          styles.ruleDot,
+                          passed[i] && styles.ruleDotOn,
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.ruleText,
+                          passed[i] && styles.ruleTextOn,
+                        ]}
+                      >
+                        {r.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Animated.View>
+            )}
+
+            {error ? (
+              <Animated.View entering={FadeIn.duration(240)} style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
+              </Animated.View>
+            ) : null}
+          </Animated.View>
+
+          <Animated.View style={[styles.ctaWrap, cta]}>
+            <AuthButton
+              label="Create account"
+              onPress={handleRegister}
+              loading={loading}
+              colors={[TEAL, VIOLET]}
+            />
+
+            <Text style={styles.legal}>
+              By creating an account you agree to our Terms and Privacy Policy.
+            </Text>
+          </Animated.View>
+
+          <Animated.View style={[styles.footer, foot]}>
+            <Pressable onPress={() => router.push("/(auth)/login")} hitSlop={8}>
+              <Text style={styles.footText}>
                 Already have an account?{" "}
-                <Text style={{ fontWeight: "600", color: VIOLET }}>Sign in</Text>
+                <Text style={styles.footLink}>Sign in</Text>
               </Text>
-            </TouchableOpacity>
-          </AnimatedView>
+            </Pressable>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#050409" },
+  flex: { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: "center",
+    paddingHorizontal: 26,
+    maxWidth: 460,
+    width: "100%",
+    alignSelf: "center",
+  },
+  logoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 34,
+  },
+  wordmark: {
+    color: "#e6fbf7",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+  },
+  header: { marginBottom: 28 },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(45,212,191,0.3)",
+    backgroundColor: "rgba(13,148,136,0.15)",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 18,
+  },
+  pillDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: TEAL,
+  },
+  pillText: {
+    color: "#5eead4",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  h1: {
+    color: "#f0fdfa",
+    fontSize: 40,
+    fontWeight: "800",
+    letterSpacing: -1.1,
+    lineHeight: 44,
+  },
+  h1Accent: { color: CYAN },
+  sub: {
+    marginTop: 13,
+    color: "rgba(153,246,228,0.45)",
+    fontSize: 14,
+    lineHeight: 21,
+    maxWidth: 290,
+  },
+  strength: { marginTop: 2, marginBottom: 10 },
+  bars: { flexDirection: "row", gap: 6, marginBottom: 10 },
+  bar: {
+    flex: 1,
+    height: 3,
+    borderRadius: 999,
+    transformOrigin: "left center",
+  },
+  rules: { flexDirection: "row", gap: 14 },
+  rule: { flexDirection: "row", alignItems: "center", gap: 5 },
+  ruleDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  ruleDotOn: { backgroundColor: TEAL },
+  ruleText: { fontSize: 11, color: "rgba(153,246,228,0.35)" },
+  ruleTextOn: { color: TEAL },
+  errorBox: {
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.25)",
+    backgroundColor: "rgba(248,113,113,0.09)",
+    borderRadius: 12,
+    padding: 13,
+    marginTop: 4,
+  },
+  errorText: { color: "rgba(252,165,165,0.95)", fontSize: 13 },
+  ctaWrap: { marginTop: 18 },
+  legal: {
+    marginTop: 14,
+    textAlign: "center",
+    color: "rgba(153,246,228,0.3)",
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  footer: { marginTop: 24, alignItems: "center" },
+  footText: { color: "rgba(153,246,228,0.4)", fontSize: 14 },
+  footLink: { color: TEAL, fontWeight: "700" },
+});
