@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import LegalLayout, { LegalSection } from "@/components/LegalLayout";
 
 const P = ({ children }: { children: React.ReactNode }) => (
@@ -30,10 +31,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          You must be at least <P>[MINIMUM AGE — 13? 16? 18? depends on jurisdiction and COPPA/GDPR
-          exposure]</P> years old to use the Service. If you are using the Service on behalf of an
-          organization, you represent that you have authority to bind that organization to these
-          Terms.
+          You must be at least{" "}
+          <P>[MINIMUM AGE — 13? 16? 18? depends on jurisdiction and COPPA/GDPR exposure]</P> years
+          old to use the Service. If you are using the Service on behalf of an organization, you
+          represent that you have authority to bind that organization to these Terms.
         </p>
         <p>
           You may not use the Service if you are barred from doing so under applicable law, or if
@@ -65,8 +66,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          <strong>You retain all ownership of the documents, notes, and other material you
-          upload</strong> (&ldquo;Your Content&rdquo;). We claim no ownership over it.
+          <strong>
+            You retain all ownership of the documents, notes, and other material you upload
+          </strong>{" "}
+          (&ldquo;Your Content&rdquo;). We claim no ownership over it.
         </p>
         <p>
           You grant us a limited, non-exclusive, worldwide licence to store, process, transmit, and
@@ -77,7 +80,7 @@ const SECTIONS: LegalSection[] = [
         <p>
           This licence exists only so the Service can function. It terminates when you delete Your
           Content or close your account, subject to the retention periods described in our{" "}
-          <a href="/privacy">Privacy Policy</a>.
+          <Link href="/privacy">Privacy Policy</Link>.
         </p>
         <p>
           <P>
@@ -160,8 +163,8 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           <P>
-            [PLACEHOLDER — FILL IN: billing cycle; auto-renewal terms; refund policy; what happens to
-            your graphs and uploads if you downgrade or stop paying; whether data is retained,
+            [PLACEHOLDER — FILL IN: billing cycle; auto-renewal terms; refund policy; what happens
+            to your graphs and uploads if you downgrade or stop paying; whether data is retained,
             frozen, or deleted, and after how long. Note that some jurisdictions — EU, UK, and
             others — grant statutory cancellation and refund rights that override whatever you write
             here.]
@@ -180,9 +183,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          The Service — including its software, models, design, interface, and branding — is owned by
-          us and protected by intellectual property law. These Terms grant you a limited, revocable,
-          non-transferable right to use the Service; they do not transfer any ownership to you.
+          The Service — including its software, models, design, interface, and branding — is owned
+          by us and protected by intellectual property law. These Terms grant you a limited,
+          revocable, non-transferable right to use the Service; they do not transfer any ownership
+          to you.
         </p>
         <p>
           Feedback you send us is given freely, and we may use it without obligation or
@@ -216,10 +220,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          To the maximum extent permitted by law, the Service is provided <strong>&ldquo;as
-          is&rdquo; and &ldquo;as available,&rdquo;</strong> without warranties of any kind, express
-          or implied, including merchantability, fitness for a particular purpose, and
-          non-infringement.
+          To the maximum extent permitted by law, the Service is provided{" "}
+          <strong>&ldquo;as is&rdquo; and &ldquo;as available,&rdquo;</strong> without warranties of
+          any kind, express or implied, including merchantability, fitness for a particular purpose,
+          and non-infringement.
         </p>
         <p>
           We do not warrant that the Service will be uninterrupted, secure, or error-free, or that
@@ -246,8 +250,11 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           Our total aggregate liability arising out of or relating to the Service is limited to{" "}
-          <P>[LIABILITY CAP — commonly the greater of amounts paid in the prior 12 months, or a
-          fixed floor such as USD 100. Must be set deliberately.]</P>.
+          <P>
+            [LIABILITY CAP — commonly the greater of amounts paid in the prior 12 months, or a fixed
+            floor such as USD 100. Must be set deliberately.]
+          </P>
+          .
         </p>
         <p>
           Nothing in these Terms excludes liability that cannot lawfully be excluded — including for
@@ -267,7 +274,7 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           On termination, your right to use the Service ends immediately. Deletion of Your Content
-          follows the schedule in our <a href="/privacy">Privacy Policy</a>.
+          follows the schedule in our <Link href="/privacy">Privacy Policy</Link>.
         </p>
       </>
     ),
@@ -299,7 +306,9 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           We may update these Terms. If changes are material, we will notify you by{" "}
-          <P>[email? in-app banner? both? state the mechanism and the notice period, e.g. 30 days]</P>{" "}
+          <P>
+            [email? in-app banner? both? state the mechanism and the notice period, e.g. 30 days]
+          </P>{" "}
           before they take effect.
         </p>
         <p>
