@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Anton } from "next/font/google";
 import MoleculeLogo from "@/components/MoleculeLogo";
+import SiteNav from "@/components/SiteNav";
 import * as THREE from "three";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -397,9 +398,8 @@ export default function LandingPage() {
       gsap.set("#cta-word .sec-char", { opacity: 0, y: 110 });
       gsap.set("#mm-hero-mol", { opacity: 0, scale: 0.82, rotate: -8 });
 
-      gsap.timeline({ delay: 0.15, defaults: { ease: "expo.out" } })
-        .to("#mm-logo", { opacity: 1, duration: 0.9 })
-        .to("#mm-eyebrow", { opacity: 1, y: 0, duration: 0.9 }, "-=0.4")
+      gsap.timeline({ delay: 0.3, defaults: { ease: "expo.out" } })
+        .to("#mm-eyebrow", { opacity: 1, y: 0, duration: 0.9 })
         .to(".mm-h1-char", { opacity: 1, y: 0, duration: 1.3, stagger: 0.035 }, "-=0.5")
         .to("#mm-sub", { opacity: 1, y: 0, duration: 1 }, "-=0.9")
         .to("#mm-ctas", { opacity: 1, y: 0, duration: 0.9 }, "-=0.8")
@@ -556,18 +556,7 @@ export default function LandingPage() {
       <div id="mm-cursor" className="pointer-events-none fixed left-0 top-0 z-[100] hidden h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-300 lg:block" />
       <div id="mm-cursor-ring" className="pointer-events-none fixed left-0 top-0 z-[100] hidden h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-violet-400/30 lg:block" />
 
-      <header className="fixed left-0 right-0 top-0 z-30 flex items-center justify-between px-7 pt-7 sm:px-12">
-        <span id="mm-logo" className="flex items-center gap-2.5 text-[15px] font-extrabold tracking-[-0.04em] text-[#ede9fe] opacity-0">
-          <MoleculeLogo size={32} spin />
-          MINDMAP<span className="text-violet-400">·AI</span>
-        </span>
-        <nav className="flex items-center gap-6">
-          <a href="#about" className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-300/50 transition-colors hover:text-violet-100 sm:block">About</a>
-          <Link href="/login" className="mm-btn rounded-full border border-violet-500/25 bg-violet-500/5 px-5 py-2 text-[12px] font-semibold tracking-[0.04em] text-violet-200/70 backdrop-blur-md transition-colors hover:border-violet-400/50 hover:text-violet-100">
-            Sign in
-          </Link>
-        </nav>
-      </header>
+      <SiteNav animateIn />
 
       <section id="mm-hero" className="relative z-10 flex h-screen items-center">
         <div id="mm-hero-mol" className="pointer-events-none absolute right-[4vw] top-1/2 z-[6] hidden -translate-y-1/2 lg:block xl:right-[7vw]">
@@ -607,8 +596,12 @@ export default function LandingPage() {
                 <path d="M2 6.5h9M7 2l4.5 4.5L7 11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </Link>
-            <span className="text-[11px] tracking-[0.05em] text-violet-400/40">No credit card · Free forever tier</span>
+            <Link href="/how-it-works" className="rounded-lg border border-violet-500/25 bg-violet-500/5 px-6 py-3.5 text-sm font-semibold text-violet-200/70 backdrop-blur-md transition-colors hover:border-violet-400/50 hover:text-violet-100">
+              How it works
+            </Link>
           </div>
+
+          <p className="mt-4 text-[11px] tracking-[0.05em] text-violet-400/40">No credit card · Free forever tier</p>
         </div>
 
         <div id="mm-marquee" className="pointer-events-none absolute bottom-0 left-0 right-0 z-[8] overflow-hidden border-y border-violet-500/10 bg-violet-950/10 py-2.5 opacity-0 backdrop-blur-sm">
@@ -649,13 +642,13 @@ export default function LandingPage() {
 
       <section id="about" className="relative z-10 h-screen overflow-hidden">
         <div className="pointer-events-none absolute left-7 top-1/2 z-20 hidden -translate-y-1/2 -rotate-90 sm:block">
-          <span className={`${anton.className} text-[11px] uppercase tracking-[0.5em] text-violet-300/30`}>About / The Thesis</span>
+          <span className={`${anton.className} text-[11px] uppercase tracking-[0.5em] text-violet-300/30`}>The Thesis</span>
         </div>
 
         <div className="about-track flex h-full w-max items-center will-change-transform">
           <div className="about-card flex h-full w-screen shrink-0 items-center justify-center px-10 sm:pl-32">
             <div className="max-w-xl">
-              <span className="ap-reveal mb-5 block text-[10px] font-semibold uppercase tracking-[0.3em] text-violet-300/50">About</span>
+              <span className="ap-reveal mb-5 block text-[10px] font-semibold uppercase tracking-[0.3em] text-violet-300/50">Why we built it</span>
               <h2 className={`${anton.className} ap-reveal text-[clamp(2.6rem,7vw,5.5rem)] uppercase leading-[1] tracking-[-0.02em] text-[#f4f0ff]`}>
                 We didn&apos;t build<br />
                 <span className={GRAD}>a note app.</span>
@@ -705,11 +698,14 @@ export default function LandingPage() {
           <div className="about-card flex h-full w-screen shrink-0 items-center justify-center border-l border-violet-500/10 px-10">
             <div className="max-w-lg text-center">
               <p className="ap-reveal text-[clamp(1.4rem,2.6vw,2.1rem)] leading-[1.4] text-violet-100/75">
-                Every great idea you've ever had was a <span className="text-cyan-300">connection</span>, not a <span className="text-violet-400">file</span>.
+                Every great idea you&apos;ve ever had was a <span className="text-cyan-300">connection</span>, not a <span className="text-violet-400">file</span>.
               </p>
-              <span className="ap-reveal mt-8 block text-[10px] font-semibold uppercase tracking-[0.3em] text-violet-300/40">
-                Keep scrolling ↓
-              </span>
+              <Link
+                href="/features"
+                className="ap-reveal mt-8 inline-flex items-center gap-2 rounded-full border border-violet-500/25 bg-violet-500/5 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-200/70 backdrop-blur-md transition-colors hover:border-violet-400/50 hover:text-violet-100"
+              >
+                Explore the features →
+              </Link>
             </div>
           </div>
         </div>
@@ -725,13 +721,19 @@ export default function LandingPage() {
           <span className="flex">{splitChars("mapping.", "sec-char", GRAD)}</span>
         </h2>
 
-        <Link href="/register" className="mm-btn group relative mt-10 inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-br from-violet-600 to-cyan-600 px-9 py-4 text-base font-bold text-sky-50" style={{ boxShadow: "0 0 55px rgba(109,40,217,0.5), inset 0 1px 0 rgba(255,255,255,0.12)" }}>
-          <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-          Get started free
-          <svg width="16" height="16" viewBox="0 0 13 13" fill="none">
-            <path d="M2 6.5h9M7 2l4.5 4.5L7 11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </Link>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/register" className="mm-btn group relative inline-flex items-center gap-2 overflow-hidden rounded-lg bg-gradient-to-br from-violet-600 to-cyan-600 px-9 py-4 text-base font-bold text-sky-50" style={{ boxShadow: "0 0 55px rgba(109,40,217,0.5), inset 0 1px 0 rgba(255,255,255,0.12)" }}>
+            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            Get started free
+            <svg width="16" height="16" viewBox="0 0 13 13" fill="none">
+              <path d="M2 6.5h9M7 2l4.5 4.5L7 11" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+
+          <Link href="/features" className="rounded-lg border border-violet-500/25 bg-violet-500/5 px-7 py-4 text-base font-semibold text-violet-200/70 backdrop-blur-md transition-colors hover:border-violet-400/50 hover:text-violet-100">
+            See the features
+          </Link>
+        </div>
 
         <p className="mt-16 text-[11px] tracking-[0.2em] text-violet-400/30">© 2026 MINDMAP AI</p>
       </section>
