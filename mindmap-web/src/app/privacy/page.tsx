@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import LegalLayout, { LegalSection } from "@/components/LegalLayout";
 
 const P = ({ children }: { children: React.ReactNode }) => (
@@ -75,7 +76,7 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>To keep the Service safe:</strong> detect abuse, prevent fraud, and enforce our{" "}
-            <a href="/terms">Terms</a>.
+            <Link href="/terms">Terms</Link>.
           </li>
           <li>
             <strong>To improve the Service:</strong> understand aggregate usage patterns and fix
@@ -105,8 +106,8 @@ const SECTIONS: LegalSection[] = [
             <strong>Contract</strong> — to provide the Service you signed up for.
           </li>
           <li>
-            <strong>Legitimate interests</strong> — to secure the Service, prevent abuse, and improve
-            it, balanced against your rights.
+            <strong>Legitimate interests</strong> — to secure the Service, prevent abuse, and
+            improve it, balanced against your rights.
           </li>
           <li>
             <strong>Consent</strong> — where required, for example for optional analytics or
@@ -119,8 +120,8 @@ const SECTIONS: LegalSection[] = [
         <p>
           <P>
             [Map each processing purpose in the section above to exactly one legal basis. A
-            regulator will ask for this mapping. If you rely on legitimate interests, you should have
-            a documented Legitimate Interests Assessment on file.]
+            regulator will ask for this mapping. If you rely on legitimate interests, you should
+            have a documented Legitimate Interests Assessment on file.]
           </P>
         </p>
       </>
@@ -137,8 +138,8 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           <P>
-            [LIST YOUR SUBPROCESSORS. At minimum this likely includes: your model/inference provider,
-            your hosting and database provider, your authentication provider, your payment
+            [LIST YOUR SUBPROCESSORS. At minimum this likely includes: your model/inference
+            provider, your hosting and database provider, your authentication provider, your payment
             processor, and any error-tracking or analytics vendor. For each, name the vendor, what
             it does, and where it processes data. This list must be accurate and kept current —
             under GDPR you may also owe customers notice before adding a new subprocessor.]
@@ -181,8 +182,8 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           When you delete a document, we remove it and the nodes derived from it from your active
-          graph. Copies may persist in encrypted backups for up to{" "}
-          <P>[BACKUP RETENTION WINDOW]</P> before being overwritten.
+          graph. Copies may persist in encrypted backups for up to <P>[BACKUP RETENTION WINDOW]</P>{" "}
+          before being overwritten.
         </p>
         <p>
           When you close your account, we delete your data within <P>[DELETION SLA]</P>, except
@@ -226,8 +227,11 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           We use technical and organizational measures to protect your data, including{" "}
-          <P>[encryption in transit and at rest? access controls? audit logging? state what you
-          actually do — do not claim controls you have not implemented]</P>.
+          <P>
+            [encryption in transit and at rest? access controls? audit logging? state what you
+            actually do — do not claim controls you have not implemented]
+          </P>
+          .
         </p>
         <p>
           No system is perfectly secure. If a breach affects your personal data, we&apos;ll notify
@@ -262,9 +266,10 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          The Service is not directed at children under <P>[AGE — must be consistent with the
-          eligibility age in the Terms]</P>. We do not knowingly collect their personal data. If you
-          believe a child has given us data, contact us and we will delete it.
+          The Service is not directed at children under{" "}
+          <P>[AGE — must be consistent with the eligibility age in the Terms]</P>. We do not
+          knowingly collect their personal data. If you believe a child has given us data, contact us
+          and we will delete it.
         </p>
       </>
     ),
@@ -312,8 +317,8 @@ export default function PrivacyPage() {
             them.
           </p>
           <p className="mt-3">
-            This policy explains what we collect, why, who we share it with, how long we keep it, and
-            what you can demand of us.
+            This policy explains what we collect, why, who we share it with, how long we keep it,
+            and what you can demand of us.
           </p>
         </>
       }
