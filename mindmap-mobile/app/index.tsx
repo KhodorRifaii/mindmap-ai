@@ -91,10 +91,10 @@ export default function Splash() {
     setExiting(true);
 
     const target = session
-      ? "/(tabs)"
-      : hasSeen
-        ? "/(auth)/login"
-        : "/onboarding";
+  ? "/(tabs)/dashboard"
+  : hasSeen
+    ? "/(auth)/login"
+    : "/onboarding";
 
     logoScale.value = withTiming(1.08, { duration: 400, easing: Easing.in(Easing.cubic) });
     rootOpacity.value = withTiming(
