@@ -23,10 +23,13 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { supabase } from "@/lib/supabase";
+import { signInWithGoogle } from "@/lib/googleAuth";
 import MoleculeLogo from "@/components/MoleculeLogo";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import AuthField from "@/components/auth/AuthField";
 import AuthButton from "@/components/auth/AuthButton";
+import GoogleButton from "@/components/auth/GoogleButton";
+import Divider from "@/components/auth/Divider";
 
 const TEAL = "#2dd4bf";
 const CYAN = "#22d3ee";
@@ -43,8 +46,14 @@ function useEntrance(delay: number, dy = 20) {
   const y = useSharedValue(dy);
 
   useEffect(() => {
-    o.value = withDelay(delay, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
-    y.value = withDelay(delay, withTiming(0, { duration: 800, easing: Easing.out(Easing.cubic) }));
+    o.value = withDelay(
+      delay,
+      withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }),
+    );
+    y.value = withDelay(
+      delay,
+      withTiming(0, { duration: 800, easing: Easing.out(Easing.cubic) }),
+    );
   }, []);
 
   return useAnimatedStyle(() => ({
@@ -76,20 +85,22 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const logo = useEntrance(0, 12);
   const header = useEntrance(120);
-  const fields = useEntrance(260);
-  const cta = useEntrance(420);
-  const foot = useEntrance(540);
+  const social = useEntrance(240);
+  const fields = useEntrance(360);
+  const cta = useEntrance(500);
+  const foot = useEntrance(620);
 
-  const passed = useMemo(
-    () => RULES.map((r) => r.test(password)),
-    [password],
-  );
+  const busy = loading || googleLoading;
+
+  const passed = useMemo(() => RULES.map((r) => r.test(password)), [password]);
 
   const handleRegister = async () => {
+    if (busy) return;
     setError(null);
 
     if (!name.trim() || !email.trim() || !password) {
@@ -121,6 +132,22 @@ export default function RegisterScreen() {
     });
   };
 
+  const handleGoogle = async () => {
+    if (busy) return;
+    setError(null);
+    setGoogleLoading(true);
+
+    try {
+      const res = await signInWithGoogle();
+      if (res.cancelled) return;
+      router.replace("/(tabs)/dashboard");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Google sign-in failed.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
     <View style={styles.root}>
       <AuthBackdrop tint="teal" />
@@ -132,7 +159,7 @@ export default function RegisterScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 36, paddingBottom: insets.bottom + 32 },
+            { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -158,6 +185,15 @@ export default function RegisterScreen() {
             </Text>
           </Animated.View>
 
+          <Animated.View style={social}>
+            <GoogleButton
+              onPress={handleGoogle}
+              loading={googleLoading}
+              disabled={loading}
+            />
+            <Divider label="or with email" />
+          </Animated.View>
+
           <Animated.View style={fields}>
             <AuthField
               label="Full name"
@@ -167,6 +203,7 @@ export default function RegisterScreen() {
               autoCapitalize="words"
               autoComplete="name"
               accent={TEAL}
+              editable={!busy}
             />
 
             <AuthField
@@ -178,6 +215,7 @@ export default function RegisterScreen() {
               autoCapitalize="none"
               autoComplete="email"
               accent={TEAL}
+              editable={!busy}
             />
 
             <AuthField
@@ -188,6 +226,7 @@ export default function RegisterScreen() {
               autoComplete="password-new"
               isPassword
               accent={TEAL}
+              editable={!busy}
             />
 
             {password.length > 0 && (
@@ -205,18 +244,8 @@ export default function RegisterScreen() {
                 <View style={styles.rules}>
                   {RULES.map((r, i) => (
                     <View key={r.label} style={styles.rule}>
-                      <View
-                        style={[
-                          styles.ruleDot,
-                          passed[i] && styles.ruleDotOn,
-                        ]}
-                      />
-                      <Text
-                        style={[
-                          styles.ruleText,
-                          passed[i] && styles.ruleTextOn,
-                        ]}
-                      >
+                      <View style={[styles.ruleDot, passed[i] && styles.ruleDotOn]} />
+                      <Text style={[styles.ruleText, passed[i] && styles.ruleTextOn]}>
                         {r.label}
                       </Text>
                     </View>
@@ -226,7 +255,10 @@ export default function RegisterScreen() {
             )}
 
             {error ? (
-              <Animated.View entering={FadeIn.duration(240)} style={styles.errorBox}>
+              <Animated.View
+                entering={FadeIn.duration(240)}
+                style={styles.errorBox}
+              >
                 <Text style={styles.errorText}>{error}</Text>
               </Animated.View>
             ) : null}
@@ -246,7 +278,11 @@ export default function RegisterScreen() {
           </Animated.View>
 
           <Animated.View style={[styles.footer, foot]}>
-            <Pressable onPress={() => router.push("/(auth)/login")} hitSlop={8}>
+            <Pressable
+              onPress={() => router.push("/(auth)/login")}
+              hitSlop={8}
+              disabled={busy}
+            >
               <Text style={styles.footText}>
                 Already have an account?{" "}
                 <Text style={styles.footLink}>Sign in</Text>
@@ -274,7 +310,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
-    marginBottom: 34,
+    marginBottom: 30,
   },
   wordmark: {
     color: "#e6fbf7",
@@ -282,7 +318,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.4,
   },
-  header: { marginBottom: 28 },
+  header: { marginBottom: 24 },
   pill: {
     flexDirection: "row",
     alignItems: "center",
@@ -352,7 +388,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   errorText: { color: "rgba(252,165,165,0.95)", fontSize: 13 },
-  ctaWrap: { marginTop: 18 },
+  ctaWrap: { marginTop: 16 },
   legal: {
     marginTop: 14,
     textAlign: "center",
