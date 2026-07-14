@@ -1,212 +1,698 @@
-import { useEffect, useState, useRef } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl, Animated, Easing } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowUpRight, Map as MapIcon, Flame, BookOpen } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  ArrowUpRight,
+  Map as MapIcon,
+  Flame,
+  BookOpen,
+  AlertCircle,
+  Plus,
+  RotateCw,
+} from "lucide-react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  useAnimatedScrollHandler,
+  withTiming,
+  withDelay,
+  withSpring,
+  withRepeat,
+  withSequence,
+  interpolate,
+  Extrapolation,
+  Easing,
+  FadeIn,
+  FadeInDown,
+  LinearTransition,
+} from "react-native-reanimated";
+
 import { useAuthStore } from "@/store/authStore";
 import { getMaps } from "@/lib/api";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
 
 const BG = "#08080c";
-const CARD = "#111118";
-const BORDER = "#1c1c28";
-const MUTED = "#6b7280";
-const VIOLET = "#7c3aed";
+const CARD = "rgba(255,255,255,0.035)";
+const BORDER = "rgba(255,255,255,0.08)";
+const MUTED = "rgba(196,181,253,0.42)";
+const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
+const AMBER = "#fbbf24";
 
-function NodeGlyph({ count, color = VIOLET }: { count: number; color?: string }) {
-  const dots = Math.min(Math.max(count, 0), 9);
-  const positions = [
+type MapItem = {
+  id: string;
+  title: string;
+  _count?: { nodes?: number };
+  updated_at?: string;
+};
+
+function NodeGlyph({ count, color }: { count: number; color: string }) {
+  const dots = Math.min(Math.max(count, 1), 9);
+  const pts = [
     [4, 4], [18, 7], [11, 14], [24, 16], [7, 22],
     [20, 25], [14, 5], [3, 16], [25, 6],
   ].slice(0, dots);
+
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
+    );
+  }, []);
+
   return (
-    <View style={{ width: 30, height: 30, opacity: 0.9 }}>
-      {positions.map(([x, y], i) => (
-        <View
-          key={i}
-          style={{
-            position: "absolute", left: x, top: y,
-            width: 3.5, height: 3.5, borderRadius: 2,
-            backgroundColor: color,
-            shadowColor: color, shadowOpacity: 0.8, shadowRadius: 3,
-          }}
-        />
+    <View style={styles.glyph}>
+      {pts.map(([x, y], i) => (
+        <GlyphDot key={i} x={x} y={y} color={color} index={i} pulse={pulse} />
       ))}
     </View>
   );
 }
 
-function StatCard({ icon, value, label, accent, delay }: any) {
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(a, {
-      toValue: 1, duration: 420, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true,
-    }).start();
-  }, []);
+function GlyphDot({
+  x, y, color, index, pulse,
+}: {
+  x: number;
+  y: number;
+  color: string;
+  index: number;
+  pulse: Animated.SharedValue<number>;
+}) {
+  const style = useAnimatedStyle(() => {
+    const offset = (index % 3) * 0.33;
+    const p = (pulse.value + offset) % 1;
+    return {
+      opacity: 0.45 + Math.sin(p * Math.PI) * 0.55,
+      transform: [{ scale: 0.85 + Math.sin(p * Math.PI) * 0.35 }],
+    };
+  });
+
   return (
     <Animated.View
-      style={{
-        flex: 1,
-        opacity: a,
-        transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
-      }}
-    >
-      <View style={{
-        backgroundColor: CARD, borderRadius: 18, borderWidth: 1, borderColor: BORDER,
-        padding: 14, overflow: "hidden",
-      }}>
+      style={[
+        styles.glyphDot,
+        style,
+        { left: x, top: y, backgroundColor: color, shadowColor: color },
+      ]}
+    />
+  );
+}
+
+function StatCard({
+  icon,
+  value,
+  label,
+  accent,
+  delay,
+  soft,
+}: {
+  icon: React.ReactNode;
+  value: string | number;
+  label: string;
+  accent: string;
+  delay: number;
+  soft?: boolean;
+}) {
+  const o = useSharedValue(0);
+  const y = useSharedValue(16);
+  const s = useSharedValue(0.94);
+
+  useEffect(() => {
+    o.value = withDelay(delay, withTiming(1, { duration: 600 }));
+    y.value = withDelay(
+      delay,
+      withTiming(0, { duration: 700, easing: Easing.out(Easing.cubic) }),
+    );
+    s.value = withDelay(delay, withSpring(1, { damping: 16, stiffness: 160 }));
+  }, []);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: y.value }, { scale: s.value }],
+  }));
+
+  return (
+    <Animated.View style={[styles.statWrap, style]}>
+      <View style={styles.statCard}>
         <LinearGradient
-          colors={[`${accent}22`, "transparent"]}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, height: 40 }}
+          colors={[`${accent}26`, "transparent"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.8, y: 1 }}
+          style={styles.statGlow}
         />
-        <View style={{
-          width: 28, height: 28, borderRadius: 9, marginBottom: 12,
-          alignItems: "center", justifyContent: "center",
-          backgroundColor: `${accent}1f`, borderWidth: 1, borderColor: `${accent}33`,
-        }}>
+
+        <View
+          style={[
+            styles.statIcon,
+            { backgroundColor: `${accent}1f`, borderColor: `${accent}38` },
+          ]}
+        >
           {icon}
         </View>
-        <Text style={{ color: "#fff", fontSize: 19, fontWeight: "700", letterSpacing: -0.5 }}>{value}</Text>
-        <Text style={{ color: MUTED, fontSize: 11, marginTop: 2, fontWeight: "500" }}>{label}</Text>
+
+        <Text style={[styles.statValue, soft && styles.statValueSoft]}>
+          {value}
+        </Text>
+        <Text style={styles.statLabel}>{label}</Text>
       </View>
     </Animated.View>
   );
 }
 
-function PressCard({ children, onPress, style }: any) {
-  const s = useRef(new Animated.Value(1)).current;
+function PressCard({
+  children,
+  onPress,
+  style,
+}: {
+  children: React.ReactNode;
+  onPress: () => void;
+  style?: object;
+}) {
+  const s = useSharedValue(1);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: s.value }],
+  }));
+
   return (
     <Pressable
       onPress={onPress}
-      onPressIn={() => Animated.spring(s, { toValue: 0.97, useNativeDriver: true, speed: 50 }).start()}
-      onPressOut={() => Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 50 }).start()}
+      onPressIn={() => (s.value = withSpring(0.975, { damping: 20, stiffness: 400 }))}
+      onPressOut={() => (s.value = withSpring(1, { damping: 15, stiffness: 300 }))}
     >
-      <Animated.View style={[{ transform: [{ scale: s }] }, style]}>{children}</Animated.View>
+      <Animated.View style={[anim, style]}>{children}</Animated.View>
     </Pressable>
   );
 }
 
-function SkeletonCard() {
-  const p = useRef(new Animated.Value(0.4)).current;
+function SkeletonCard({ index }: { index: number }) {
+  const shimmer = useSharedValue(0);
+
   useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(p, { toValue: 0.4, duration: 700, useNativeDriver: true }),
-      ])
-    ).start();
+    shimmer.value = withDelay(
+      index * 120,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 850, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0, { duration: 850, easing: Easing.inOut(Easing.quad) }),
+        ),
+        -1,
+        false,
+      ),
+    );
   }, []);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.35 + shimmer.value * 0.35,
+  }));
+
   return (
-    <Animated.View style={{
-      backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-      padding: 16, marginBottom: 10, opacity: p,
-    }}>
-      <View style={{ height: 13, width: "55%", borderRadius: 6, backgroundColor: "#1f1f2b" }} />
-      <View style={{ height: 10, width: "30%", borderRadius: 6, backgroundColor: "#1a1a24", marginTop: 10 }} />
+    <Animated.View style={[styles.skeleton, style]}>
+      <View style={styles.skelIcon} />
+      <View style={styles.flex}>
+        <View style={styles.skelLineA} />
+        <View style={styles.skelLineB} />
+      </View>
     </Animated.View>
   );
 }
 
 export default function DashboardScreen() {
-  const { user } = useAuthStore();
-  const [maps, setMaps] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const firstName = user?.user_metadata?.full_name?.split(" ")[0] ?? "there";
+  const insets = useSafeAreaInsets();
+  const user = useAuthStore((s) => s.user);
 
-  const load = async () => {
-    setLoading(true);
-    try { const d = await getMaps(); setMaps(d.maps ?? []); } catch {}
-    setLoading(false);
-  };
-  useEffect(() => { load(); }, []);
+  const [maps, setMaps] = useState<MapItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const firstName =
+    user?.user_metadata?.full_name?.split(" ")[0] ?? "there";
+
+  const scrollY = useSharedValue(0);
+
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (e) => {
+      scrollY.value = e.contentOffset.y;
+    },
+  });
+
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+
+    setError(null);
+
+    try {
+      const d = await getMaps();
+      setMaps(d?.maps ?? []);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Couldn't load your maps.",
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const totalNodes = maps.reduce(
+    (acc, m) => acc + (m._count?.nodes ?? 0),
+    0,
+  );
+
+  const headerStyle = useAnimatedStyle(() => {
+    const opacity = interpolate(
+      scrollY.value,
+      [0, 90],
+      [1, 0.35],
+      Extrapolation.CLAMP,
+    );
+    const translateY = interpolate(
+      scrollY.value,
+      [0, 120],
+      [0, -18],
+      Extrapolation.CLAMP,
+    );
+    return { opacity, transform: [{ translateY }] };
+  });
+
+  const showEmpty = !loading && !error && maps.length === 0;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: BG }}
-      contentContainerStyle={{ padding: 20, paddingTop: 64, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={VIOLET} />}
-    >
-      <Text style={{ color: MUTED, fontSize: 13, marginBottom: 6, fontWeight: "500" }}>Good to see you,</Text>
-      <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 28 }}>
-        <Text style={{ fontSize: 30, fontWeight: "700", letterSpacing: -0.8 }}>
-          <Text style={{ color: "#fff" }}>{firstName}</Text>
-        </Text>
-        <Text style={{ fontSize: 26, marginLeft: 6 }}>👋</Text>
-      </View>
+    <View style={styles.root}>
+      <AuthBackdrop tint="violet" />
 
-      <View style={{ flexDirection: "row", gap: 10, marginBottom: 30 }}>
-        <StatCard
-          delay={0} accent={VIOLET}
-          icon={<MapIcon size={15} color={VIOLET} />}
-          value={maps.length} label="Knowledge maps"
-        />
-        <StatCard
-          delay={80} accent={CYAN}
-          icon={<BookOpen size={15} color={CYAN} />}
-          value="Today" label="Last studied"
-        />
-        <StatCard
-          delay={160} accent="#f59e0b"
-          icon={<Flame size={15} color="#f59e0b" />}
-          value="3 days" label="Study streak"
-        />
-      </View>
+      <Animated.ScrollView
+        style={styles.flex}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 40 },
+        ]}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={VIOLET}
+            colors={[VIOLET]}
+            progressBackgroundColor="#16161f"
+          />
+        }
+      >
+        <Animated.View
+          style={[headerStyle]}
+          entering={FadeInDown.duration(600).easing(Easing.out(Easing.cubic))}
+        >
+          <Text style={styles.greeting}>Good to see you,</Text>
 
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-        <Text style={{ color: "#fff", fontSize: 17, fontWeight: "700", letterSpacing: -0.3 }}>Recent maps</Text>
-        <Pressable onPress={() => router.push("/(tabs)/maps")} hitSlop={8}>
-          <Text style={{ color: VIOLET, fontSize: 13, fontWeight: "600" }}>See all</Text>
-        </Pressable>
-      </View>
-
-      {loading && maps.length === 0 ? (
-        <>
-          <SkeletonCard /><SkeletonCard /><SkeletonCard />
-        </>
-      ) : (
-        maps.slice(0, 4).map((map, i) => (
-          <PressCard
-            key={map.id}
-            onPress={() => router.push(`/map/${map.id}`)}
-            style={{
-              backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-              padding: 16, marginBottom: 10, flexDirection: "row", alignItems: "center",
-            }}
-          >
-            <View style={{
-              width: 44, height: 44, borderRadius: 12, marginRight: 14,
-              alignItems: "center", justifyContent: "center",
-              backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-            }}>
-              <NodeGlyph count={map._count?.nodes ?? 0} color={i % 2 ? CYAN : VIOLET} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: "#fff", fontSize: 14.5, fontWeight: "600" }} numberOfLines={1}>{map.title}</Text>
-              <Text style={{ color: MUTED, fontSize: 12, marginTop: 3 }}>
-                {map._count?.nodes ?? 0} nodes
-              </Text>
-            </View>
-            <ArrowUpRight size={18} color="#3f3f50" />
-          </PressCard>
-        ))
-      )}
-
-      {maps.length === 0 && !loading && (
-        <View style={{ alignItems: "center", marginTop: 32, paddingHorizontal: 20 }}>
-          <View style={{
-            width: 56, height: 56, borderRadius: 18, marginBottom: 16,
-            alignItems: "center", justifyContent: "center",
-            backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-          }}>
-            <MapIcon size={24} color={VIOLET} />
+          <View style={styles.nameRow}>
+            <Text style={styles.name}>{firstName}</Text>
+            <Text style={styles.wave}>👋</Text>
           </View>
-          <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600", marginBottom: 6 }}>No maps yet</Text>
-          <Text style={{ color: MUTED, fontSize: 13, textAlign: "center", lineHeight: 19 }}>
-            Build your first knowledge map on the web app, and it'll show up here.
-          </Text>
+
+          {totalNodes > 0 && (
+            <Animated.Text
+              entering={FadeIn.delay(400).duration(600)}
+              style={styles.subline}
+            >
+              {totalNodes.toLocaleString()} nodes across{" "}
+              {maps.length} {maps.length === 1 ? "map" : "maps"}
+            </Animated.Text>
+          )}
+        </Animated.View>
+
+        <View style={styles.stats}>
+          <StatCard
+            delay={80}
+            accent={VIOLET}
+            icon={<MapIcon size={15} color={VIOLET} strokeWidth={1.9} />}
+            value={maps.length}
+            label="Knowledge maps"
+          />
+          <StatCard
+            delay={170}
+            accent={CYAN}
+            icon={<BookOpen size={15} color={CYAN} strokeWidth={1.9} />}
+            value="—"
+            label="Last studied"
+            soft
+          />
+          <StatCard
+            delay={260}
+            accent={AMBER}
+            icon={<Flame size={15} color={AMBER} strokeWidth={1.9} />}
+            value="—"
+            label="Study streak"
+            soft
+          />
         </View>
-      )}
-    </ScrollView>
+
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>Recent maps</Text>
+
+          {maps.length > 0 && (
+            <Pressable
+              onPress={() => router.push("/(tabs)/maps")}
+              hitSlop={10}
+            >
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {error && (
+          <Animated.View entering={FadeIn.duration(300)} style={styles.errorBox}>
+            <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
+
+            <View style={styles.flex}>
+              <Text style={styles.errorTitle}>Couldn&apos;t load your maps</Text>
+              <Text style={styles.errorBody}>{error}</Text>
+            </View>
+
+            <Pressable
+              onPress={() => load()}
+              hitSlop={8}
+              style={styles.retry}
+            >
+              <RotateCw size={15} color="#fca5a5" strokeWidth={2} />
+            </Pressable>
+          </Animated.View>
+        )}
+
+        {loading && maps.length === 0 && !error && (
+          <View>
+            {[0, 1, 2].map((i) => (
+              <SkeletonCard key={i} index={i} />
+            ))}
+          </View>
+        )}
+
+        {maps.slice(0, 4).map((map, i) => (
+          <Animated.View
+            key={map.id}
+            entering={FadeInDown.delay(320 + i * 80)
+              .duration(600)
+              .easing(Easing.out(Easing.cubic))}
+            layout={LinearTransition.springify().damping(18)}
+          >
+            <PressCard
+              onPress={() => router.push(`/map/${map.id}`)}
+              style={styles.mapCard}
+            >
+              <LinearGradient
+                colors={[
+                  i % 2 ? "rgba(34,211,238,0.07)" : "rgba(167,139,250,0.07)",
+                  "transparent",
+                ]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+
+              <View style={styles.mapIcon}>
+                <NodeGlyph
+                  count={map._count?.nodes ?? 0}
+                  color={i % 2 ? CYAN : VIOLET}
+                />
+              </View>
+
+              <View style={styles.flex}>
+                <Text style={styles.mapTitle} numberOfLines={1}>
+                  {map.title}
+                </Text>
+                <Text style={styles.mapMeta}>
+                  {map._count?.nodes ?? 0}{" "}
+                  {(map._count?.nodes ?? 0) === 1 ? "node" : "nodes"}
+                </Text>
+              </View>
+
+              <ArrowUpRight size={17} color="rgba(196,181,253,0.28)" />
+            </PressCard>
+          </Animated.View>
+        ))}
+
+        {showEmpty && (
+          <Animated.View
+            entering={FadeIn.delay(200).duration(600)}
+            style={styles.empty}
+          >
+            <View style={styles.emptyIcon}>
+              <LinearGradient
+                colors={["rgba(167,139,250,0.18)", "rgba(34,211,238,0.05)"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <MapIcon size={24} color={VIOLET} strokeWidth={1.6} />
+            </View>
+
+            <Text style={styles.emptyTitle}>Nothing mapped yet</Text>
+            <Text style={styles.emptyBody}>
+              Upload a document and MindMap will turn it into a graph you can
+              walk through.
+            </Text>
+
+            <PressCard
+              onPress={() => router.push("/(tabs)/maps")}
+              style={styles.emptyCta}
+            >
+              <LinearGradient
+                colors={[VIOLET, CYAN]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+              <Plus size={16} color="#0a0118" strokeWidth={2.6} />
+              <Text style={styles.emptyCtaText}>Create your first map</Text>
+            </PressCard>
+          </Animated.View>
+        )}
+      </Animated.ScrollView>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: BG },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 20 },
+
+  greeting: {
+    color: MUTED,
+    fontSize: 13,
+    fontWeight: "500",
+    marginBottom: 5,
+  },
+  nameRow: { flexDirection: "row", alignItems: "center" },
+  name: {
+    color: "#f4f0ff",
+    fontSize: 32,
+    fontWeight: "800",
+    letterSpacing: -1,
+  },
+  wave: { fontSize: 25, marginLeft: 7 },
+  subline: {
+    marginTop: 8,
+    color: "rgba(196,181,253,0.35)",
+    fontSize: 12.5,
+  },
+
+  stats: { flexDirection: "row", gap: 10, marginTop: 26, marginBottom: 30 },
+  statWrap: { flex: 1 },
+  statCard: {
+    backgroundColor: CARD,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 14,
+    overflow: "hidden",
+  },
+  statGlow: { position: "absolute", top: 0, left: 0, right: 0, height: 52 },
+  statIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    marginBottom: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+  },
+  statValue: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.6,
+  },
+  statValueSoft: { color: "rgba(255,255,255,0.28)" },
+  statLabel: {
+    color: MUTED,
+    fontSize: 10.5,
+    marginTop: 3,
+    fontWeight: "500",
+  },
+
+  sectionHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    color: "#f4f0ff",
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+  },
+  seeAll: { color: VIOLET, fontSize: 13, fontWeight: "600" },
+
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.22)",
+    backgroundColor: "rgba(248,113,113,0.07)",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  errorTitle: {
+    color: "#fca5a5",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  errorBody: {
+    color: "rgba(252,165,165,0.6)",
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  retry: { padding: 4 },
+
+  skeleton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+  },
+  skelIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  skelLineA: {
+    height: 12,
+    width: "58%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  skelLineB: {
+    height: 9,
+    width: "32%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    marginTop: 9,
+  },
+
+  mapCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+    overflow: "hidden",
+  },
+  mapIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    marginRight: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  mapTitle: { color: "#fff", fontSize: 14.5, fontWeight: "600" },
+  mapMeta: { color: MUTED, fontSize: 11.5, marginTop: 3 },
+
+  glyph: { width: 30, height: 30 },
+  glyphDot: {
+    position: "absolute",
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+  },
+
+  empty: { alignItems: "center", marginTop: 30, paddingHorizontal: 16 },
+  emptyIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 20,
+    marginBottom: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: BORDER,
+    overflow: "hidden",
+  },
+  emptyTitle: {
+    color: "#f4f0ff",
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 7,
+  },
+  emptyBody: {
+    color: MUTED,
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 270,
+  },
+  emptyCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 22,
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 13,
+    overflow: "hidden",
+  },
+  emptyCtaText: {
+    color: "#0a0118",
+    fontSize: 14,
+    fontWeight: "700",
+  },
+});
