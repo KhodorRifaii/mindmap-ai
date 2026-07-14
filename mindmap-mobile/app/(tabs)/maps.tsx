@@ -1,202 +1,748 @@
-import { useEffect, useState, useRef } from "react";
-import { View, Text, FlatList, Pressable, TextInput, RefreshControl, Animated, Easing } from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  TextInput,
+  RefreshControl,
+  StyleSheet,
+} from "react-native";
 import { router } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  Search,
+  Globe,
+  Lock,
+  X,
+  AlertCircle,
+  RotateCw,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withSpring,
+  withRepeat,
+  withDelay,
+  withSequence,
+  interpolateColor,
+  Easing,
+  FadeIn,
+  FadeInDown,
+  LinearTransition,
+} from "react-native-reanimated";
+
 import { getMaps } from "@/lib/api";
-import { Search, Globe, Lock, X } from "lucide-react-native";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
 
 const BG = "#08080c";
-const CARD = "#111118";
-const BORDER = "#1c1c28";
-const MUTED = "#6b7280";
-const VIOLET = "#7c3aed";
+const CARD = "rgba(255,255,255,0.035)";
+const BORDER = "rgba(255,255,255,0.08)";
+const MUTED = "rgba(196,181,253,0.42)";
+const FAINT = "rgba(196,181,253,0.26)";
+const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
 
-function NodeGlyph({ count, color = VIOLET }: { count: number; color?: string }) {
-  const dots = Math.min(Math.max(count, 0), 9);
-  const positions = [
+type MapItem = {
+  id: string;
+  title: string;
+  description?: string | null;
+  isPublic?: boolean;
+  _count?: { nodes?: number; collaborators?: number };
+};
+
+type SortKey = "recent" | "nodes" | "title";
+
+const SORTS: { key: SortKey; label: string }[] = [
+  { key: "recent", label: "Recent" },
+  { key: "nodes", label: "Largest" },
+  { key: "title", label: "A–Z" },
+];
+
+function GlyphDot({
+  x, y, color, index, pulse,
+}: {
+  x: number;
+  y: number;
+  color: string;
+  index: number;
+  pulse: Animated.SharedValue<number>;
+}) {
+  const style = useAnimatedStyle(() => {
+    const p = (pulse.value + (index % 3) * 0.33) % 1;
+    const wave = Math.sin(p * Math.PI);
+    return {
+      opacity: 0.45 + wave * 0.55,
+      transform: [{ scale: 0.85 + wave * 0.35 }],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.glyphDot,
+        style,
+        { left: x, top: y, backgroundColor: color, shadowColor: color },
+      ]}
+    />
+  );
+}
+
+function NodeGlyph({ count, color }: { count: number; color: string }) {
+  const dots = Math.min(Math.max(count, 1), 9);
+  const pts = [
     [4, 4], [18, 7], [11, 14], [24, 16], [7, 22],
     [20, 25], [14, 5], [3, 16], [25, 6],
   ].slice(0, dots);
+
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
+    );
+  }, []);
+
   return (
-    <View style={{ width: 30, height: 30, opacity: 0.9 }}>
-      {positions.map(([x, y], i) => (
-        <View
-          key={i}
-          style={{
-            position: "absolute", left: x, top: y,
-            width: 3.5, height: 3.5, borderRadius: 2,
-            backgroundColor: color,
-            shadowColor: color, shadowOpacity: 0.8, shadowRadius: 3,
-          }}
-        />
+    <View style={styles.glyph}>
+      {pts.map(([x, y], i) => (
+        <GlyphDot key={i} x={x} y={y} color={color} index={i} pulse={pulse} />
       ))}
     </View>
   );
 }
 
-function PressCard({ children, onPress }: any) {
-  const s = useRef(new Animated.Value(1)).current;
+function PressCard({
+  children,
+  onPress,
+  accent,
+}: {
+  children: React.ReactNode;
+  onPress: () => void;
+  accent: string;
+}) {
+  const s = useSharedValue(1);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: s.value }],
+  }));
+
   return (
     <Pressable
       onPress={onPress}
-      onPressIn={() => Animated.spring(s, { toValue: 0.97, useNativeDriver: true, speed: 50 }).start()}
-      onPressOut={() => Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 50 }).start()}
+      onPressIn={() =>
+        (s.value = withSpring(0.975, { damping: 20, stiffness: 400 }))
+      }
+      onPressOut={() =>
+        (s.value = withSpring(1, { damping: 15, stiffness: 300 }))
+      }
     >
-      <Animated.View style={{
-        transform: [{ scale: s }],
-        backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-        padding: 16, marginBottom: 10,
-      }}>
+      <Animated.View style={[styles.card, anim]}>
+        <LinearGradient
+          colors={[`${accent}12`, "transparent"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
         {children}
       </Animated.View>
     </Pressable>
   );
 }
 
-function SkeletonCard() {
-  const p = useRef(new Animated.Value(0.4)).current;
+function SkeletonCard({ index }: { index: number }) {
+  const shimmer = useSharedValue(0);
+
   useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(p, { toValue: 0.4, duration: 700, useNativeDriver: true }),
-      ])
-    ).start();
+    shimmer.value = withDelay(
+      index * 110,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 820, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0, { duration: 820, easing: Easing.inOut(Easing.quad) }),
+        ),
+        -1,
+        false,
+      ),
+    );
   }, []);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.32 + shimmer.value * 0.36,
+  }));
+
   return (
-    <Animated.View style={{
-      backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-      padding: 16, marginBottom: 10, opacity: p,
-    }}>
-      <View style={{ height: 13, width: "60%", borderRadius: 6, backgroundColor: "#1f1f2b" }} />
-      <View style={{ height: 10, width: "40%", borderRadius: 6, backgroundColor: "#1a1a24", marginTop: 10 }} />
+    <Animated.View style={[styles.skeleton, style]}>
+      <View style={styles.skelIcon} />
+      <View style={styles.flex}>
+        <View style={styles.skelLineA} />
+        <View style={styles.skelLineB} />
+        <View style={styles.skelLineC} />
+      </View>
     </Animated.View>
   );
 }
 
-export default function MapsScreen() {
-  const [maps, setMaps] = useState<any[]>([]);
-  const [query, setQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  const focus = useRef(new Animated.Value(0)).current;
+function SortChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const v = useSharedValue(active ? 1 : 0);
 
-  const load = async () => {
-    setLoading(true);
-    try {
-      const d = await getMaps();
-      setMaps(d.maps ?? []);
-    } catch (e) {
-      console.error("Failed to load maps:", e);
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    v.value = withTiming(active ? 1 : 0, { duration: 220 });
+  }, [active]);
 
-  const filtered = maps.filter((m) =>
-    m.title.toLowerCase().includes(query.toLowerCase())
-  );
+  const style = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      v.value,
+      [0, 1],
+      ["rgba(255,255,255,0.08)", "rgba(167,139,250,0.55)"],
+    ),
+    backgroundColor: interpolateColor(
+      v.value,
+      [0, 1],
+      ["rgba(255,255,255,0.03)", "rgba(124,58,237,0.16)"],
+    ),
+  }));
 
-  const borderColor = focus.interpolate({
-    inputRange: [0, 1], outputRange: [BORDER, VIOLET],
-  });
+  const textStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(
+      v.value,
+      [0, 1],
+      ["rgba(196,181,253,0.4)", "#ddd6fe"],
+    ),
+  }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: BG }}>
-      <View style={{ padding: 20, paddingTop: 64 }}>
-        <Text style={{ color: "#fff", fontSize: 28, fontWeight: "700", letterSpacing: -0.8, marginBottom: 4 }}>
-          My Maps
-        </Text>
-        <Text style={{ color: MUTED, fontSize: 13, marginBottom: 18 }}>
-          {maps.length} {maps.length === 1 ? "map" : "maps"} in your library
-        </Text>
+    <Pressable onPress={onPress} hitSlop={6}>
+      <Animated.View style={[styles.chip, style]}>
+        <Animated.Text style={[styles.chipText, textStyle]}>
+          {label}
+        </Animated.Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
 
-        <Animated.View style={{
-          flexDirection: "row", alignItems: "center", gap: 9,
-          backgroundColor: CARD, borderRadius: 14, borderWidth: 1, borderColor,
-          paddingHorizontal: 13,
-        }}>
-          <Search size={16} color={MUTED} />
+export default function MapsScreen() {
+  const insets = useSafeAreaInsets();
+
+  const [maps, setMaps] = useState<MapItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("recent");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const focus = useSharedValue(0);
+
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+
+    setError(null);
+
+    try {
+      const d = await getMaps();
+      setMaps(d?.maps ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load your maps.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+
+    const matched = q
+      ? maps.filter(
+          (m) =>
+            m.title.toLowerCase().includes(q) ||
+            (m.description ?? "").toLowerCase().includes(q),
+        )
+      : maps;
+
+    const sorted = [...matched];
+
+    if (sort === "nodes") {
+      sorted.sort(
+        (a, b) => (b._count?.nodes ?? 0) - (a._count?.nodes ?? 0),
+      );
+    } else if (sort === "title") {
+      sorted.sort((a, b) => a.title.localeCompare(b.title));
+    }
+
+    return sorted;
+  }, [maps, query, sort]);
+
+  const searchStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(
+      focus.value,
+      [0, 1],
+      ["rgba(255,255,255,0.08)", VIOLET],
+    ),
+    backgroundColor: interpolateColor(
+      focus.value,
+      [0, 1],
+      ["rgba(255,255,255,0.035)", "rgba(124,58,237,0.1)"],
+    ),
+    shadowOpacity: focus.value * 0.4,
+  }));
+
+  const totalNodes = maps.reduce(
+    (acc, m) => acc + (m._count?.nodes ?? 0),
+    0,
+  );
+
+  const showSkeletons = loading && maps.length === 0 && !error;
+  const showEmpty = !loading && !error && filtered.length === 0;
+
+  return (
+    <View style={styles.root}>
+      <AuthBackdrop tint="violet" />
+
+      <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
+        <Animated.View entering={FadeInDown.duration(600)}>
+          <Text style={styles.h1}>My Maps</Text>
+
+          <Text style={styles.subline}>
+            {maps.length} {maps.length === 1 ? "map" : "maps"}
+            {totalNodes > 0 && (
+              <Text style={styles.sublineFaint}>
+                {"  ·  "}
+                {totalNodes.toLocaleString()} nodes
+              </Text>
+            )}
+          </Text>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeInDown.delay(90).duration(600)}
+          style={[styles.search, searchStyle]}
+        >
+          <Search size={16} color={FAINT} strokeWidth={2} />
+
           <TextInput
             value={query}
             onChangeText={setQuery}
-            onFocus={() => Animated.timing(focus, { toValue: 1, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: false }).start()}
-            onBlur={() => Animated.timing(focus, { toValue: 0, duration: 180, useNativeDriver: false }).start()}
-            placeholder="Search your maps"
-            placeholderTextColor="#4b5563"
-            style={{ flex: 1, color: "#fff", paddingVertical: 12, fontSize: 14.5 }}
+            onFocus={() => (focus.value = withTiming(1, { duration: 200 }))}
+            onBlur={() => (focus.value = withTiming(0, { duration: 200 }))}
+            placeholder="Search titles and descriptions"
+            placeholderTextColor="rgba(196,181,253,0.25)"
+            style={styles.input}
+            returnKeyType="search"
           />
+
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery("")} hitSlop={8}>
-              <X size={15} color={MUTED} />
-            </Pressable>
+            <Animated.View entering={FadeIn.duration(160)}>
+              <Pressable onPress={() => setQuery("")} hitSlop={10}>
+                <X size={15} color={FAINT} strokeWidth={2.2} />
+              </Pressable>
+            </Animated.View>
           )}
         </Animated.View>
+
+        {maps.length > 1 && (
+          <Animated.View
+            entering={FadeInDown.delay(160).duration(600)}
+            style={styles.sortRow}
+          >
+            <SlidersHorizontal size={13} color={FAINT} strokeWidth={2} />
+
+            {SORTS.map((s) => (
+              <SortChip
+                key={s.key}
+                label={s.label}
+                active={sort === s.key}
+                onPress={() => setSort(s.key)}
+              />
+            ))}
+          </Animated.View>
+        )}
       </View>
 
       <FlatList
         data={filtered}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={VIOLET} />}
-        renderItem={({ item: map, index }) => (
-          <PressCard onPress={() => router.push(`/map/${map.id}`)}>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <View style={{
-                width: 44, height: 44, borderRadius: 12, marginRight: 14,
-                alignItems: "center", justifyContent: "center",
-                backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-              }}>
-                <NodeGlyph count={map._count?.nodes ?? 0} color={index % 2 ? CYAN : VIOLET} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                  <Text style={{ color: "#fff", fontSize: 14.5, fontWeight: "600", flex: 1 }} numberOfLines={1}>
-                    {map.title}
-                  </Text>
-                  {map.isPublic
-                    ? <Globe size={13} color={CYAN} />
-                    : <Lock size={13} color={MUTED} />}
-                </View>
-                {map.description ? (
-                  <Text style={{ color: MUTED, fontSize: 12, marginTop: 3 }} numberOfLines={1}>
-                    {map.description}
-                  </Text>
-                ) : null}
-                <Text style={{ color: "#4b5563", fontSize: 11, marginTop: 6, fontWeight: "500" }}>
-                  {map._count?.nodes ?? 0} nodes
+        contentContainerStyle={[
+          styles.list,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => load(true)}
+            tintColor={VIOLET}
+            colors={[VIOLET]}
+            progressBackgroundColor="#16161f"
+          />
+        }
+        ListHeaderComponent={
+          error ? (
+            <Animated.View
+              entering={FadeIn.duration(300)}
+              style={styles.errorBox}
+            >
+              <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
+
+              <View style={styles.flex}>
+                <Text style={styles.errorTitle}>
+                  Couldn&apos;t load your maps
                 </Text>
+                <Text style={styles.errorBody}>{error}</Text>
               </View>
-            </View>
-          </PressCard>
-        )}
+
+              <Pressable onPress={() => load()} hitSlop={8} style={styles.retry}>
+                <RotateCw size={15} color="#fca5a5" strokeWidth={2} />
+              </Pressable>
+            </Animated.View>
+          ) : null
+        }
+        renderItem={({ item: map, index }) => {
+          const accent = index % 2 ? CYAN : VIOLET;
+          const nodes = map._count?.nodes ?? 0;
+
+          return (
+            <Animated.View
+              entering={FadeInDown.delay(Math.min(index, 8) * 55)
+                .duration(520)
+                .easing(Easing.out(Easing.cubic))}
+              layout={LinearTransition.springify().damping(18)}
+            >
+              <PressCard
+                onPress={() => router.push(`/map/${map.id}`)}
+                accent={accent}
+              >
+                <View style={styles.row}>
+                  <View style={styles.cardIcon}>
+                    <NodeGlyph count={nodes} color={accent} />
+                  </View>
+
+                  <View style={styles.flex}>
+                    <View style={styles.titleRow}>
+                      <Text style={styles.title} numberOfLines={1}>
+                        {map.title}
+                      </Text>
+
+                      {map.isPublic ? (
+                        <Globe size={13} color={CYAN} strokeWidth={2} />
+                      ) : (
+                        <Lock size={13} color={FAINT} strokeWidth={2} />
+                      )}
+                    </View>
+
+                    {map.description ? (
+                      <Text style={styles.desc} numberOfLines={1}>
+                        {map.description}
+                      </Text>
+                    ) : null}
+
+                    <View style={styles.metaRow}>
+                      <View
+                        style={[styles.metaDot, { backgroundColor: accent }]}
+                      />
+                      <Text style={styles.meta}>
+                        {nodes} {nodes === 1 ? "node" : "nodes"}
+                      </Text>
+
+                      {(map._count?.collaborators ?? 0) > 0 && (
+                        <>
+                          <Text style={styles.metaSep}>·</Text>
+                          <Text style={styles.meta}>
+                            {map._count?.collaborators} shared
+                          </Text>
+                        </>
+                      )}
+                    </View>
+                  </View>
+                </View>
+              </PressCard>
+            </Animated.View>
+          );
+        }}
         ListEmptyComponent={
-          loading ? (
+          showSkeletons ? (
             <View>
-              <SkeletonCard />
-              <SkeletonCard />
-              <SkeletonCard />
-              <SkeletonCard />
+              {[0, 1, 2, 3].map((i) => (
+                <SkeletonCard key={i} index={i} />
+              ))}
             </View>
-          ) : (
-            <View style={{ alignItems: "center", marginTop: 48, paddingHorizontal: 24 }}>
-              <View style={{
-                width: 52, height: 52, borderRadius: 16, marginBottom: 14,
-                alignItems: "center", justifyContent: "center",
-                backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-              }}>
-                <Search size={22} color={MUTED} />
+          ) : showEmpty ? (
+            <Animated.View
+              entering={FadeIn.delay(120).duration(500)}
+              style={styles.empty}
+            >
+              <View style={styles.emptyIcon}>
+                <LinearGradient
+                  colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Search size={22} color={VIOLET} strokeWidth={1.6} />
               </View>
-              <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600", marginBottom: 5 }}>
-                {query ? "No matches" : "No maps yet"}
+
+              <Text style={styles.emptyTitle}>
+                {query ? "No matches" : "Nothing mapped yet"}
               </Text>
-              <Text style={{ color: MUTED, fontSize: 13, textAlign: "center", lineHeight: 19 }}>
-                {query ? `Nothing matches "${query}". Try a different search.` : "Your maps will appear here once you create them."}
+
+              <Text style={styles.emptyBody}>
+                {query
+                  ? `Nothing matches "${query.trim()}". Try a different search.`
+                  : "Upload a document and MindMap will turn it into a graph you can walk through."}
               </Text>
-            </View>
-          )
+
+              {query ? (
+                <Pressable
+                  onPress={() => setQuery("")}
+                  style={styles.emptyGhost}
+                  hitSlop={8}
+                >
+                  <Text style={styles.emptyGhostText}>Clear search</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={() => router.push("/(tabs)/maps")}
+                  style={styles.emptyCta}
+                >
+                  <LinearGradient
+                    colors={[VIOLET, CYAN]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <Plus size={16} color="#0a0118" strokeWidth={2.6} />
+                  <Text style={styles.emptyCtaText}>Create a map</Text>
+                </Pressable>
+              )}
+            </Animated.View>
+          ) : null
         }
       />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: BG },
+  flex: { flex: 1 },
+
+  header: { paddingHorizontal: 20, paddingBottom: 16 },
+  h1: {
+    color: "#f4f0ff",
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.9,
+    marginBottom: 5,
+  },
+  subline: { color: MUTED, fontSize: 13, marginBottom: 18 },
+  sublineFaint: { color: FAINT },
+
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 13,
+    shadowColor: VIOLET,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  input: {
+    flex: 1,
+    color: "#fff",
+    paddingVertical: 13,
+    fontSize: 14.5,
+  },
+
+  sortRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginTop: 14,
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5.5,
+  },
+  chipText: { fontSize: 11.5, fontWeight: "600" },
+
+  list: { paddingHorizontal: 20 },
+
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.22)",
+    backgroundColor: "rgba(248,113,113,0.07)",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  errorTitle: { color: "#fca5a5", fontSize: 13, fontWeight: "600" },
+  errorBody: {
+    color: "rgba(252,165,165,0.6)",
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  retry: { padding: 4 },
+
+  card: {
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+    overflow: "hidden",
+  },
+  row: { flexDirection: "row", alignItems: "center" },
+  cardIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    marginRight: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: {
+    color: "#fff",
+    fontSize: 14.5,
+    fontWeight: "600",
+    flex: 1,
+  },
+  desc: { color: MUTED, fontSize: 12, marginTop: 3 },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 7,
+  },
+  metaDot: { width: 4, height: 4, borderRadius: 999 },
+  meta: { color: FAINT, fontSize: 11, fontWeight: "500" },
+  metaSep: { color: "rgba(196,181,253,0.18)", fontSize: 11 },
+
+  glyph: { width: 30, height: 30 },
+  glyphDot: {
+    position: "absolute",
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+  },
+
+  skeleton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+  },
+  skelIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  skelLineA: {
+    height: 12,
+    width: "62%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  skelLineB: {
+    height: 9,
+    width: "42%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    marginTop: 9,
+  },
+  skelLineC: {
+    height: 8,
+    width: "24%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.03)",
+    marginTop: 8,
+  },
+
+  empty: { alignItems: "center", marginTop: 44, paddingHorizontal: 20 },
+  emptyIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    marginBottom: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: BORDER,
+    overflow: "hidden",
+  },
+  emptyTitle: {
+    color: "#f4f0ff",
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  emptyBody: {
+    color: MUTED,
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 280,
+  },
+  emptyCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 22,
+    height: 46,
+    paddingHorizontal: 22,
+    borderRadius: 13,
+    overflow: "hidden",
+  },
+  emptyCtaText: { color: "#0a0118", fontSize: 14, fontWeight: "700" },
+  emptyGhost: {
+    marginTop: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  emptyGhostText: { color: VIOLET, fontSize: 13, fontWeight: "600" },
+});
