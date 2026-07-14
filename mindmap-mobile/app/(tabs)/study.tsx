@@ -1,224 +1,574 @@
-import { useEffect, useState, useRef } from "react";
-import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert, Animated as RNAnimated } from "react-native";
-import { getMaps, getFlashcards, generateQuiz, saveSession } from "@/lib/api";
-import { Sparkles, RotateCcw, CheckCircle, XCircle } from "lucide-react-native";
+import { useCallback, useEffect, useState } from "react";
+import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  Sparkles,
+  RotateCcw,
+  Check,
+  X,
+  AlertCircle,
+  RotateCw,
+  ChevronLeft,
+  Trophy,
+} from "lucide-react-native";
 import Animated, {
-  useSharedValue, useAnimatedStyle, withSpring, interpolate, Extrapolation,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  withRepeat,
+  withDelay,
+  withSequence,
+  interpolate,
+  Extrapolation,
+  Easing,
+  FadeIn,
+  FadeInDown,
+  SlideInRight,
+  SlideOutLeft,
+  SharedValue,
 } from "react-native-reanimated";
 
+import { getMaps, getFlashcards, generateQuiz, saveSession } from "@/lib/api";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
+
 const BG = "#08080c";
-const CARD = "#111118";
-const BORDER = "#1c1c28";
-const MUTED = "#6b7280";
-const VIOLET = "#7c3aed";
+const CARD = "rgba(255,255,255,0.035)";
+const BORDER = "rgba(255,255,255,0.08)";
+const MUTED = "rgba(196,181,253,0.42)";
+const FAINT = "rgba(196,181,253,0.26)";
+const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
+const GREEN = "#34d399";
+const RED = "#f87171";
+const AMBER = "#fbbf24";
 
-type Screen = "pick" | "quiz" | "done";
+type Screen = "pick" | "generating" | "quiz" | "done";
 
-function NodeGlyph({ count, color = VIOLET }: { count: number; color?: string }) {
-  const dots = Math.min(Math.max(count, 0), 9);
-  const positions = [
-    [4, 4], [18, 7], [11, 14], [24, 16], [7, 22],
-    [20, 25], [14, 5], [3, 16], [25, 6],
-  ].slice(0, dots);
+type MapItem = {
+  id: string;
+  title: string;
+  _count?: { nodes?: number };
+};
+
+type Card = {
+  id: string;
+  question: string;
+  answer: string;
+};
+
+type Point = { x: number; y: number };
+
+const GLYPH_POINTS: Point[] = [
+  { x: 4, y: 4 },
+  { x: 18, y: 7 },
+  { x: 11, y: 14 },
+  { x: 24, y: 16 },
+  { x: 7, y: 22 },
+  { x: 20, y: 25 },
+  { x: 14, y: 5 },
+  { x: 3, y: 16 },
+  { x: 25, y: 6 },
+];
+
+function GlyphDot({
+  point,
+  color,
+  index,
+  pulse,
+}: {
+  point: Point;
+  color: string;
+  index: number;
+  pulse: SharedValue<number>;
+}) {
+  const style = useAnimatedStyle(() => {
+    const shifted = (pulse.value + (index % 3) * 0.33) % 1;
+    const wave = Math.sin(shifted * Math.PI);
+    return {
+      opacity: 0.45 + wave * 0.55,
+      transform: [{ scale: 0.85 + wave * 0.35 }],
+    };
+  });
+
   return (
-    <View style={{ width: 30, height: 30, opacity: 0.9 }}>
-      {positions.map(([x, y], i) => (
-        <View
+    <Animated.View
+      style={[
+        styles.glyphDot,
+        style,
+        {
+          left: point.x,
+          top: point.y,
+          backgroundColor: color,
+          shadowColor: color,
+        },
+      ]}
+    />
+  );
+}
+
+function NodeGlyph({ count, color }: { count: number; color: string }) {
+  const total = Math.min(Math.max(count, 1), GLYPH_POINTS.length);
+  const points = GLYPH_POINTS.slice(0, total);
+
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 2600, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
+    );
+  }, []);
+
+  return (
+    <View style={styles.glyph}>
+      {points.map((point, i) => (
+        <GlyphDot
           key={i}
-          style={{
-            position: "absolute", left: x, top: y,
-            width: 3.5, height: 3.5, borderRadius: 2,
-            backgroundColor: color,
-            shadowColor: color, shadowOpacity: 0.8, shadowRadius: 3,
-          }}
+          point={point}
+          color={color}
+          index={i}
+          pulse={pulse}
         />
       ))}
     </View>
   );
 }
 
-function PressCard({ children, onPress }: any) {
-  const s = useRef(new RNAnimated.Value(1)).current;
+function PressCard({
+  children,
+  onPress,
+  accent,
+  style,
+}: {
+  children: React.ReactNode;
+  onPress: () => void;
+  accent?: string;
+  style?: object;
+}) {
+  const scale = useSharedValue(1);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
   return (
     <Pressable
       onPress={onPress}
-      onPressIn={() => RNAnimated.spring(s, { toValue: 0.97, useNativeDriver: true, speed: 50 }).start()}
-      onPressOut={() => RNAnimated.spring(s, { toValue: 1, useNativeDriver: true, speed: 50 }).start()}
+      onPressIn={() => {
+        scale.value = withSpring(0.975, { damping: 20, stiffness: 400 });
+      }}
+      onPressOut={() => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 300 });
+      }}
     >
-      <RNAnimated.View style={{
-        transform: [{ scale: s }],
-        backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-        padding: 16, marginBottom: 10,
-        flexDirection: "row", alignItems: "center",
-      }}>
+      <Animated.View style={[styles.pickCard, anim, style]}>
+        {accent ? (
+          <LinearGradient
+            colors={[`${accent}12`, "transparent"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         {children}
-      </RNAnimated.View>
+      </Animated.View>
     </Pressable>
   );
 }
 
-function SkeletonCard() {
-  const p = useRef(new RNAnimated.Value(0.4)).current;
+function SkeletonCard({ index }: { index: number }) {
+  const shimmer = useSharedValue(0);
+
   useEffect(() => {
-    RNAnimated.loop(
-      RNAnimated.sequence([
-        RNAnimated.timing(p, { toValue: 1, duration: 700, useNativeDriver: true }),
-        RNAnimated.timing(p, { toValue: 0.4, duration: 700, useNativeDriver: true }),
-      ])
-    ).start();
+    shimmer.value = withDelay(
+      index * 110,
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 820, easing: Easing.inOut(Easing.quad) }),
+          withTiming(0, { duration: 820, easing: Easing.inOut(Easing.quad) }),
+        ),
+        -1,
+        false,
+      ),
+    );
   }, []);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: 0.32 + shimmer.value * 0.36,
+  }));
+
   return (
-    <RNAnimated.View style={{
-      backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER,
-      padding: 16, marginBottom: 10, opacity: p,
-    }}>
-      <View style={{ height: 13, width: "55%", borderRadius: 6, backgroundColor: "#1f1f2b" }} />
-      <View style={{ height: 10, width: "30%", borderRadius: 6, backgroundColor: "#1a1a24", marginTop: 10 }} />
-    </RNAnimated.View>
+    <Animated.View style={[styles.skeleton, style]}>
+      <View style={styles.skelIcon} />
+      <View style={styles.flex}>
+        <View style={styles.skelLineA} />
+        <View style={styles.skelLineB} />
+      </View>
+    </Animated.View>
+  );
+}
+
+function GeneratingView({ title }: { title: string }) {
+  const orbit = useSharedValue(0);
+  const breathe = useSharedValue(0);
+
+  useEffect(() => {
+    orbit.value = withRepeat(
+      withTiming(1, { duration: 3200, easing: Easing.linear }),
+      -1,
+      false,
+    );
+    breathe.value = withRepeat(
+      withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }),
+      -1,
+      true,
+    );
+  }, []);
+
+  const coreStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: 0.9 + breathe.value * 0.2 }],
+    opacity: 0.7 + breathe.value * 0.3,
+  }));
+
+  const ringStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${orbit.value * 360}deg` }],
+  }));
+
+  return (
+    <View style={styles.centered}>
+      <View style={styles.genWrap}>
+        <Animated.View style={[styles.genRing, ringStyle]}>
+          <View
+            style={[styles.genSat, { top: 0, left: 44, backgroundColor: CYAN }]}
+          />
+          <View
+            style={[
+              styles.genSat,
+              { bottom: 8, left: 10, backgroundColor: VIOLET },
+            ]}
+          />
+          <View
+            style={[
+              styles.genSat,
+              { bottom: 8, right: 10, backgroundColor: CYAN },
+            ]}
+          />
+        </Animated.View>
+
+        <Animated.View style={[styles.genCore, coreStyle]}>
+          <LinearGradient
+            colors={[VIOLET, CYAN]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      </View>
+
+      <Text style={styles.genTitle}>Generating your quiz</Text>
+      <Text style={styles.genBody}>
+        Turning &ldquo;{title}&rdquo; into flashcards. This can take a moment.
+      </Text>
+    </View>
   );
 }
 
 export default function StudyScreen() {
-  const [maps, setMaps] = useState<any[]>([]);
-  const [selectedMap, setSelectedMap] = useState<any | null>(null);
-  const [flashcards, setFlashcards] = useState<any[]>([]);
+  const insets = useSafeAreaInsets();
+
+  const [maps, setMaps] = useState<MapItem[]>([]);
+  const [selectedMap, setSelectedMap] = useState<MapItem | null>(null);
+  const [flashcards, setFlashcards] = useState<Card[]>([]);
   const [screen, setScreen] = useState<Screen>("pick");
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [results, setResults] = useState<{ flashcardId: string; isCorrect: boolean }[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState
+    { flashcardId: string; isCorrect: boolean }[]
+  >([]);
+
   const [mapsLoading, setMapsLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  const [mapsError, setMapsError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [startingId, setStartingId] = useState<string | null>(null);
 
-  const flipAnim = useSharedValue(0);
+  const flip = useSharedValue(0);
+  const progress = useSharedValue(0);
 
-  useEffect(() => {
-    getMaps()
-      .then((d) => setMaps(d.maps ?? []))
-      .catch((e) => console.error("Failed to load maps:", e))
-      .finally(() => setMapsLoading(false));
+  const loadMaps = useCallback(async () => {
+    setMapsLoading(true);
+    setMapsError(null);
+
+    try {
+      const data = await getMaps();
+      setMaps(data?.maps ?? []);
+    } catch (e) {
+      setMapsError(
+        e instanceof Error ? e.message : "Couldn't load your maps.",
+      );
+    } finally {
+      setMapsLoading(false);
+    }
   }, []);
 
-  const frontStyle = useAnimatedStyle(() => ({
-    transform: [{ rotateY: `${interpolate(flipAnim.value, [0, 1], [0, 180], Extrapolation.CLAMP)}deg` }],
-  }));
-  const backStyle = useAnimatedStyle(() => ({
-    transform: [{ rotateY: `${interpolate(flipAnim.value, [0, 1], [180, 360], Extrapolation.CLAMP)}deg` }],
+  useEffect(() => {
+    loadMaps();
+  }, [loadMaps]);
+
+  const frontStyle = useAnimatedStyle(() => {
+    const deg = interpolate(flip.value, [0, 1], [0, 180], Extrapolation.CLAMP);
+    return {
+      transform: [{ perspective: 1200 }, { rotateY: `${deg}deg` }],
+    };
+  });
+
+  const backStyle = useAnimatedStyle(() => {
+    const deg = interpolate(flip.value, [0, 1], [180, 360], Extrapolation.CLAMP);
+    return {
+      transform: [{ perspective: 1200 }, { rotateY: `${deg}deg` }],
+    };
+  });
+
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${progress.value * 100}%`,
   }));
 
-  const flip = () => {
-    setFlipped((f) => !f);
-    flipAnim.value = withSpring(flipped ? 0 : 1, { damping: 14 });
+  const doFlip = () => {
+    const next = !flipped;
+    setFlipped(next);
+    flip.value = withSpring(next ? 1 : 0, { damping: 15, stiffness: 110 });
   };
 
-  const startStudy = async (map: any) => {
+  const startStudy = async (map: MapItem) => {
     setSelectedMap(map);
-    setLoading(true);
+    setStartingId(map.id);
+    setStartError(null);
+
     try {
-      const d = await getFlashcards(map.id);
-      if (d.flashcards.length === 0) {
-        setGenerating(true);
-        const g = await generateQuiz(map.id);
-        setFlashcards(g.flashcards);
-        setGenerating(false);
-      } else {
-        setFlashcards(d.flashcards);
+      const existing = await getFlashcards(map.id);
+      let cards: Card[] = existing?.flashcards ?? [];
+
+      if (cards.length === 0) {
+        setScreen("generating");
+        const generated = await generateQuiz(map.id);
+        cards = generated?.flashcards ?? [];
       }
+
+      if (cards.length === 0) {
+        setScreen("pick");
+        setStartError(
+          "No flashcards could be generated from this map. It may not have enough content yet.",
+        );
+        return;
+      }
+
+      setFlashcards(cards);
       setCardIndex(0);
       setResults([]);
       setFlipped(false);
-      flipAnim.value = 0;
+      flip.value = 0;
+      progress.value = 0;
       setScreen("quiz");
-    } catch (e: any) {
-      setGenerating(false);
-      Alert.alert("Couldn't start study", e.message);
+    } catch (e) {
+      setScreen("pick");
+      setStartError(
+        e instanceof Error ? e.message : "Couldn't start this study session.",
+      );
+    } finally {
+      setStartingId(null);
     }
-    setLoading(false);
   };
 
   const answer = async (isCorrect: boolean) => {
     const card = flashcards[cardIndex];
-    const next = [...results, { flashcardId: card.id, isCorrect }];
+    if (!card) return;
+
+    const next = results.concat({ flashcardId: card.id, isCorrect });
+
     setResults(next);
     setFlipped(false);
-    flipAnim.value = 0;
+    flip.value = withTiming(0, { duration: 180 });
 
-    if (cardIndex + 1 >= flashcards.length) {
+    progress.value = withTiming(next.length / flashcards.length, {
+      duration: 400,
+      easing: Easing.out(Easing.cubic),
+    });
+
+    const finished = cardIndex + 1 >= flashcards.length;
+
+    if (finished) {
       const correct = next.filter((r) => r.isCorrect).length;
+
       try {
-        await saveSession({ mapId: selectedMap.id, score: correct, total: next.length, answers: next });
-      } catch (e) {
-        console.error("Failed to save session:", e);
+        if (selectedMap) {
+          await saveSession({
+            mapId: selectedMap.id,
+            score: correct,
+            total: next.length,
+            answers: next,
+          });
+        }
+      } catch {
+        setStartError(null);
       }
-      setScreen("done");
+
+      setTimeout(() => setScreen("done"), 260);
     } else {
-      setTimeout(() => setCardIndex((i) => i + 1), 200);
+      setTimeout(() => setCardIndex((i) => i + 1), 220);
     }
+  };
+
+  const reset = () => {
+    setScreen("pick");
+    setSelectedMap(null);
+    setFlashcards([]);
+    setResults([]);
+    setCardIndex(0);
+    setFlipped(false);
+    flip.value = 0;
+    progress.value = 0;
   };
 
   if (screen === "pick") {
     return (
-      <ScrollView
-        style={{ flex: 1, backgroundColor: BG }}
-        contentContainerStyle={{ padding: 20, paddingTop: 64, paddingBottom: 40 }}
-      >
-        <Text style={{ color: "#fff", fontSize: 28, fontWeight: "700", letterSpacing: -0.8, marginBottom: 4 }}>
-          Study
-        </Text>
-        <Text style={{ color: MUTED, fontSize: 13, marginBottom: 22 }}>
-          Pick a map to review with AI-generated flashcards
-        </Text>
+      <View style={styles.root}>
+        <AuthBackdrop tint="violet" />
 
-        {mapsLoading ? (
-          <View>
-            <SkeletonCard />
-            <SkeletonCard />
-            <SkeletonCard />
-          </View>
-        ) : maps.length === 0 ? (
-          <View style={{ alignItems: "center", marginTop: 40, paddingHorizontal: 24 }}>
-            <View style={{
-              width: 52, height: 52, borderRadius: 16, marginBottom: 14,
-              alignItems: "center", justifyContent: "center",
-              backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-            }}>
-              <Sparkles size={22} color={VIOLET} />
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 40 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View entering={FadeInDown.duration(600)}>
+            <Text style={styles.h1}>Study</Text>
+            <Text style={styles.subline}>
+              Pick a map to review with AI-generated flashcards
+            </Text>
+          </Animated.View>
+
+          {startError ? (
+            <Animated.View
+              entering={FadeIn.duration(300)}
+              style={styles.errorBox}
+            >
+              <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
+              <Text style={styles.errorBody}>{startError}</Text>
+            </Animated.View>
+          ) : null}
+
+          {mapsError ? (
+            <Animated.View
+              entering={FadeIn.duration(300)}
+              style={styles.errorBox}
+            >
+              <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
+
+              <View style={styles.flex}>
+                <Text style={styles.errorTitle}>Couldn&apos;t load maps</Text>
+                <Text style={styles.errorBody}>{mapsError}</Text>
+              </View>
+
+              <Pressable onPress={loadMaps} hitSlop={8} style={styles.retry}>
+                <RotateCw size={15} color="#fca5a5" strokeWidth={2} />
+              </Pressable>
+            </Animated.View>
+          ) : null}
+
+          {mapsLoading && !mapsError ? (
+            <View>
+              <SkeletonCard index={0} />
+              <SkeletonCard index={1} />
+              <SkeletonCard index={2} />
             </View>
-            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600", marginBottom: 5 }}>
-              No maps to study
-            </Text>
-            <Text style={{ color: MUTED, fontSize: 13, textAlign: "center", lineHeight: 19 }}>
-              Create a knowledge map first, then come back to generate a quiz from it.
-            </Text>
-          </View>
-        ) : (
-          maps.map((map, i) => (
-            <PressCard key={map.id} onPress={() => startStudy(map)}>
-              <View style={{
-                width: 44, height: 44, borderRadius: 12, marginRight: 14,
-                alignItems: "center", justifyContent: "center",
-                backgroundColor: "#16161f", borderWidth: 1, borderColor: BORDER,
-              }}>
-                <NodeGlyph count={map._count?.nodes ?? 0} color={i % 2 ? CYAN : VIOLET} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: "#fff", fontSize: 14.5, fontWeight: "600" }} numberOfLines={1}>
-                  {map.title}
-                </Text>
-                <Text style={{ color: MUTED, fontSize: 12, marginTop: 3 }}>
-                  {map._count?.nodes ?? 0} concepts
-                </Text>
-              </View>
-              <Sparkles size={16} color={VIOLET} style={{ marginLeft: 10 }} />
-            </PressCard>
-          ))
-        )}
+          ) : null}
 
-        {loading && !generating && (
-          <ActivityIndicator color={VIOLET} style={{ marginTop: 24 }} />
-        )}
-      </ScrollView>
+          {!mapsLoading && !mapsError
+            ? maps.map((map, i) => {
+                const accent = i % 2 ? CYAN : VIOLET;
+                const nodes = map._count?.nodes ?? 0;
+                const busy = startingId === map.id;
+
+                return (
+                  <Animated.View
+                    key={map.id}
+                    entering={FadeInDown.delay(
+                      Math.min(i, 8) * 60,
+                    ).duration(520)}
+                  >
+                    <PressCard
+                      onPress={() => {
+                        if (!startingId) startStudy(map);
+                      }}
+                      accent={accent}
+                      style={busy ? styles.cardBusy : undefined}
+                    >
+                      <View style={styles.pickIcon}>
+                        <NodeGlyph count={nodes} color={accent} />
+                      </View>
+
+                      <View style={styles.flex}>
+                        <Text style={styles.pickTitle} numberOfLines={1}>
+                          {map.title}
+                        </Text>
+                        <Text style={styles.pickMeta}>
+                          {nodes} {nodes === 1 ? "concept" : "concepts"}
+                        </Text>
+                      </View>
+
+                      <View
+                        style={[
+                          styles.sparkBadge,
+                          {
+                            borderColor: `${accent}38`,
+                            backgroundColor: `${accent}1a`,
+                          },
+                        ]}
+                      >
+                        <Sparkles size={14} color={accent} strokeWidth={2} />
+                      </View>
+                    </PressCard>
+                  </Animated.View>
+                );
+              })
+            : null}
+
+          {!mapsLoading && !mapsError && maps.length === 0 ? (
+            <Animated.View
+              entering={FadeIn.delay(120).duration(500)}
+              style={styles.empty}
+            >
+              <View style={styles.emptyIcon}>
+                <LinearGradient
+                  colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Sparkles size={22} color={VIOLET} strokeWidth={1.6} />
+              </View>
+
+              <Text style={styles.emptyTitle}>Nothing to study yet</Text>
+              <Text style={styles.emptyBody}>
+                Create a knowledge map first, then come back to generate a quiz
+                from it.
+              </Text>
+            </Animated.View>
+          ) : null}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (screen === "generating") {
+    return (
+      <View style={styles.root}>
+        <AuthBackdrop tint="violet" />
+        <GeneratingView title={selectedMap?.title ?? "this map"} />
+      </View>
     );
   }
 
@@ -226,122 +576,521 @@ export default function StudyScreen() {
     const card = flashcards[cardIndex];
     const total = flashcards.length;
 
-    if (generating) return (
-      <View style={{ flex: 1, backgroundColor: BG, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 }}>
-        <ActivityIndicator color={VIOLET} size="large" />
-        <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Generating your quiz</Text>
-        <Text style={{ color: MUTED, fontSize: 13, textAlign: "center" }}>
-          AI is turning this map into flashcards…
-        </Text>
-      </View>
-    );
+    if (!card) {
+      return (
+        <View style={styles.root}>
+          <AuthBackdrop tint="violet" />
+          <View style={styles.centered}>
+            <Text style={styles.emptyTitle}>Something went wrong</Text>
+            <Pressable onPress={reset} style={styles.doneGhost} hitSlop={8}>
+              <Text style={styles.doneGhostText}>Back to maps</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
 
     return (
-      <View style={{ flex: 1, backgroundColor: BG, padding: 20, paddingTop: 64 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 28 }}>
-          <View style={{ flex: 1, height: 4, backgroundColor: BORDER, borderRadius: 2, overflow: "hidden" }}>
-            <View style={{ width: `${(cardIndex / total) * 100}%`, height: 4, backgroundColor: VIOLET, borderRadius: 2 }} />
-          </View>
-          <Text style={{ color: MUTED, fontSize: 12, fontWeight: "600" }}>{cardIndex + 1}/{total}</Text>
-        </View>
+      <View style={styles.root}>
+        <AuthBackdrop tint="violet" />
 
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Pressable onPress={flip} style={{ width: "100%", height: 320 }}>
-            <Animated.View style={[{
-              position: "absolute", width: "100%", height: "100%",
-              backgroundColor: CARD, borderRadius: 20, borderWidth: 1,
-              borderColor: BORDER, overflow: "hidden",
-              backfaceVisibility: "hidden",
-            }, frontStyle]}>
-              <ScrollView
-                contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 }}
-                showsVerticalScrollIndicator={false}
-              >
-                <Text style={{ color: VIOLET, fontSize: 11, fontWeight: "600", letterSpacing: 1.5, marginBottom: 14 }}>
-                  QUESTION
-                </Text>
-                <Text style={{ color: "#fff", fontSize: 16, textAlign: "center", lineHeight: 24 }}>
-                  {card.question}
-                </Text>
-                <Text style={{ color: "#4b5563", fontSize: 12, marginTop: 16 }}>Tap to flip</Text>
-              </ScrollView>
-            </Animated.View>
+        <View
+          style={[
+            styles.quizWrap,
+            { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 },
+          ]}
+        >
+          <View style={styles.quizHead}>
+            <Pressable onPress={reset} hitSlop={10} style={styles.back}>
+              <ChevronLeft size={20} color={FAINT} strokeWidth={2.2} />
+            </Pressable>
 
-            <Animated.View style={[{
-              position: "absolute", width: "100%", height: "100%",
-              backgroundColor: "#13111f", borderRadius: 20, borderWidth: 1,
-              borderColor: "#3730a3", overflow: "hidden",
-              backfaceVisibility: "hidden",
-            }, backStyle]}>
-              <ScrollView
-                contentContainerStyle={{ flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 24 }}
-                showsVerticalScrollIndicator={false}
-              >
-                <Text style={{ color: "#a78bfa", fontSize: 11, fontWeight: "600", letterSpacing: 1.5, marginBottom: 14 }}>
-                  ANSWER
-                </Text>
-                <Text style={{ color: "#fff", fontSize: 15, textAlign: "center", lineHeight: 24 }}>
-                  {card.answer}
-                </Text>
-              </ScrollView>
-            </Animated.View>
-          </Pressable>
-
-          {flipped && (
-            <View style={{ flexDirection: "row", gap: 12, marginTop: 24, width: "100%" }}>
-              <Pressable onPress={() => answer(false)}
-                style={{
-                  flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-                  gap: 8, backgroundColor: "#1a0a0a", borderRadius: 14, borderWidth: 1,
-                  borderColor: "#7f1d1d", padding: 14,
-                }}>
-                <XCircle size={18} color="#ef4444" />
-                <Text style={{ color: "#ef4444", fontWeight: "600", fontSize: 13 }}>Still learning</Text>
-              </Pressable>
-              <Pressable onPress={() => answer(true)}
-                style={{
-                  flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center",
-                  gap: 8, backgroundColor: "#0a1a0a", borderRadius: 14, borderWidth: 1,
-                  borderColor: "#14532d", padding: 14,
-                }}>
-                <CheckCircle size={18} color="#22c55e" />
-                <Text style={{ color: "#22c55e", fontWeight: "600", fontSize: 13 }}>Got it</Text>
-              </Pressable>
+            <View style={styles.track}>
+              <Animated.View style={[styles.trackFill, progressStyle]}>
+                <LinearGradient
+                  colors={[VIOLET, CYAN]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              </Animated.View>
             </View>
-          )}
+
+            <Text style={styles.counter}>
+              {cardIndex + 1}
+              <Text style={styles.counterTotal}>/{total}</Text>
+            </Text>
+          </View>
+
+          <View style={styles.cardArea}>
+            <Animated.View
+              key={card.id}
+              entering={SlideInRight.duration(320).easing(
+                Easing.out(Easing.cubic),
+              )}
+              exiting={SlideOutLeft.duration(220)}
+              style={styles.flipWrap}
+            >
+              <Pressable onPress={doFlip} style={styles.flipPress}>
+                <Animated.View
+                  style={[styles.face, styles.faceFront, frontStyle]}
+                >
+                  <LinearGradient
+                    colors={["rgba(167,139,250,0.08)", "transparent"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.6, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+
+                  <ScrollView
+                    contentContainerStyle={styles.faceInner}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    <Text style={[styles.faceKicker, { color: VIOLET }]}>
+                      QUESTION
+                    </Text>
+
+                    <Text style={styles.question}>{card.question}</Text>
+
+                    <View style={styles.tapHint}>
+                      <RotateCw size={11} color={FAINT} strokeWidth={2} />
+                      <Text style={styles.tapHintText}>Tap to flip</Text>
+                    </View>
+                  </ScrollView>
+                </Animated.View>
+
+                <Animated.View
+                  style={[styles.face, styles.faceBack, backStyle]}
+                >
+                  <LinearGradient
+                    colors={["rgba(34,211,238,0.1)", "transparent"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 0.6, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+
+                  <ScrollView
+                    contentContainerStyle={styles.faceInner}
+                    showsVerticalScrollIndicator={false}
+                  >
+                    <Text style={[styles.faceKicker, { color: CYAN }]}>
+                      ANSWER
+                    </Text>
+
+                    <Text style={styles.answerText}>{card.answer}</Text>
+                  </ScrollView>
+                </Animated.View>
+              </Pressable>
+            </Animated.View>
+
+            {flipped ? (
+              <Animated.View
+                entering={FadeInDown.duration(320).easing(
+                  Easing.out(Easing.cubic),
+                )}
+                style={styles.answerRow}
+              >
+                <Pressable
+                  onPress={() => answer(false)}
+                  style={[styles.ansBtn, styles.ansWrong]}
+                >
+                  <X size={17} color={RED} strokeWidth={2.6} />
+                  <Text style={[styles.ansText, { color: RED }]}>
+                    Still learning
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => answer(true)}
+                  style={[styles.ansBtn, styles.ansRight]}
+                >
+                  <Check size={17} color={GREEN} strokeWidth={2.6} />
+                  <Text style={[styles.ansText, { color: GREEN }]}>Got it</Text>
+                </Pressable>
+              </Animated.View>
+            ) : null}
+          </View>
         </View>
       </View>
     );
   }
 
   const correct = results.filter((r) => r.isCorrect).length;
-  const pct = Math.round((correct / results.length) * 100);
-  const color = pct >= 80 ? "#22c55e" : pct >= 50 ? "#f59e0b" : "#ef4444";
+  const pct = results.length
+    ? Math.round((correct / results.length) * 100)
+    : 0;
+
+  const tone = pct >= 80 ? GREEN : pct >= 50 ? AMBER : RED;
+
+  const verdict =
+    pct >= 80
+      ? "Strong recall."
+      : pct >= 50
+        ? "Getting there."
+        : "Worth another pass.";
 
   return (
-    <View style={{ flex: 1, backgroundColor: BG, alignItems: "center", justifyContent: "center", padding: 24 }}>
-      <View style={{
-        width: 100, height: 100, borderRadius: 50, borderWidth: 3,
-        borderColor: color, alignItems: "center", justifyContent: "center", marginBottom: 24,
-      }}>
-        <Text style={{ color, fontSize: 28, fontWeight: "700" }}>{pct}%</Text>
+    <View style={styles.root}>
+      <AuthBackdrop tint="violet" />
+
+      <View style={styles.centered}>
+        <Animated.View
+          entering={FadeIn.duration(500)}
+          style={[styles.scoreRing, { borderColor: tone, shadowColor: tone }]}
+        >
+          <Text style={[styles.scorePct, { color: tone }]}>{pct}</Text>
+          <Text style={[styles.scoreSign, { color: tone }]}>%</Text>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeInDown.delay(140).duration(600)}
+          style={styles.doneCopy}
+        >
+          <View style={styles.doneTitleRow}>
+            <Trophy size={17} color={tone} strokeWidth={2} />
+            <Text style={styles.doneTitle}>{verdict}</Text>
+          </View>
+
+          <Text style={styles.doneMeta}>
+            {correct} of {results.length} correct
+            {selectedMap ? ` · ${selectedMap.title}` : ""}
+          </Text>
+        </Animated.View>
+
+        <Animated.View
+          entering={FadeInDown.delay(260).duration(600)}
+          style={styles.doneActions}
+        >
+          <PressCard
+            onPress={() => {
+              if (selectedMap) startStudy(selectedMap);
+            }}
+            style={styles.doneCta}
+          >
+            <LinearGradient
+              colors={[VIOLET, CYAN]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <RotateCcw size={15} color="#0a0118" strokeWidth={2.6} />
+            <Text style={styles.doneCtaText}>Run it again</Text>
+          </PressCard>
+
+          <Pressable onPress={reset} style={styles.doneGhost} hitSlop={8}>
+            <Text style={styles.doneGhostText}>Study another map</Text>
+          </Pressable>
+        </Animated.View>
       </View>
-      <Text style={{ color: "#fff", fontSize: 22, fontWeight: "700", letterSpacing: -0.5, marginBottom: 6 }}>
-        Quiz complete
-      </Text>
-      <Text style={{ color: MUTED, fontSize: 14, marginBottom: 36 }}>
-        {correct} of {results.length} correct
-      </Text>
-      <Pressable
-        onPress={() => { setScreen("pick"); setSelectedMap(null); }}
-        style={{
-          flexDirection: "row", alignItems: "center", gap: 8,
-          backgroundColor: CARD, borderRadius: 12, borderWidth: 1,
-          borderColor: BORDER, paddingHorizontal: 24, paddingVertical: 13,
-        }}>
-        <RotateCcw size={16} color={MUTED} />
-        <Text style={{ color: "#fff", fontSize: 14, fontWeight: "500" }}>Study another map</Text>
-      </Pressable>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: BG },
+  flex: { flex: 1 },
+  scroll: { paddingHorizontal: 20 },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+  },
+
+  h1: {
+    color: "#f4f0ff",
+    fontSize: 30,
+    fontWeight: "800",
+    letterSpacing: -0.9,
+    marginBottom: 5,
+  },
+  subline: { color: MUTED, fontSize: 13, marginBottom: 22 },
+
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.22)",
+    backgroundColor: "rgba(248,113,113,0.07)",
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  errorTitle: { color: "#fca5a5", fontSize: 13, fontWeight: "600" },
+  errorBody: {
+    flex: 1,
+    color: "rgba(252,165,165,0.75)",
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  retry: { padding: 4 },
+
+  pickCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+    overflow: "hidden",
+  },
+  cardBusy: { opacity: 0.5 },
+  pickIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    marginRight: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderWidth: 1,
+    borderColor: BORDER,
+  },
+  pickTitle: { color: "#fff", fontSize: 14.5, fontWeight: "600" },
+  pickMeta: { color: MUTED, fontSize: 12, marginTop: 3 },
+  sparkBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    marginLeft: 10,
+  },
+
+  glyph: { width: 30, height: 30 },
+  glyphDot: {
+    position: "absolute",
+    width: 3.5,
+    height: 3.5,
+    borderRadius: 2,
+    shadowOpacity: 0.9,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 0 },
+  },
+
+  skeleton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    backgroundColor: CARD,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: BORDER,
+    padding: 16,
+    marginBottom: 10,
+  },
+  skelIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.05)",
+  },
+  skelLineA: {
+    height: 12,
+    width: "58%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.06)",
+  },
+  skelLineB: {
+    height: 9,
+    width: "32%",
+    borderRadius: 6,
+    backgroundColor: "rgba(255,255,255,0.04)",
+    marginTop: 9,
+  },
+
+  genWrap: {
+    width: 96,
+    height: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 26,
+  },
+  genRing: { position: "absolute", width: 96, height: 96 },
+  genSat: { position: "absolute", width: 8, height: 8, borderRadius: 999 },
+  genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
+  genTitle: {
+    color: "#f4f0ff",
+    fontSize: 17,
+    fontWeight: "700",
+    marginBottom: 8,
+  },
+  genBody: {
+    color: MUTED,
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 280,
+  },
+
+  quizWrap: { flex: 1, paddingHorizontal: 20 },
+  quizHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 26,
+  },
+  back: { padding: 2 },
+  track: {
+    flex: 1,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.07)",
+    overflow: "hidden",
+  },
+  trackFill: { height: "100%", borderRadius: 999, overflow: "hidden" },
+  counter: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  counterTotal: { color: FAINT, fontWeight: "600" },
+
+  cardArea: { flex: 1, alignItems: "center", justifyContent: "center" },
+  flipWrap: { width: "100%", height: 330 },
+  flipPress: { width: "100%", height: "100%" },
+  face: {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    borderRadius: 22,
+    borderWidth: 1,
+    overflow: "hidden",
+    backfaceVisibility: "hidden",
+  },
+  faceFront: {
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderColor: BORDER,
+  },
+  faceBack: {
+    backgroundColor: "rgba(19,17,31,0.92)",
+    borderColor: "rgba(34,211,238,0.28)",
+  },
+  faceInner: {
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 26,
+  },
+  faceKicker: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 2,
+    marginBottom: 16,
+  },
+  question: {
+    color: "#fff",
+    fontSize: 17,
+    textAlign: "center",
+    lineHeight: 26,
+    fontWeight: "500",
+  },
+  answerText: {
+    color: "#f4f0ff",
+    fontSize: 15.5,
+    textAlign: "center",
+    lineHeight: 25,
+  },
+  tapHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 22,
+  },
+  tapHintText: { color: FAINT, fontSize: 11.5 },
+
+  answerRow: { flexDirection: "row", gap: 12, marginTop: 24, width: "100%" },
+  ansBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 15,
+  },
+  ansWrong: {
+    backgroundColor: "rgba(248,113,113,0.09)",
+    borderColor: "rgba(248,113,113,0.28)",
+  },
+  ansRight: {
+    backgroundColor: "rgba(52,211,153,0.09)",
+    borderColor: "rgba(52,211,153,0.28)",
+  },
+  ansText: { fontWeight: "700", fontSize: 13 },
+
+  scoreRing: {
+    width: 108,
+    height: 108,
+    borderRadius: 999,
+    borderWidth: 3,
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "center",
+    marginBottom: 26,
+    shadowOpacity: 0.4,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  scorePct: { fontSize: 34, fontWeight: "800", letterSpacing: -1 },
+  scoreSign: { fontSize: 16, fontWeight: "700", marginLeft: 1 },
+
+  doneCopy: { alignItems: "center" },
+  doneTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  doneTitle: {
+    color: "#f4f0ff",
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  doneMeta: {
+    color: MUTED,
+    fontSize: 13,
+    marginTop: 8,
+    textAlign: "center",
+  },
+
+  doneActions: { marginTop: 36, alignItems: "center", width: "100%" },
+  doneCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 48,
+    paddingHorizontal: 26,
+    borderRadius: 14,
+    borderWidth: 0,
+    marginBottom: 0,
+    overflow: "hidden",
+  },
+  doneCtaText: { color: "#0a0118", fontSize: 14, fontWeight: "700" },
+  doneGhost: { marginTop: 16, padding: 8 },
+  doneGhostText: { color: MUTED, fontSize: 13.5, fontWeight: "600" },
+
+  empty: { alignItems: "center", marginTop: 40, paddingHorizontal: 20 },
+  emptyIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 19,
+    marginBottom: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: BORDER,
+    overflow: "hidden",
+  },
+  emptyTitle: {
+    color: "#f4f0ff",
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  emptyBody: {
+    color: MUTED,
+    fontSize: 13,
+    textAlign: "center",
+    lineHeight: 20,
+    maxWidth: 280,
+  },
+});
