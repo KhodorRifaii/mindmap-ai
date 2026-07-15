@@ -16,6 +16,8 @@ import { useLocalSearchParams, router, Stack } from "expo-router";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Svg, {
   Line,
+  Circle,
+  G,
   Defs,
   LinearGradient as SvgGradient,
   Stop,
@@ -84,7 +86,12 @@ type MapNode = {
   summary?: string;
   aiGenerated?: boolean;
   color?: string;
+  positionX?: number;
+  positionY?: number;
+  positionZ?: number;
 };
+
+type GraphMode = "orbital" | "network";
 
 type MapEdge = {
   sourceNodeId: string;
@@ -263,6 +270,194 @@ function EdgeLayer({
         />
       ))}
     </Svg>
+  );
+}
+
+function NetworkGraph({
+  nodes,
+  edges,
+  onSelect,
+  selectedId,
+}: {
+  nodes: MapNode[];
+  edges: MapEdge[];
+  onSelect: (n: MapNode | null) => void;
+  selectedId: string | null;
+}) {
+  const { width } = useWindowDimensions();
+  const size = Math.min(width, 480);
+
+  const layout = useMemo(() => {
+    const total = nodes.length;
+    const hasStored = nodes.some(
+      (n) => typeof n.positionX === "number" && typeof n.positionY === "number",
+    );
+
+    const raw = nodes.map((n, i) => {
+      if (hasStored && typeof n.positionX === "number" && typeof n.positionY === "number") {
+        return { x: n.positionX, y: n.positionY };
+      }
+      const ang = (i / Math.max(total, 1)) * Math.PI * 2;
+      const ring = 0.5 + ((i % 3) * 0.22);
+      return { x: Math.cos(ang) * ring, y: Math.sin(ang) * ring };
+    });
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    raw.forEach((p) => {
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    });
+
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+    const pad = 46;
+    const usable = size - pad * 2;
+
+    const positions = new Map<string, { x: number; y: number }>();
+    nodes.forEach((n, i) => {
+      const p = raw[i];
+      positions.set(n.id, {
+        x: pad + ((p.x - minX) / spanX) * usable,
+        y: pad + ((p.y - minY) / spanY) * usable,
+      });
+    });
+    return positions;
+  }, [nodes, size]);
+
+  const relatedOf = (id: string): Set<string> => {
+    const ids = new Set<string>();
+    edges.forEach((e) => {
+      if (e.sourceNodeId === id) ids.add(e.targetNodeId);
+      if (e.targetNodeId === id) ids.add(e.sourceNodeId);
+    });
+    return ids;
+  };
+
+  const relatedIds = selectedId ? relatedOf(selectedId) : new Set<string>();
+
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const savedTx = useSharedValue(0);
+  const savedTy = useSharedValue(0);
+
+  const pan = Gesture.Pan()
+    .onStart(() => {
+      savedTx.value = tx.value;
+      savedTy.value = ty.value;
+    })
+    .onUpdate((e) => {
+      tx.value = savedTx.value + e.translationX;
+      ty.value = savedTy.value + e.translationY;
+    });
+
+  const pinch = Gesture.Pinch()
+    .onStart(() => {
+      savedScale.value = scale.value;
+    })
+    .onUpdate((e) => {
+      const next = savedScale.value * e.scale;
+      scale.value = Math.max(0.5, Math.min(3, next));
+    });
+
+  const composed = Gesture.Simultaneous(pan, pinch);
+
+  const canvasStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: tx.value },
+      { translateY: ty.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  return (
+    <View style={[styles.graphArea, { height: size }]}>
+      <GestureDetector gesture={composed}>
+        <Animated.View style={[{ width: size, height: size }, canvasStyle]}>
+          <Svg width={size} height={size}>
+            <Defs>
+              <SvgGradient id="netbond" x1="0%" y1="0%" x2="100%" y2="0%">
+                <Stop offset="0%" stopColor="#7c9cff" stopOpacity="0.25" />
+                <Stop offset="50%" stopColor="#5ce1e6" stopOpacity="0.7" />
+                <Stop offset="100%" stopColor="#a78bfa" stopOpacity="0.25" />
+              </SvgGradient>
+            </Defs>
+
+            <G>
+              {edges.map((e, i) => {
+                const a = layout.get(e.sourceNodeId);
+                const b = layout.get(e.targetNodeId);
+                if (!a || !b) return null;
+                const active =
+                  selectedId &&
+                  (e.sourceNodeId === selectedId || e.targetNodeId === selectedId);
+                return (
+                  <Line
+                    key={`${e.sourceNodeId}-${e.targetNodeId}-${i}`}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    stroke={active ? "url(#netbond)" : "rgba(124,156,255,0.16)"}
+                    strokeWidth={active ? 1.6 : 0.8}
+                  />
+                );
+              })}
+
+              {nodes.map((n, i) => {
+                const p = layout.get(n.id);
+                if (!p) return null;
+                const color = colorFor(n, i);
+                const isFocus = selectedId === n.id;
+                const isRelated = relatedIds.has(n.id);
+                const dimmed = !!selectedId && !isFocus && !isRelated;
+                return (
+                  <Circle
+                    key={n.id}
+                    cx={p.x}
+                    cy={p.y}
+                    r={isFocus ? 9 : 6}
+                    fill={isFocus ? "#ffffff" : color}
+                    opacity={dimmed ? 0.3 : 1}
+                    stroke={color}
+                    strokeWidth={isFocus ? 3 : isRelated ? 1.5 : 0}
+                    onPress={() => onSelect(isFocus ? null : n)}
+                  />
+                );
+              })}
+            </G>
+          </Svg>
+
+          {nodes.map((n, i) => {
+            const p = layout.get(n.id);
+            if (!p) return null;
+            const isFocus = selectedId === n.id;
+            const isRelated = relatedIds.has(n.id);
+            const dimmed = !!selectedId && !isFocus && !isRelated;
+            return (
+              <Text
+                key={`lbl-${n.id}`}
+                numberOfLines={1}
+                style={[
+                  styles.netLabel,
+                  {
+                    left: p.x - 50,
+                    top: p.y + 9,
+                    opacity: dimmed ? 0.25 : isFocus ? 1 : 0.7,
+                    color: isFocus ? "#f2f4ff" : "rgba(210,215,240,0.75)",
+                  },
+                ]}
+              >
+                {n.label}
+              </Text>
+            );
+          })}
+        </Animated.View>
+      </GestureDetector>
+    </View>
   );
 }
 
@@ -569,6 +764,7 @@ export default function MapDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("nodes");
+  const [graphMode, setGraphMode] = useState<GraphMode>("orbital");
   const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
 
   const [messages, setMessages] = useState<Message[]>([]);
@@ -769,15 +965,49 @@ export default function MapDetailScreen() {
             </View>
           ) : (
             <>
-              <View style={styles.graphHint}>
-                <Text style={styles.graphHintText}>Drag to spin · tap a node to focus its bonds</Text>
+              <View style={styles.modeToggle}>
+                {(["orbital", "network"] as const).map((m) => {
+                  const active = graphMode === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => {
+                        setGraphMode(m);
+                        setSelectedNode(null);
+                      }}
+                      style={[styles.modeBtn, active && styles.modeBtnActive]}
+                    >
+                      <Text style={[styles.modeBtnText, active && styles.modeBtnTextActive]}>
+                        {m === "orbital" ? "Orbital" : "Network"}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <RadialGraph
-                nodes={nodes}
-                edges={edges}
-                selectedId={selectedNode?.id ?? null}
-                onSelect={setSelectedNode}
-              />
+
+              <View style={styles.graphHint}>
+                <Text style={styles.graphHintText}>
+                  {graphMode === "orbital"
+                    ? "Drag to spin · tap a node to focus its bonds"
+                    : "Drag to pan · pinch to zoom · tap a node"}
+                </Text>
+              </View>
+
+              {graphMode === "orbital" ? (
+                <RadialGraph
+                  nodes={nodes}
+                  edges={edges}
+                  selectedId={selectedNode?.id ?? null}
+                  onSelect={setSelectedNode}
+                />
+              ) : (
+                <NetworkGraph
+                  nodes={nodes}
+                  edges={edges}
+                  selectedId={selectedNode?.id ?? null}
+                  onSelect={setSelectedNode}
+                />
+              )}
             </>
           )}
 
@@ -1002,6 +1232,36 @@ const styles = StyleSheet.create({
     textShadowRadius: 8,
   },
   orbitLabelFocused: { color: "#f2f4ff", fontSize: 12 },
+
+  netLabel: {
+    position: "absolute",
+    width: 100,
+    textAlign: "center",
+    fontSize: 10,
+    fontWeight: "600",
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowRadius: 6,
+  },
+
+  modeToggle: {
+    flexDirection: "row",
+    alignSelf: "center",
+    marginBottom: 4,
+    padding: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: BORDER,
+    backgroundColor: CARD,
+    gap: 3,
+  },
+  modeBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 9,
+  },
+  modeBtnActive: { backgroundColor: "rgba(167,139,250,0.18)" },
+  modeBtnText: { color: MUTED, fontSize: 12, fontWeight: "600" },
+  modeBtnTextActive: { color: "#f4f0ff" },
 
   sheet: {
     position: "absolute",
