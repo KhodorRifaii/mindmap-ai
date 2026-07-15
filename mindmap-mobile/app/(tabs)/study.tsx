@@ -285,7 +285,7 @@ export default function StudyScreen() {
   const [screen, setScreen] = useState<Screen>("pick");
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [results, setResults] = useState
+  const [results, setResults] = useState<
     { flashcardId: string; isCorrect: boolean }[]
   >([]);
 
