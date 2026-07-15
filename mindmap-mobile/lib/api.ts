@@ -106,6 +106,50 @@ export const saveSession = (payload: any) =>
     body: JSON.stringify(payload),
   });
 
+export type AnalyticsOverview = {
+  totalMaps: number;
+  totalNodes: number;
+  totalFlashcards: number;
+  totalSessions: number;
+  weekAvg: number;
+  weekSessions: number;
+};
+
+export type DailyActivity = {
+  date: string;
+  sessions: number;
+  avgScore: number;
+};
+
+export type MapMastery = {
+  id: string;
+  title: string;
+  nodes: number;
+  flashcards: number;
+  sessions: number;
+  mastery: number;
+  trend: number;
+  lastStudied: string | null;
+};
+
+export type RecentSession = {
+  id: string;
+  mapTitle: string;
+  score: number;
+  total: number;
+  pct: number;
+  completedAt: string;
+};
+
+export type AnalyticsResponse = {
+  overview: AnalyticsOverview;
+  dailyActivity: DailyActivity[];
+  mapMastery: MapMastery[];
+  recentSessions: RecentSession[];
+};
+
+export const getAnalytics = () => apiFetch<AnalyticsResponse>("/api/analytics");
+
 export async function streamChat(payload: {
   messages: { role: string; content: string }[];
   mapTitle: string;
