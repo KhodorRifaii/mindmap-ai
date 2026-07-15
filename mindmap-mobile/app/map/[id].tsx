@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -8,10 +8,18 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, router, Stack } from "expo-router";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Svg, {
+  Line,
+  Defs,
+  LinearGradient as SvgGradient,
+  Stop,
+} from "react-native-svg";
 import {
   Sparkles,
   ArrowLeft,
@@ -19,18 +27,25 @@ import {
   BookOpen,
   AlertCircle,
   RotateCw,
+  Link2,
+  X,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useDerivedValue,
+  useAnimatedProps,
   withSpring,
   withTiming,
   withRepeat,
   withDelay,
   withSequence,
+  cancelAnimation,
+  runOnJS,
   Easing,
   FadeIn,
   FadeInDown,
+  SlideInDown,
   SharedValue,
 } from "react-native-reanimated";
 
@@ -45,6 +60,19 @@ const FAINT = "rgba(196,181,253,0.26)";
 const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
 
+const NODE_COLORS = [
+  "#7c9cff",
+  "#5ce1e6",
+  "#4ade80",
+  "#fcd34d",
+  "#fb7185",
+  "#60a5fa",
+  "#f0abfc",
+  "#a78bfa",
+];
+
+const AnimatedLine = Animated.createAnimatedComponent(Line);
+
 interface Message {
   role: "user" | "assistant";
   content: string;
@@ -55,27 +83,401 @@ type MapNode = {
   label: string;
   summary?: string;
   aiGenerated?: boolean;
+  color?: string;
+};
+
+type MapEdge = {
+  sourceNodeId: string;
+  targetNodeId: string;
 };
 
 type MapData = {
   id: string;
   title: string;
   nodes?: MapNode[];
+  edges?: MapEdge[];
 };
 
-type Tab = "nodes" | "chat";
+type Tab = "nodes" | "graph" | "chat";
 
-function TypingDots() {
-  const t = useSharedValue(0);
+function colorFor(node: MapNode, index: number) {
+  return node.color || NODE_COLORS[index % NODE_COLORS.length];
+}
 
-  useEffect(() => {
-    t.value = withRepeat(
-      withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }),
+function OrbitNode({
+  node,
+  index,
+  total,
+  rotation,
+  radius,
+  center,
+  focused,
+  related,
+  dimmed,
+  onSelect,
+}: {
+  node: MapNode;
+  index: number;
+  total: number;
+  rotation: SharedValue<number>;
+  radius: number;
+  center: number;
+  focused: boolean;
+  related: boolean;
+  dimmed: boolean;
+  onSelect: () => void;
+}) {
+  const color = colorFor(node, index);
+
+  const pos = useDerivedValue(() => {
+    const angle = ((index / total) * 360 + rotation.value) % 360;
+    const rad = (angle * Math.PI) / 180;
+    return {
+      x: center + radius * Math.cos(rad),
+      y: center + radius * Math.sin(rad),
+      depth: (1 + Math.sin(rad)) / 2,
+    };
+  });
+
+  const dotStyle = useAnimatedStyle(() => {
+    const depth = pos.value.depth;
+    const scale = focused ? 1.4 : 0.82 + 0.18 * depth;
+    return {
+      left: pos.value.x - 20,
+      top: pos.value.y - 20,
+      opacity: focused ? 1 : dimmed ? 0.28 : Math.max(0.4, 0.4 + 0.6 * depth),
+      transform: [{ scale }],
+      zIndex: focused ? 999 : Math.round(100 + 50 * pos.value.depth),
+    };
+  });
+
+  const labelStyle = useAnimatedStyle(() => ({
+    left: pos.value.x - 70,
+    top: pos.value.y + 24,
+    opacity: focused ? 1 : dimmed ? 0.35 : Math.max(0.5, pos.value.depth),
+  }));
+
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[styles.orbitLabelWrap, labelStyle]}>
+        <Text style={[styles.orbitLabel, focused && styles.orbitLabelFocused]} numberOfLines={1}>
+          {node.label}
+        </Text>
+      </Animated.View>
+
+      <Animated.View style={[styles.orbitDotWrap, dotStyle]}>
+        <Pressable onPress={onSelect} hitSlop={12}>
+          <View
+            style={[
+              styles.orbitGlow,
+              { backgroundColor: `${color}33`, opacity: focused || related ? 1 : 0.5 },
+            ]}
+          />
+          <View
+            style={[
+              styles.orbitDot,
+              {
+                backgroundColor: focused ? "#fff" : color,
+                borderColor: focused ? "#fff" : `${color}${related ? "" : "66"}`,
+                shadowColor: color,
+                shadowOpacity: focused || related ? 0.9 : 0.3,
+              },
+            ]}
+          />
+        </Pressable>
+      </Animated.View>
+    </>
+  );
+}
+
+function EdgeLine({
+  aIdx,
+  bIdx,
+  rotation,
+  radius,
+  center,
+  total,
+}: {
+  aIdx: number;
+  bIdx: number;
+  rotation: SharedValue<number>;
+  radius: number;
+  center: number;
+  total: number;
+}) {
+  const props = useAnimatedProps(() => {
+    const angA = (((aIdx / total) * 360 + rotation.value) % 360) * (Math.PI / 180);
+    const angB = (((bIdx / total) * 360 + rotation.value) % 360) * (Math.PI / 180);
+    return {
+      x1: center + radius * Math.cos(angA),
+      y1: center + radius * Math.sin(angA),
+      x2: center + radius * Math.cos(angB),
+      y2: center + radius * Math.sin(angB),
+    };
+  });
+
+  return (
+    <AnimatedLine
+      animatedProps={props}
+      stroke="url(#bond)"
+      strokeWidth={1.4}
+      strokeDasharray="3 5"
+      opacity={0.7}
+    />
+  );
+}
+
+function EdgeLayer({
+  activeEdges,
+  rotation,
+  radius,
+  center,
+  size,
+  total,
+}: {
+  activeEdges: { key: string; aIdx: number; bIdx: number }[];
+  rotation: SharedValue<number>;
+  radius: number;
+  center: number;
+  size: number;
+  total: number;
+}) {
+  return (
+    <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <SvgGradient id="bond" x1="0%" y1="0%" x2="100%" y2="0%">
+          <Stop offset="0%" stopColor="#7c9cff" stopOpacity="0.15" />
+          <Stop offset="50%" stopColor="#5ce1e6" stopOpacity="0.9" />
+          <Stop offset="100%" stopColor="#7c9cff" stopOpacity="0.15" />
+        </SvgGradient>
+      </Defs>
+      {activeEdges.map((edge) => (
+        <EdgeLine
+          key={edge.key}
+          aIdx={edge.aIdx}
+          bIdx={edge.bIdx}
+          rotation={rotation}
+          radius={radius}
+          center={center}
+          total={total}
+        />
+      ))}
+    </Svg>
+  );
+}
+
+function RadialGraph({
+  nodes,
+  edges,
+  onSelect,
+  selectedId,
+}: {
+  nodes: MapNode[];
+  edges: MapEdge[];
+  onSelect: (n: MapNode | null) => void;
+  selectedId: string | null;
+}) {
+  const { width } = useWindowDimensions();
+  const size = width;
+  const center = size / 2;
+  const radius = Math.min(size, 420) * 0.34;
+
+  const rotation = useSharedValue(0);
+  const spinStart = useSharedValue(0);
+
+  const startAuto = () => {
+    rotation.value = withRepeat(
+      withTiming(rotation.value + 360, { duration: 60000, easing: Easing.linear }),
       -1,
       false,
     );
+  };
+
+  useEffect(() => {
+    startAuto();
+    return () => cancelAnimation(rotation);
   }, []);
 
+  const resumeAuto = () => {
+    if (selectedId) return;
+    startAuto();
+  };
+
+  const pan = Gesture.Pan()
+    .onStart(() => {
+      cancelAnimation(rotation);
+      spinStart.value = rotation.value;
+    })
+    .onUpdate((e) => {
+      rotation.value = spinStart.value + e.translationX * 0.4;
+    })
+    .onEnd(() => {
+      runOnJS(resumeAuto)();
+    });
+
+  const relatedOf = (id: string): string[] => {
+    const ids = new Set<string>();
+    edges.forEach((e) => {
+      if (e.sourceNodeId === id) ids.add(e.targetNodeId);
+      if (e.targetNodeId === id) ids.add(e.sourceNodeId);
+    });
+    return [...ids];
+  };
+
+  const focus = selectedId;
+  const relatedIds = focus ? relatedOf(focus) : [];
+
+  const activeEdges = useMemo(() => {
+    if (!focus) return [];
+    const focusIdx = nodes.findIndex((n) => n.id === focus);
+    if (focusIdx < 0) return [];
+    return relatedIds
+      .map((rid) => {
+        const ri = nodes.findIndex((n) => n.id === rid);
+        if (ri < 0) return null;
+        return { key: `${focus}-${rid}`, aIdx: focusIdx, bIdx: ri };
+      })
+      .filter(Boolean) as { key: string; aIdx: number; bIdx: number }[];
+  }, [focus, JSON.stringify(relatedIds), nodes]);
+
+  const total = nodes.length;
+
+  const handleSelect = (node: MapNode) => {
+    if (selectedId === node.id) {
+      onSelect(null);
+      startAuto();
+    } else {
+      onSelect(node);
+      cancelAnimation(rotation);
+    }
+  };
+
+  const centerColor = focus ? nodes.find((n) => n.id === focus)?.color || VIOLET : VIOLET;
+
+  return (
+    <GestureDetector gesture={pan}>
+      <View style={[styles.graphArea, { height: size }]}>
+        <EdgeLayer
+          activeEdges={activeEdges}
+          rotation={rotation}
+          radius={radius}
+          center={center}
+          size={size}
+          total={total}
+        />
+
+        <View style={[styles.core, { left: center - 23, top: center - 23 }]}>
+          <View style={[styles.coreGlow, { backgroundColor: `${centerColor}55`, shadowColor: centerColor }]} />
+          <LinearGradient
+            colors={["#ffffff", centerColor, "#1b2140"]}
+            start={{ x: 0.35, y: 0.3 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.coreBall}
+          />
+        </View>
+
+        {nodes.map((node, i) => {
+          const isFocus = selectedId === node.id;
+          const isRelated = relatedIds.includes(node.id);
+          const dimmed = !!selectedId && !isFocus && !isRelated;
+          return (
+            <OrbitNode
+              key={node.id}
+              node={node}
+              index={i}
+              total={total}
+              rotation={rotation}
+              radius={radius}
+              center={center}
+              focused={isFocus}
+              related={isRelated}
+              dimmed={dimmed}
+              onSelect={() => handleSelect(node)}
+            />
+          );
+        })}
+      </View>
+    </GestureDetector>
+  );
+}
+
+function NodeSheet({
+  node,
+  index,
+  related,
+  onClose,
+  onPickRelated,
+  bottomInset,
+}: {
+  node: MapNode;
+  index: number;
+  related: MapNode[];
+  onClose: () => void;
+  onPickRelated: (n: MapNode) => void;
+  bottomInset: number;
+}) {
+  const color = colorFor(node, index);
+
+  return (
+    <Animated.View
+      entering={SlideInDown.duration(320).easing(Easing.out(Easing.cubic))}
+      style={[styles.sheet, { paddingBottom: bottomInset + 20 }]}
+    >
+      <View style={[styles.sheetAccent, { backgroundColor: color }]} />
+      <LinearGradient
+        colors={[`${color}14`, "transparent"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <View style={styles.sheetHead}>
+        {node.aiGenerated ? (
+          <View style={[styles.aiBadge, { borderColor: `${color}44`, backgroundColor: `${color}1f` }]}>
+            <Sparkles size={11} color={color} strokeWidth={2} />
+            <Text style={[styles.aiBadgeText, { color }]}>AI generated</Text>
+          </View>
+        ) : (
+          <View />
+        )}
+        <Pressable onPress={onClose} hitSlop={10} style={styles.sheetClose}>
+          <X size={16} color={FAINT} strokeWidth={2.2} />
+        </Pressable>
+      </View>
+
+      <Text style={styles.sheetTitle}>{node.label}</Text>
+      <Text style={styles.sheetSummary}>{node.summary || "No summary yet."}</Text>
+
+      {related.length > 0 ? (
+        <View style={styles.bonds}>
+          <View style={styles.bondsHead}>
+            <Link2 size={11} color={MUTED} strokeWidth={2} />
+            <Text style={styles.bondsTitle}>BONDS · {related.length}</Text>
+          </View>
+          <View style={styles.bondsWrap}>
+            {related.map((rel, ri) => {
+              const rc = colorFor(rel, ri);
+              return (
+                <Pressable key={rel.id} onPress={() => onPickRelated(rel)} style={styles.bondChip}>
+                  <View style={[styles.bondDot, { backgroundColor: rc }]} />
+                  <Text style={styles.bondText} numberOfLines={1}>
+                    {rel.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+function TypingDots() {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, false);
+  }, []);
   return (
     <View style={styles.typing}>
       {[0, 1, 2].map((i) => (
@@ -89,18 +491,13 @@ function TypingDot({ phase, t }: { phase: number; t: SharedValue<number> }) {
   const style = useAnimatedStyle(() => {
     const shifted = (t.value + phase * 0.22) % 1;
     const wave = Math.sin(shifted * Math.PI);
-    return {
-      opacity: 0.35 + wave * 0.55,
-      transform: [{ translateY: -wave * 3 }],
-    };
+    return { opacity: 0.35 + wave * 0.55, transform: [{ translateY: -wave * 3 }] };
   });
-
   return <Animated.View style={[styles.typingDot, style]} />;
 }
 
 function NodeCard({ node, index }: { node: MapNode; index: number }) {
   const accent = index % 2 ? CYAN : VIOLET;
-
   return (
     <Animated.View
       entering={FadeInDown.delay(Math.min(index, 8) * 55).duration(500)}
@@ -112,7 +509,6 @@ function NodeCard({ node, index }: { node: MapNode; index: number }) {
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
-
       <View style={styles.nodeHead}>
         <View style={[styles.nodeDot, { backgroundColor: accent, shadowColor: accent }]} />
         <Text style={styles.nodeLabel} numberOfLines={2}>
@@ -124,10 +520,7 @@ function NodeCard({ node, index }: { node: MapNode; index: number }) {
           </View>
         ) : null}
       </View>
-
-      {node.summary ? (
-        <Text style={styles.nodeSummary}>{node.summary}</Text>
-      ) : null}
+      {node.summary ? <Text style={styles.nodeSummary}>{node.summary}</Text> : null}
     </Animated.View>
   );
 }
@@ -135,29 +528,15 @@ function NodeCard({ node, index }: { node: MapNode; index: number }) {
 function LoadingView() {
   const orbit = useSharedValue(0);
   const breathe = useSharedValue(0);
-
   useEffect(() => {
-    orbit.value = withRepeat(
-      withTiming(1, { duration: 3200, easing: Easing.linear }),
-      -1,
-      false,
-    );
-    breathe.value = withRepeat(
-      withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }),
-      -1,
-      true,
-    );
+    orbit.value = withRepeat(withTiming(1, { duration: 3200, easing: Easing.linear }), -1, false);
+    breathe.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.quad) }), -1, true);
   }, []);
-
   const coreStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 0.9 + breathe.value * 0.2 }],
     opacity: 0.7 + breathe.value * 0.3,
   }));
-
-  const ringStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${orbit.value * 360}deg` }],
-  }));
-
+  const ringStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${orbit.value * 360}deg` }] }));
   return (
     <View style={styles.root}>
       <AuthBackdrop tint="violet" />
@@ -182,38 +561,6 @@ function LoadingView() {
   );
 }
 
-function SkeletonNode({ index }: { index: number }) {
-  const shimmer = useSharedValue(0);
-
-  useEffect(() => {
-    shimmer.value = withDelay(
-      index * 110,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 820, easing: Easing.inOut(Easing.quad) }),
-          withTiming(0, { duration: 820, easing: Easing.inOut(Easing.quad) }),
-        ),
-        -1,
-        false,
-      ),
-    );
-  }, []);
-
-  const style = useAnimatedStyle(() => ({
-    opacity: 0.3 + shimmer.value * 0.35,
-  }));
-
-  return (
-    <Animated.View style={[styles.skeleton, style]}>
-      <View style={styles.skelDot} />
-      <View style={styles.flex}>
-        <View style={styles.skelLineA} />
-        <View style={styles.skelLineB} />
-      </View>
-    </Animated.View>
-  );
-}
-
 export default function MapDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -222,6 +569,7 @@ export default function MapDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("nodes");
+  const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -237,9 +585,7 @@ export default function MapDetailScreen() {
       const d = await getMap(id);
       setMap(d?.map ?? null);
     } catch (e) {
-      setLoadError(
-        e instanceof Error ? e.message : "Couldn't load this map.",
-      );
+      setLoadError(e instanceof Error ? e.message : "Couldn't load this map.");
     } finally {
       setLoading(false);
     }
@@ -261,7 +607,6 @@ export default function MapDetailScreen() {
     let text = "";
     const nodeLabels = (map?.nodes ?? []).map((n) => n.label);
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
-
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
 
     try {
@@ -293,10 +638,7 @@ export default function MapDetailScreen() {
     }
   };
 
-  const sendAnim = useAnimatedStyle(() => ({
-    transform: [{ scale: sendScale.value }],
-  }));
-
+  const sendAnim = useAnimatedStyle(() => ({ transform: [{ scale: sendScale.value }] }));
   const canSend = !!input.trim() && !chatLoading;
 
   if (loading) {
@@ -309,6 +651,19 @@ export default function MapDetailScreen() {
   }
 
   const nodes = map?.nodes ?? [];
+  const edges = map?.edges ?? [];
+
+  const relatedNodes = (() => {
+    if (!selectedNode) return [];
+    const ids = new Set<string>();
+    edges.forEach((e) => {
+      if (e.sourceNodeId === selectedNode.id) ids.add(e.targetNodeId);
+      if (e.targetNodeId === selectedNode.id) ids.add(e.sourceNodeId);
+    });
+    return nodes.filter((n) => ids.has(n.id));
+  })();
+
+  const selectedIndex = selectedNode ? nodes.findIndex((n) => n.id === selectedNode.id) : -1;
 
   return (
     <View style={styles.root}>
@@ -319,25 +674,27 @@ export default function MapDetailScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.iconBtn}>
           <ArrowLeft size={20} color={FAINT} strokeWidth={2.2} />
         </Pressable>
-
         <Text style={styles.title} numberOfLines={1}>
           {map?.title ?? "Untitled map"}
         </Text>
-
-        <Pressable
-          onPress={() => router.push(`/(tabs)/study`)}
-          hitSlop={10}
-          style={styles.studyBtn}
-        >
+        <Pressable onPress={() => router.push(`/(tabs)/study`)} hitSlop={10} style={styles.studyBtn}>
           <BookOpen size={16} color={VIOLET} strokeWidth={2} />
         </Pressable>
       </View>
 
       <View style={styles.tabBar}>
-        {(["nodes", "chat"] as const).map((t) => {
+        {(["nodes", "graph", "chat"] as const).map((t) => {
           const active = tab === t;
+          const label = t === "nodes" ? "Concepts" : t === "graph" ? "Graph" : "AI Tutor";
           return (
-            <Pressable key={t} onPress={() => setTab(t)} style={styles.tabWrap}>
+            <Pressable
+              key={t}
+              onPress={() => {
+                setTab(t);
+                if (t !== "graph") setSelectedNode(null);
+              }}
+              style={styles.tabWrap}
+            >
               <View style={[styles.tab, active && styles.tabActive]}>
                 {active ? (
                   <LinearGradient
@@ -347,9 +704,7 @@ export default function MapDetailScreen() {
                     style={StyleSheet.absoluteFill}
                   />
                 ) : null}
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {t === "nodes" ? "Concepts" : "AI Tutor"}
-                </Text>
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
               </View>
             </Pressable>
           );
@@ -371,30 +726,13 @@ export default function MapDetailScreen() {
 
       {tab === "nodes" ? (
         <ScrollView
-          contentContainerStyle={[
-            styles.nodesScroll,
-            { paddingBottom: insets.bottom + 32 },
-          ]}
+          contentContainerStyle={[styles.nodesScroll, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {loading ? (
-            <View>
-              <SkeletonNode index={0} />
-              <SkeletonNode index={1} />
-              <SkeletonNode index={2} />
-            </View>
-          ) : null}
-
-          {!loadError &&
-            nodes.map((node, i) => (
-              <NodeCard key={node.id} node={node} index={i} />
-            ))}
+          {!loadError && nodes.map((node, i) => <NodeCard key={node.id} node={node} index={i} />)}
 
           {!loadError && nodes.length === 0 ? (
-            <Animated.View
-              entering={FadeIn.delay(120).duration(500)}
-              style={styles.empty}
-            >
+            <Animated.View entering={FadeIn.delay(120).duration(500)} style={styles.empty}>
               <View style={styles.emptyIcon}>
                 <LinearGradient
                   colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
@@ -406,13 +744,57 @@ export default function MapDetailScreen() {
               </View>
               <Text style={styles.emptyTitle}>No concepts yet</Text>
               <Text style={styles.emptyBody}>
-                Add nodes to this map on the web app, then they&apos;ll show up
-                here to review.
+                Add nodes to this map on the web app, then they&apos;ll show up here to review.
               </Text>
             </Animated.View>
           ) : null}
         </ScrollView>
-      ) : (
+      ) : null}
+
+      {tab === "graph" ? (
+        <View style={styles.flex}>
+          {nodes.length === 0 ? (
+            <View style={styles.centered}>
+              <View style={styles.emptyIcon}>
+                <LinearGradient
+                  colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Sparkles size={22} color={VIOLET} strokeWidth={1.6} />
+              </View>
+              <Text style={styles.emptyTitle}>Nothing to map yet</Text>
+              <Text style={styles.emptyBody}>Add concepts to see them orbit here.</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.graphHint}>
+                <Text style={styles.graphHintText}>Drag to spin · tap a node to focus its bonds</Text>
+              </View>
+              <RadialGraph
+                nodes={nodes}
+                edges={edges}
+                selectedId={selectedNode?.id ?? null}
+                onSelect={setSelectedNode}
+              />
+            </>
+          )}
+
+          {selectedNode ? (
+            <NodeSheet
+              node={selectedNode}
+              index={selectedIndex}
+              related={relatedNodes}
+              onClose={() => setSelectedNode(null)}
+              onPickRelated={(n) => setSelectedNode(n)}
+              bottomInset={insets.bottom}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {tab === "chat" ? (
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -425,10 +807,7 @@ export default function MapDetailScreen() {
             keyboardShouldPersistTaps="handled"
           >
             {messages.length === 0 ? (
-              <Animated.View
-                entering={FadeIn.delay(80).duration(500)}
-                style={styles.chatEmpty}
-              >
+              <Animated.View entering={FadeIn.delay(80).duration(500)} style={styles.chatEmpty}>
                 <View style={styles.emptyIcon}>
                   <LinearGradient
                     colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
@@ -440,8 +819,8 @@ export default function MapDetailScreen() {
                 </View>
                 <Text style={styles.emptyTitle}>Ask your tutor</Text>
                 <Text style={styles.emptyBody}>
-                  Ask anything about {map?.title ?? "this map"} — its concepts,
-                  connections, or where to go deeper.
+                  Ask anything about {map?.title ?? "this map"} — its concepts, connections, or where to
+                  go deeper.
                 </Text>
               </Animated.View>
             ) : null}
@@ -450,7 +829,6 @@ export default function MapDetailScreen() {
               const isUser = msg.role === "user";
               const isLast = i === messages.length - 1;
               const streaming = !isUser && isLast && chatLoading && !msg.content;
-
               return (
                 <Animated.View
                   key={i}
@@ -469,11 +847,7 @@ export default function MapDetailScreen() {
                     </View>
                   ) : (
                     <View style={styles.aiBubble}>
-                      {streaming ? (
-                        <TypingDots />
-                      ) : (
-                        <Text style={styles.aiText}>{msg.content}</Text>
-                      )}
+                      {streaming ? <TypingDots /> : <Text style={styles.aiText}>{msg.content}</Text>}
                     </View>
                   )}
                 </Animated.View>
@@ -481,12 +855,7 @@ export default function MapDetailScreen() {
             })}
           </ScrollView>
 
-          <View
-            style={[
-              styles.composer,
-              { paddingBottom: insets.bottom + 12 },
-            ]}
-          >
+          <View style={[styles.composer, { paddingBottom: insets.bottom + 12 }]}>
             <View style={styles.inputWrap}>
               <TextInput
                 value={input}
@@ -497,7 +866,6 @@ export default function MapDetailScreen() {
                 style={styles.input}
               />
             </View>
-
             <Pressable
               onPress={send}
               disabled={!canSend}
@@ -520,7 +888,7 @@ export default function MapDetailScreen() {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -528,23 +896,11 @@ export default function MapDetailScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: BG },
   flex: { flex: 1 },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28 },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-  },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
   iconBtn: { padding: 2 },
-  title: {
-    flex: 1,
-    color: "#f4f0ff",
-    fontSize: 18,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-  },
+  title: { flex: 1, color: "#f4f0ff", fontSize: 18, fontWeight: "700", letterSpacing: -0.4 },
   studyBtn: {
     width: 34,
     height: 34,
@@ -556,12 +912,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(167,139,250,0.1)",
   },
 
-  tabBar: {
-    flexDirection: "row",
-    gap: 8,
-    paddingHorizontal: 20,
-    marginBottom: 18,
-  },
+  tabBar: { flexDirection: "row", gap: 8, paddingHorizontal: 20, marginBottom: 18 },
   tabWrap: { flex: 1 },
   tab: {
     paddingVertical: 10,
@@ -590,12 +941,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   errorTitle: { color: "#fca5a5", fontSize: 13, fontWeight: "600" },
-  errorBody: {
-    color: "rgba(252,165,165,0.75)",
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 2,
-  },
+  errorBody: { color: "rgba(252,165,165,0.75)", fontSize: 12, lineHeight: 17, marginTop: 2 },
   retry: { padding: 4 },
 
   nodesScroll: { paddingHorizontal: 20 },
@@ -617,73 +963,117 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     shadowOffset: { width: 0, height: 0 },
   },
-  nodeLabel: {
-    flex: 1,
-    color: "#fff",
-    fontSize: 14.5,
-    fontWeight: "600",
-    lineHeight: 20,
-  },
-  aiBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  nodeSummary: {
-    color: MUTED,
-    fontSize: 12.5,
-    lineHeight: 19,
-    marginTop: 8,
-    paddingLeft: 17,
-  },
+  nodeLabel: { flex: 1, color: "#fff", fontSize: 14.5, fontWeight: "600", lineHeight: 20 },
+  nodeSummary: { color: MUTED, fontSize: 12.5, lineHeight: 19, marginTop: 8, paddingLeft: 17 },
 
-  skeleton: {
+  graphArea: { width: "100%", position: "relative" },
+  graphHint: { alignItems: "center", paddingVertical: 6 },
+  graphHintText: { color: FAINT, fontSize: 11.5 },
+
+  core: { position: "absolute", width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  coreGlow: {
+    position: "absolute",
+    width: 84,
+    height: 84,
+    borderRadius: 999,
+    shadowOpacity: 0.7,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  coreBall: { width: 46, height: 46, borderRadius: 999 },
+
+  orbitDotWrap: { position: "absolute", width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  orbitGlow: { position: "absolute", width: 60, height: 60, borderRadius: 999 },
+  orbitDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  orbitLabelWrap: { position: "absolute", width: 140, alignItems: "center" },
+  orbitLabel: {
+    color: "rgba(210,215,240,0.7)",
+    fontSize: 11,
+    fontWeight: "600",
+    textAlign: "center",
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowRadius: 8,
+  },
+  orbitLabelFocused: { color: "#f2f4ff", fontSize: 12 },
+
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(12,11,20,0.97)",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: "rgba(124,156,255,0.22)",
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    overflow: "hidden",
+  },
+  sheetAccent: { position: "absolute", top: 0, left: 0, right: 0, height: 2 },
+  sheetHead: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: CARD,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: BORDER,
-    padding: 15,
-    marginBottom: 10,
+    justifyContent: "space-between",
+    marginBottom: 12,
+    minHeight: 24,
   },
-  skelDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "rgba(255,255,255,0.1)",
-  },
-  skelLineA: {
-    height: 11,
-    width: "62%",
-    borderRadius: 6,
-    backgroundColor: "rgba(255,255,255,0.06)",
-  },
-  skelLineB: {
-    height: 9,
-    width: "40%",
-    borderRadius: 6,
-    backgroundColor: "rgba(255,255,255,0.04)",
-    marginTop: 8,
-  },
-
-  genWrap: {
-    width: 96,
-    height: 96,
+  sheetClose: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.04)",
+    borderWidth: 1,
+    borderColor: BORDER,
   },
+  aiBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderWidth: 1,
+  },
+  aiBadgeText: { fontSize: 10, fontWeight: "600" },
+  sheetTitle: { color: "#f2f4ff", fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
+  sheetSummary: { color: "rgba(210,215,240,0.72)", fontSize: 13.5, lineHeight: 21, marginTop: 10 },
+
+  bonds: { marginTop: 18, paddingTop: 16, borderTopWidth: 1, borderTopColor: "rgba(124,156,255,0.12)" },
+  bondsHead: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
+  bondsTitle: { color: MUTED, fontSize: 10, fontWeight: "700", letterSpacing: 1.4 },
+  bondsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  bondChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    backgroundColor: "rgba(255,255,255,0.03)",
+    borderWidth: 1,
+    borderColor: "rgba(124,156,255,0.14)",
+    maxWidth: "100%",
+  },
+  bondDot: { width: 6, height: 6, borderRadius: 3 },
+  bondText: { color: "rgba(210,215,240,0.85)", fontSize: 11.5, fontWeight: "500", flexShrink: 1 },
+
+  genWrap: { width: 96, height: 96, alignItems: "center", justifyContent: "center" },
   genRing: { position: "absolute", width: 96, height: 96 },
   genSat: { position: "absolute", width: 8, height: 8, borderRadius: 999 },
   genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
 
   chatScroll: { paddingHorizontal: 20, paddingBottom: 20, gap: 10, flexGrow: 1 },
   chatEmpty: { alignItems: "center", marginTop: 48, paddingHorizontal: 16 },
-
   bubbleRow: { width: "100%" },
   rowRight: { alignItems: "flex-end" },
   rowLeft: { alignItems: "flex-start" },
@@ -707,14 +1097,8 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
   },
   aiText: { color: "#f4f0ff", fontSize: 14, lineHeight: 21 },
-
   typing: { flexDirection: "row", gap: 5, paddingVertical: 4 },
-  typingDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: VIOLET,
-  },
+  typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: VIOLET },
 
   composer: {
     flexDirection: "row",
@@ -726,21 +1110,8 @@ const styles = StyleSheet.create({
     borderTopColor: BORDER,
     backgroundColor: "rgba(8,8,12,0.9)",
   },
-  inputWrap: {
-    flex: 1,
-    backgroundColor: CARD,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-  input: {
-    color: "#fff",
-    fontSize: 14,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    maxHeight: 110,
-    lineHeight: 20,
-  },
+  inputWrap: { flex: 1, backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER },
+  input: { color: "#fff", fontSize: 14, paddingHorizontal: 15, paddingVertical: 12, maxHeight: 110, lineHeight: 20 },
   sendBtn: {
     width: 42,
     height: 42,
@@ -763,17 +1134,6 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     overflow: "hidden",
   },
-  emptyTitle: {
-    color: "#f4f0ff",
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  emptyBody: {
-    color: MUTED,
-    fontSize: 13,
-    textAlign: "center",
-    lineHeight: 20,
-    maxWidth: 280,
-  },
+  emptyTitle: { color: "#f4f0ff", fontSize: 16, fontWeight: "700", marginBottom: 6 },
+  emptyBody: { color: MUTED, fontSize: 13, textAlign: "center", lineHeight: 20, maxWidth: 280 },
 });
