@@ -11,18 +11,27 @@ import type { Flashcard } from "@/types/map";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
+function makeRng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
 function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     let w = el.clientWidth || 1;
     let h = el.clientHeight || 1;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 1000);
-    camera.position.z = 40;
+    scene.fog = new THREE.FogExp2(0x050409, 0.03);
+    const camera = new THREE.PerspectiveCamera(60, w / h, 0.1, 500);
+    camera.position.set(4, 0, 18);
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -32,51 +41,145 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     }
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setClearColor(0x040308, 0);
     el.appendChild(renderer.domElement);
 
-    const COUNT = 95;
-    const positions = new Float32Array(COUNT * 3);
-    let seed = 13;
-    const rng = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-    for (let i = 0; i < COUNT; i++) {
-      positions[i * 3]     = (rng() - 0.5) * 90;
-      positions[i * 3 + 1] = (rng() - 0.5) * 60;
-      positions[i * 3 + 2] = (rng() - 0.5) * 40;
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.55, transparent: true, opacity: 0.8 });
-    const points = new THREE.Points(geo, mat);
-    scene.add(points);
+    const rand = makeRng(67);
+    const N = 50;
+    const nPos: THREE.Vector3[] = [];
+    const nPh: number[] = [];
+    const nBase: number[] = [];
+    const nMats: THREE.MeshBasicMaterial[] = [];
+    const nMeshes: THREE.Mesh[] = [];
+    const sGeo = new THREE.SphereGeometry(0.08, 12, 12);
 
-    const linePos: number[] = [];
-    for (let i = 0; i < COUNT; i++) {
-      for (let j = i + 1; j < COUNT; j++) {
-        const dx = positions[i*3]-positions[j*3], dy = positions[i*3+1]-positions[j*3+1], dz = positions[i*3+2]-positions[j*3+2];
-        if (Math.sqrt(dx*dx+dy*dy+dz*dz) < 14) {
-          linePos.push(positions[i*3],positions[i*3+1],positions[i*3+2], positions[j*3],positions[j*3+1],positions[j*3+2]);
+    for (let i = 0; i < N; i++) {
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(2 * rand() - 1);
+      const r = 3 + Math.pow(rand(), 0.78) * 10;
+      const p = new THREE.Vector3(
+        r * Math.sin(phi) * Math.cos(theta),
+        r * Math.sin(phi) * Math.sin(theta),
+        r * Math.cos(phi),
+      );
+      nPos.push(p);
+      nPh.push(rand() * Math.PI * 2);
+      const hue = 0.74 - (r / 13) * 0.22;
+      const col = new THREE.Color().setHSL(hue, 0.82, 0.65);
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 });
+      nMats.push(mat);
+      const sc = 0.55 + rand() * 0.85;
+      nBase.push(sc);
+      const m = new THREE.Mesh(sGeo, mat);
+      m.position.copy(p);
+      m.scale.setScalar(sc);
+      scene.add(m);
+      nMeshes.push(m);
+    }
+
+    const glowTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext("2d")!;
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(196,181,253,1)");
+      gr.addColorStop(0.3, "rgba(124,58,237,.4)");
+      gr.addColorStop(1, "rgba(34,211,238,0)");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })();
+    nPos.forEach((p, i) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending }));
+      s.position.copy(p);
+      const sc = (0.8 + rand() * 0.9) * nBase[i];
+      s.scale.set(sc, sc, 1);
+      scene.add(s);
+    });
+
+    type Edge = { a: number; b: number };
+    const edges: Edge[] = [];
+    const ePts: number[] = [];
+    for (let i = 0; i < N; i++)
+      for (let j = i + 1; j < N; j++)
+        if (nPos[i].distanceTo(nPos[j]) < 5.2) {
+          edges.push({ a: i, b: j });
+          ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
         }
-      }
-    }
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(linePos), 3));
-    const lineMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.18 });
-    const lines = new THREE.LineSegments(lineGeo, lineMat);
-    scene.add(lines);
+    const eGeo = new THREE.BufferGeometry();
+    eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
+    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.12 });
+    scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    let raf = 0, t = 0;
+    const pulseCount = reduce ? 0 : Math.min(9, edges.length);
+    const pulseGeo = new THREE.BufferGeometry();
+    const pulsePos = new Float32Array(pulseCount * 3);
+    pulseGeo.setAttribute("position", new THREE.BufferAttribute(pulsePos, 3));
+    const pulses = Array.from({ length: pulseCount }, () => ({
+      e: (rand() * edges.length) | 0,
+      t: rand(),
+      spd: 0.13 + rand() * 0.3,
+    }));
+    const pulseMat = new THREE.PointsMaterial({ map: glowTex, color: 0xc4b5fd, size: 0.42, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
+    const pulsePoints = new THREE.Points(pulseGeo, pulseMat);
+    if (pulseCount) scene.add(pulsePoints);
+
+    const DUST = 320;
+    const pPos = new Float32Array(DUST * 3);
+    for (let i = 0; i < DUST; i++) {
+      pPos[i * 3] = (rand() - 0.5) * 44;
+      pPos[i * 3 + 1] = (rand() - 0.5) * 44;
+      pPos[i * 3 + 2] = (rand() - 0.5) * 44;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.24 }));
+    scene.add(dust);
+
+    const tmp = new THREE.Vector3();
+    const clock = new THREE.Clock();
+    let raf = 0;
+    let angle = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      t += 0.0014;
-      points.rotation.y = t; lines.rotation.y = t;
-      points.rotation.x = Math.sin(t * 0.5) * 0.1; lines.rotation.x = Math.sin(t * 0.5) * 0.1;
+      const t = clock.getElapsedTime();
+      angle += reduce ? 0.0002 : 0.0008;
+      scene.rotation.y = angle;
+      scene.rotation.x = Math.sin(angle * 0.3) * 0.06;
+
+      for (let i = 0; i < N; i++) {
+        nMeshes[i].scale.setScalar(nBase[i] * (1 + 0.13 * Math.sin(t * 0.8 + nPh[i])));
+        nMats[i].opacity = 0.34 + 0.3 * Math.sin(t * 0.7 + nPh[i]);
+      }
+
+      for (let k = 0; k < pulseCount; k++) {
+        const pu = pulses[k];
+        pu.t += pu.spd * 0.016;
+        if (pu.t >= 1) {
+          pu.t = 0;
+          pu.e = (Math.random() * edges.length) | 0;
+          pu.spd = 0.13 + Math.random() * 0.3;
+        }
+        const ed = edges[pu.e];
+        tmp.copy(nPos[ed.a]).lerp(nPos[ed.b], pu.t);
+        pulsePos[k * 3] = tmp.x;
+        pulsePos[k * 3 + 1] = tmp.y;
+        pulsePos[k * 3 + 2] = tmp.z;
+      }
+      if (pulseCount) pulseGeo.attributes.position.needsUpdate = true;
+
+      dust.rotation.y = t * 0.005;
+      camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
     };
     tick();
 
     const onResize = () => {
-      w = el.clientWidth || 1; h = el.clientHeight || 1;
-      camera.aspect = w / h; camera.updateProjectionMatrix();
+      w = el.clientWidth || 1;
+      h = el.clientHeight || 1;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     const ro = new ResizeObserver(onResize);
@@ -85,7 +188,11 @@ function useThreeBackground(ref: React.RefObject<HTMLDivElement | null>) {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      geo.dispose(); mat.dispose(); lineGeo.dispose(); lineMat.dispose();
+      sGeo.dispose();
+      eGeo.dispose();
+      eMat.dispose();
+      dustGeo.dispose();
+      glowTex.dispose();
       renderer.dispose();
       renderer.forceContextLoss?.();
       if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
@@ -143,8 +250,11 @@ export default function QuizSessionPage() {
 
         if (cards.length === 0) throw new Error("No flashcards available for this map.");
         if (!cancelled) { setFlashcards(cards); setStatus("ready"); }
-      } catch (err: any) {
-        if (!cancelled) { setMessage(err.message ?? "Something went wrong."); setStatus("error"); }
+      } catch (err) {
+        if (!cancelled) {
+          setMessage(err instanceof Error ? err.message : "Something went wrong.");
+          setStatus("error");
+        }
       }
     })();
     return () => { cancelled = true; };
@@ -179,7 +289,7 @@ export default function QuizSessionPage() {
     } catch (err) {
       console.error("Session save request threw:", err);
     }
-    const pct = Math.round((score / total) * 100);
+    const pct = total ? Math.round((score / total) * 100) : 0;
     router.push(`/quiz/${mapId}/results?score=${score}&total=${total}&pct=${pct}`);
   };
 
@@ -187,9 +297,9 @@ export default function QuizSessionPage() {
     <div className="relative min-h-full overflow-hidden bg-[#040308]">
       <div ref={bgRef} style={{ position: "absolute", inset: 0, minHeight: "100%", pointerEvents: "none" }} />
 
-      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
-      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
-      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 68%, rgba(4,3,8,0.94) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
       <div className="relative" style={{ zIndex: 10, padding: "2rem 1.5rem", color: "#f0ebff" }}>
         <div style={{ maxWidth: 640, margin: "0 auto" }}>
@@ -200,11 +310,11 @@ export default function QuizSessionPage() {
             onMouseEnter={(e) => (e.currentTarget.style.color = "#c4b5fd")}
             onMouseLeave={(e) => (e.currentTarget.style.color = "rgba(196,181,253,.6)")}
           >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Study
+            <ArrowLeft className="w-3.5 h-3.5" /> Back to study
           </button>
 
           <div ref={headRef} className="mb-7">
-            <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/15 px-4 py-1.5 backdrop-blur-sm">
+            <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/20 px-4 py-1.5 backdrop-blur-sm">
               <Sparkles className="w-3 h-3" style={{ color: "#a78bfa" }} />
               <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">Flashcard quiz</span>
             </div>
@@ -216,13 +326,24 @@ export default function QuizSessionPage() {
           </div>
 
           {(status === "loading" || status === "generating") && (
-            <div className="flex flex-col items-center gap-3.5" style={{ padding: "4rem 0" }}>
-              {status === "generating"
-                ? <Sparkles className="w-8 h-8" style={{ color: "#a78bfa" }} />
-                : <Loader2 className="w-8 h-8 animate-spin" style={{ color: "#a78bfa" }} />}
-              <p className="text-sm" style={{ color: "rgba(196,181,253,.6)" }}>
-                {status === "generating" ? "Generating quiz with AI…" : "Loading your quiz…"}
-              </p>
+            <div className="flex flex-col items-center gap-4" style={{ padding: "4rem 0" }}>
+              {status === "generating" ? (
+                <div style={{ position: "relative", width: 56, height: 56, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid rgba(167,139,250,.15)" }} />
+                  <span className="qz-spin" style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid transparent", borderTopColor: "#a78bfa", borderRightColor: "#22d3ee" }} />
+                  <Sparkles className="w-6 h-6 qz-pulse" style={{ color: "#c4b5fd" }} />
+                </div>
+              ) : (
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: "#a78bfa" }} />
+              )}
+              <div style={{ textAlign: "center" }}>
+                <p className="text-sm" style={{ color: "rgba(196,181,253,.75)" }}>
+                  {status === "generating" ? "Generating your quiz with AI" : "Loading your quiz…"}
+                </p>
+                {status === "generating" && (
+                  <p className="text-xs mt-1.5" style={{ color: "rgba(196,181,253,.4)" }}>Building questions from your map — this takes a few seconds.</p>
+                )}
+              </div>
             </div>
           )}
 
@@ -234,7 +355,7 @@ export default function QuizSessionPage() {
                 className="rounded-lg text-sm font-semibold"
                 style={{ padding: ".55rem 1.1rem", color: "#c4b5fd", background: "rgba(255,255,255,.05)", border: "1px solid rgba(139,92,246,.2)", cursor: "pointer" }}
               >
-                Back to Study
+                Back to study
               </button>
             </div>
           )}
@@ -246,6 +367,13 @@ export default function QuizSessionPage() {
           )}
         </div>
       </div>
+
+      <style>{`
+        @keyframes qzSpin{to{transform:rotate(360deg)}}
+        @keyframes qzPulse{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.05)}}
+        .qz-spin{animation:qzSpin 1s linear infinite}
+        .qz-pulse{animation:qzPulse 1.6s ease-in-out infinite}
+      `}</style>
     </div>
   );
 }
