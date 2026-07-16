@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Anton } from "next/font/google";
 import * as THREE from "three";
 import { gsap } from "gsap";
-import { Layers, Clock, Target, Flame } from "lucide-react";
+import { Layers, Map, Target, Flame } from "lucide-react";
 import { useAnalytics } from "@/hooks/useAnalytics";
 import WeeklyReport from "@/components/analytics/WeeklyReport";
 import ActivityChart from "@/components/analytics/ActivityChart";
@@ -367,10 +367,10 @@ export default function AnalyticsPage() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: ".75rem", marginBottom: "1.25rem" }}>
-          <StatPill id="an-sp0" icon={Layers} val={String(data.overview.totalCards)} label="Cards studied" tint="linear-gradient(120deg,#a78bfa,#22d3ee)" />
-          <StatPill id="an-sp1" icon={Clock} val={data.overview.totalTime} label="Study time" tint="linear-gradient(120deg,#22d3ee,#38bdf8)" />
-          <StatPill id="an-sp2" icon={Target} val={String(data.overview.avgScore)} unit="%" label="Avg. score" tint="linear-gradient(120deg,#a78bfa,#c4b5fd)" />
-          <StatPill id="an-sp3" icon={Flame} val={String(data.overview.streak)} unit="days" label="Day streak" tint="linear-gradient(120deg,#34d399,#22d3ee)" />
+          <StatPill id="an-sp0" icon={Layers} val={String(data.overview.totalCards ?? 0)} label="Flashcards" tint="linear-gradient(120deg,#a78bfa,#22d3ee)" />
+          <StatPill id="an-sp1" icon={Map} val={String(data.overview.totalMaps ?? 0)} label="Knowledge maps" tint="linear-gradient(120deg,#22d3ee,#38bdf8)" />
+          <StatPill id="an-sp2" icon={Target} val={String(data.overview.avgScore ?? 0)} unit="%" label="Avg. score" tint="linear-gradient(120deg,#a78bfa,#c4b5fd)" />
+          <StatPill id="an-sp3" icon={Flame} val={String(data.overview.streak ?? 0)} unit="days" label="Day streak" tint="linear-gradient(120deg,#34d399,#22d3ee)" />
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
