@@ -55,11 +55,18 @@ export function useAuth() {
     router.refresh();
   };
 
+  const resetPassword = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/update-password`,
+    });
+    if (error) throw error;
+  };
+
   const signOut = async () => {
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
   };
 
-  return { user, signInWithEmail, signInWithGoogle, signUp, signOut };
+  return { user, signInWithEmail, signInWithGoogle, signUp, signOut, resetPassword };
 }

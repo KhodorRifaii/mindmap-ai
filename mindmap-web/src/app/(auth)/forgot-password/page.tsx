@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Anton, Instrument_Serif } from "next/font/google";
 import { useForm } from "react-hook-form";
@@ -15,32 +15,50 @@ const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 const serif = Instrument_Serif({ weight: "400", style: "italic", subsets: ["latin"], display: "swap" });
 
 const schema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z.string().min(1, "Email is required").email("Enter a valid email address"),
 });
 type FormValues = z.infer<typeof schema>;
 
 const inputCls =
   "w-full rounded-xl border border-white/[0.09] bg-white/[0.03] py-3.5 pl-11 pr-4 text-sm text-white outline-none transition-all duration-300 placeholder:text-violet-300/25 hover:border-white/[0.16] focus:border-violet-400/60 focus:bg-violet-500/[0.05] focus:ring-[3px] focus:ring-violet-500/[0.12]";
 
+const RESEND_SECONDS = 30;
+
 export default function ForgotPasswordPage() {
   const { resetPassword } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   useAuthIntro(rootRef);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } =
-    useForm<FormValues>({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, getValues, formState: { errors, isSubmitting } } =
+    useForm<FormValues>({ resolver: zodResolver(schema), mode: "onBlur" });
 
-  const onSubmit = async (v: FormValues) => {
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setInterval(() => setCooldown((c) => (c <= 1 ? 0 : c - 1)), 1000);
+    return () => clearInterval(id);
+  }, [cooldown]);
+
+  const send = async (email: string) => {
     setError(null);
     try {
-      await resetPassword(v.email);
-      setSentTo(v.email);
+      await resetPassword(email);
+      setSentTo(email);
+      setCooldown(RESEND_SECONDS);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't send reset email.");
+      setError(e instanceof Error ? e.message : "We couldn't send the reset email. Try again in a moment.");
     }
+  };
+
+  const onSubmit = (v: FormValues) => send(v.email);
+
+  const onResend = async () => {
+    if (cooldown > 0) return;
+    const email = sentTo ?? getValues("email");
+    if (email) await send(email);
   };
 
   const handleGlow = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -105,7 +123,7 @@ export default function ForgotPasswordPage() {
             </div>
 
             <div
-              className="auth-card relative w-full max-w-sm overflow-hidden rounded-[1.4rem] border border-white/[0.1] bg-white/[0.045] p-7 backdrop-blur-2xl"
+              className="auth-card auth-card-sheen relative w-full max-w-sm overflow-hidden rounded-[1.4rem] border border-white/[0.1] bg-white/[0.045] p-7 backdrop-blur-2xl"
               style={{ boxShadow: "0 30px 90px -24px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.09)" }}
             >
               <div
@@ -120,7 +138,7 @@ export default function ForgotPasswordPage() {
                     <span className="absolute inset-0 animate-ping rounded-full bg-violet-500/10 [animation-duration:2.2s]" />
                     <span className="absolute inset-[6px] rounded-full border border-violet-400/25" />
                     <div
-                      className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-500"
+                      className="success-pop relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-500"
                       style={{ boxShadow: "0 0 28px rgba(139,92,246,0.5)" }}
                     >
                       <Check className="h-5 w-5 text-white" strokeWidth={2.5} />
@@ -133,14 +151,28 @@ export default function ForgotPasswordPage() {
                       <br />
                       <span className="font-medium text-violet-200/85">{sentTo}</span>
                     </p>
+                    <p className="mt-3 text-[.72rem] leading-relaxed text-violet-200/30">
+                      Didn&apos;t get it? Check your spam folder — links expire after 30 minutes.
+                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSentTo(null)}
-                    className="text-[.77rem] text-violet-400/60 underline decoration-violet-400/20 underline-offset-4 transition-colors hover:text-violet-300"
-                  >
-                    Wrong address? Send again
-                  </button>
+                  <div className="flex flex-col items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={onResend}
+                      disabled={cooldown > 0 || isSubmitting}
+                      className="inline-flex items-center gap-2 text-[.77rem] text-violet-400/70 underline decoration-violet-400/20 underline-offset-4 transition-colors hover:text-violet-300 disabled:cursor-not-allowed disabled:text-violet-300/25 disabled:no-underline"
+                    >
+                      {isSubmitting && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {cooldown > 0 ? `Resend available in ${cooldown}s` : "Resend the link"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setSentTo(null); setError(null); }}
+                      className="text-[.72rem] text-violet-300/30 transition-colors hover:text-violet-300/60"
+                    >
+                      Use a different email
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="relative">
@@ -157,34 +189,53 @@ export default function ForgotPasswordPage() {
                   </div>
 
                   <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+                    <div className="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden="true">
+                      <label htmlFor="company">Company</label>
+                      <input id="company" name="company" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+                    </div>
+
                     <div className="space-y-1.5">
                       <label htmlFor="email" className="text-[.77rem] font-medium text-violet-200/60">
                         Email address
                       </label>
-                      <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-300/35" />
+                      <div className="group relative">
+                        <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-violet-300/35 transition-colors duration-300 group-focus-within:text-violet-300/80" />
                         <input
                           id="email"
                           type="email"
                           placeholder="you@example.com"
                           autoComplete="email"
+                          autoFocus
                           aria-invalid={!!errors.email}
+                          aria-describedby={errors.email ? "email-error" : undefined}
                           className={inputCls}
                           {...register("email")}
                         />
                       </div>
-                      {errors.email && (
-                        <p role="alert" className="text-[.7rem] text-red-400/80">
-                          {errors.email.message}
-                        </p>
-                      )}
+                      <div aria-live="polite" className="min-h-[0.9rem]">
+                        {errors.email && (
+                          <p id="email-error" className="text-[.7rem] text-red-400/80">
+                            {errors.email.message}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
-                    {error && (
-                      <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-[.82rem] text-red-400/90">
-                        {error}
-                      </div>
-                    )}
+                    <div aria-live="assertive">
+                      {error && (
+                        <div className="flex items-start justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-[.82rem] text-red-400/90">
+                          <span>{error}</span>
+                          <button
+                            type="button"
+                            onClick={() => setError(null)}
+                            className="shrink-0 text-red-300/50 transition-colors hover:text-red-300"
+                            aria-label="Dismiss error"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
                     <button
                       type="submit"
@@ -198,7 +249,9 @@ export default function ForgotPasswordPage() {
                       }}
                     >
                       {isSubmitting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" /> Sending…
+                        </>
                       ) : (
                         <>
                           Send reset link <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -219,6 +272,31 @@ export default function ForgotPasswordPage() {
           </div>
         </div>
       </div>
+
+      <style>{`
+        .auth-card-sheen::before {
+          content: "";
+          position: absolute;
+          inset: -1px;
+          border-radius: inherit;
+          padding: 1px;
+          background: linear-gradient(130deg, rgba(167,139,250,0.5), transparent 30%, transparent 70%, rgba(34,211,238,0.35));
+          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+          opacity: 0.5;
+          pointer-events: none;
+        }
+        .success-pop { animation: successPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+        @keyframes successPop {
+          0% { transform: scale(0.4); opacity: 0; }
+          60% { transform: scale(1.08); }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .success-pop { animation: none; }
+        }
+      `}</style>
     </div>
   );
 }
