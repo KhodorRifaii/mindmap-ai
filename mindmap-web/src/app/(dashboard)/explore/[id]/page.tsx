@@ -5,122 +5,177 @@ import { useParams, useRouter } from "next/navigation";
 import { Anton } from "next/font/google";
 import { gsap } from "gsap";
 import * as THREE from "three";
-import { Loader2, GitFork, ArrowLeft, Globe } from "lucide-react";
+import { Loader2, GitFork, ArrowLeft, Globe, AlertCircle } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import type { PublicMap } from "@/types/explore";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 function makeRng(seed: number) {
-  let s = seed;
-  return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
 }
 
 function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
   const inited = useRef(false);
   useEffect(() => {
     if (inited.current || !canvasRef.current) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     inited.current = true;
 
     const canvas = canvasRef.current;
     const W = () => canvas.clientWidth || 1;
     const H = () => canvas.clientHeight || 1;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(W(), H(), false);
     renderer.setClearColor(0x040308, 1);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x040308, 0.028);
+    scene.fog = new THREE.FogExp2(0x050409, 0.03);
     const camera = new THREE.PerspectiveCamera(60, W() / H(), 0.1, 500);
     camera.position.set(4, 0, 19);
 
     const rand = makeRng(41);
-    const N = 50;
+    const N = 54;
     const nPos: THREE.Vector3[] = [];
     const nPh: number[] = [];
+    const nBase: number[] = [];
     const nMats: THREE.MeshBasicMaterial[] = [];
     const nMeshes: THREE.Mesh[] = [];
-    const sGeo = new THREE.SphereGeometry(0.08, 8, 8);
+    const sGeo = new THREE.SphereGeometry(0.08, 12, 12);
 
     for (let i = 0; i < N; i++) {
       const theta = rand() * Math.PI * 2;
       const phi = Math.acos(2 * rand() - 1);
-      const r = 4 + rand() * 9;
-      nPos.push(new THREE.Vector3(
+      const r = 4 + Math.pow(rand(), 0.8) * 9;
+      const p = new THREE.Vector3(
         r * Math.sin(phi) * Math.cos(theta),
         r * Math.sin(phi) * Math.sin(theta),
         r * Math.cos(phi),
-      ));
+      );
+      nPos.push(p);
       nPh.push(rand() * Math.PI * 2);
-      const col = new THREE.Color().setHSL(0.72 - (i / N) * 0.18, 0.8, 0.66);
+      const hue = 0.74 - (r / 13) * 0.2;
+      const col = new THREE.Color().setHSL(hue, 0.8, 0.64);
       const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 });
       nMats.push(mat);
+      const sc = 0.55 + rand() * 0.85;
+      nBase.push(sc);
       const m = new THREE.Mesh(sGeo, mat);
-      m.position.copy(nPos[i]);
+      m.position.copy(p);
+      m.scale.setScalar(sc);
       scene.add(m);
       nMeshes.push(m);
     }
 
-    const spTex = (() => {
-      const c = document.createElement("canvas"); c.width = 64; c.height = 64;
+    const glowTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
       const g = c.getContext("2d")!;
       const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      gr.addColorStop(0, "rgba(167,139,250,1)");
-      gr.addColorStop(0.35, "rgba(109,40,217,.35)");
+      gr.addColorStop(0, "rgba(196,181,253,1)");
+      gr.addColorStop(0.3, "rgba(124,58,237,.4)");
       gr.addColorStop(1, "rgba(34,211,238,0)");
-      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
       return new THREE.CanvasTexture(c);
     })();
-    nPos.forEach(p => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spTex, transparent: true, opacity: 0.34, depthWrite: false }));
+    nPos.forEach((p, i) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
       s.position.copy(p);
-      const sc = 0.5 + rand() * 0.9;
+      const sc = (0.8 + rand() * 0.9) * nBase[i];
       s.scale.set(sc, sc, 1);
       scene.add(s);
     });
 
+    type Edge = { a: number; b: number };
+    const edges: Edge[] = [];
     const ePts: number[] = [];
     for (let i = 0; i < N; i++)
       for (let j = i + 1; j < N; j++)
-        if (nPos[i].distanceTo(nPos[j]) < 5.5)
+        if (nPos[i].distanceTo(nPos[j]) < 5.2) {
+          edges.push({ a: i, b: j });
           ePts.push(...nPos[i].toArray(), ...nPos[j].toArray());
+        }
     const eGeo = new THREE.BufferGeometry();
     eGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ePts), 3));
-    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.14 });
+    const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.12 });
     scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    const pPos = new Float32Array(340 * 3);
-    for (let i = 0; i < 340; i++) {
+    const pulseCount = reduce ? 0 : Math.min(10, edges.length);
+    const pulseGeo = new THREE.BufferGeometry();
+    const pulsePos = new Float32Array(pulseCount * 3);
+    pulseGeo.setAttribute("position", new THREE.BufferAttribute(pulsePos, 3));
+    const pulses = Array.from({ length: pulseCount }, () => ({
+      e: (rand() * edges.length) | 0,
+      t: rand(),
+      spd: 0.13 + rand() * 0.3,
+    }));
+    const pulseMat = new THREE.PointsMaterial({ map: glowTex, color: 0xc4b5fd, size: 0.45, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+    const pulsePoints = new THREE.Points(pulseGeo, pulseMat);
+    if (pulseCount) scene.add(pulsePoints);
+
+    const DUST = 360;
+    const pPos = new Float32Array(DUST * 3);
+    for (let i = 0; i < DUST; i++) {
       pPos[i * 3] = (rand() - 0.5) * 44;
       pPos[i * 3 + 1] = (rand() - 0.5) * 44;
       pPos[i * 3 + 2] = (rand() - 0.5) * 44;
     }
-    const pGeo = new THREE.BufferGeometry();
-    pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    const parts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.26 }));
-    scene.add(parts);
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.26 }));
+    scene.add(dust);
 
+    const tmp = new THREE.Vector3();
     const clock = new THREE.Clock();
-    let raf = 0; let angle = 0;
+    let raf = 0;
+    let angle = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const t = clock.getElapsedTime();
-      angle += 0.0008;
+      angle += reduce ? 0.0002 : 0.0008;
       scene.rotation.y = angle;
       scene.rotation.x = Math.sin(angle * 0.3) * 0.06;
-      nMeshes.forEach((m, i) => {
-        m.scale.setScalar(1 + 0.14 * Math.sin(t * 0.8 + nPh[i]));
-        nMats[i].opacity = 0.4 + 0.3 * Math.sin(t * 0.7 + nPh[i]);
-      });
-      parts.rotation.y = t * 0.005;
+
+      for (let i = 0; i < N; i++) {
+        nMeshes[i].scale.setScalar(nBase[i] * (1 + 0.13 * Math.sin(t * 0.8 + nPh[i])));
+        nMats[i].opacity = 0.35 + 0.3 * Math.sin(t * 0.7 + nPh[i]);
+      }
+
+      for (let k = 0; k < pulseCount; k++) {
+        const pu = pulses[k];
+        pu.t += pu.spd * 0.016;
+        if (pu.t >= 1) {
+          pu.t = 0;
+          pu.e = (Math.random() * edges.length) | 0;
+          pu.spd = 0.13 + Math.random() * 0.3;
+        }
+        const ed = edges[pu.e];
+        tmp.copy(nPos[ed.a]).lerp(nPos[ed.b], pu.t);
+        pulsePos[k * 3] = tmp.x;
+        pulsePos[k * 3 + 1] = tmp.y;
+        pulsePos[k * 3 + 2] = tmp.z;
+      }
+      if (pulseCount) pulseGeo.attributes.position.needsUpdate = true;
+
+      dust.rotation.y = t * 0.005;
       camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
     };
     tick();
 
-    const onResize = () => { renderer.setSize(W(), H(), false); camera.aspect = W() / H(); camera.updateProjectionMatrix(); };
+    const onResize = () => {
+      renderer.setSize(W(), H(), false);
+      camera.aspect = W() / H();
+      camera.updateProjectionMatrix();
+    };
     const ro = new ResizeObserver(onResize);
     ro.observe(canvas);
     window.addEventListener("resize", onResize);
@@ -131,17 +186,52 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
       ro.disconnect();
       gsap.killTweensOf("*");
       renderer.dispose();
+      sGeo.dispose();
+      glowTex.dispose();
       inited.current = false;
     };
   }, [canvasRef]);
 }
 
-const border = "rgba(139,92,246,.16)";
+const border = "rgba(139,92,246,.18)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  borderRadius: 18, border: `1px solid ${border}`, background: "rgba(255,255,255,.05)",
-  backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", padding: "1.5rem", position: "relative", overflow: "hidden",
+  borderRadius: 20,
+  border: `1px solid ${border}`,
+  background: "linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025))",
+  backdropFilter: "blur(20px)",
+  WebkitBackdropFilter: "blur(20px)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)",
+  padding: "1.75rem",
+  position: "relative",
+  overflow: "hidden",
 };
+
+function DetailSkeleton() {
+  const shim: React.CSSProperties = { background: "linear-gradient(90deg,rgba(255,255,255,.03) 0%,rgba(167,139,250,.11) 50%,rgba(255,255,255,.03) 100%)", backgroundSize: "200% 100%", animation: "pmShim 1.5s ease-in-out infinite", borderRadius: 8 };
+  return (
+    <div className="relative min-h-full bg-[#040308] font-sans">
+      <div style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", padding: "2rem 1.5rem 3.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+        <div style={{ ...shim, width: 130, height: 14 }} />
+        <div style={{ ...cardStyle }}>
+          <div style={{ ...shim, width: 90, height: 12, marginBottom: 16 }} />
+          <div style={{ ...shim, width: "60%", height: 40, marginBottom: 14 }} />
+          <div style={{ ...shim, width: "90%", height: 12, marginBottom: 8 }} />
+          <div style={{ ...shim, width: "75%", height: 12 }} />
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 8 }}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} style={{ borderRadius: 14, border: `1px solid ${border}`, background: "rgba(255,255,255,.04)", padding: "0.85rem" }}>
+              <div style={{ ...shim, width: "70%", height: 12, marginBottom: 8 }} />
+              <div style={{ ...shim, width: "90%", height: 9 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <style>{`@keyframes pmShim{0%{background-position:200% 0}100%{background-position:-200% 0}}`}</style>
+    </div>
+  );
+}
 
 export default function PublicMapPage() {
   const { id } = useParams<{ id: string }>();
@@ -149,15 +239,17 @@ export default function PublicMapPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   usePublicMapBackground(canvasRef);
 
-  const [map, setMap] = useState<any>(null);
+  const [map, setMap] = useState<PublicMap | null>(null);
   const [loading, setLoading] = useState(true);
   const [forking, setForking] = useState(false);
   const [forked, setForked] = useState(false);
+  const [forkError, setForkError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/maps/${id}`)
       .then((r) => r.json())
-      .then((d) => setMap(d.map))
+      .then((d) => setMap(d.map ?? null))
+      .catch(() => setMap(null))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -169,25 +261,45 @@ export default function PublicMapPage() {
   }, [loading, map]);
 
   const handleFork = async () => {
+    if (forking || forked) return;
     setForking(true);
-    const res = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
-    const data = await res.json();
-    setForking(false);
-    if (data.map) {
-      setForked(true);
-      setTimeout(() => router.push(`/maps/${data.map.id}`), 800);
+    setForkError(null);
+    try {
+      const res = await fetch(`/api/maps/${id}/fork`, { method: "POST" });
+      if (!res.ok) {
+        let msg = "Fork failed. Please try again.";
+        if (res.status === 400) msg = "You can't fork your own map";
+        else if (res.status === 401) msg = "Please sign in to fork maps";
+        try { const body = await res.json(); if (body?.error) msg = body.error; } catch {}
+        setForkError(msg);
+        return;
+      }
+      const data = await res.json();
+      if (data.map?.id) {
+        setForked(true);
+        setTimeout(() => router.push(`/maps/${data.map.id}`), 800);
+      } else {
+        setForkError("Fork failed. Please try again.");
+      }
+    } catch {
+      setForkError("Fork failed. Please try again.");
+    } finally {
+      setForking(false);
     }
   };
 
-  if (loading) return (
-    <div style={{ minHeight: "100%", background: "#040308", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <Loader2 className="w-5 h-5 animate-spin" style={{ color: "rgba(167,139,250,.6)" }} />
-    </div>
-  );
+  if (loading) return <DetailSkeleton />;
 
   if (!map) return (
-    <div style={{ minHeight: "100%", background: "#040308", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <span style={{ fontSize: ".85rem", color: "rgba(196,181,253,.45)" }}>Map not found.</span>
+    <div style={{ minHeight: "100%", background: "#040308", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: "2rem" }}>
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 60, height: 60, borderRadius: 18, background: "rgba(139,92,246,.1)", border: `1px solid ${border}` }}>
+        <Globe className="w-6 h-6" style={{ color: "rgba(167,139,250,.4)" }} />
+      </div>
+      <span style={{ fontSize: ".9rem", color: "rgba(196,181,253,.5)" }}>This map couldn't be found or is no longer public.</span>
+      <button onClick={() => router.push("/explore")}
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".82rem", fontWeight: 600, color: "#a78bfa", background: "rgba(255,255,255,.04)", border: `1px solid rgba(139,92,246,.22)`, borderRadius: 10, padding: ".5rem 1rem", cursor: "pointer" }}>
+        <ArrowLeft className="w-3.5 h-3.5" /> Back to explore
+      </button>
     </div>
   );
 
@@ -198,12 +310,13 @@ export default function PublicMapPage() {
       onClick={handleFork}
       disabled={forking || forked}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem",
-        fontSize: ".82rem", fontWeight: 600, border: "none", flexShrink: 0,
+        display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 12, padding: ".6rem 1.1rem",
+        fontSize: ".82rem", fontWeight: 700, flexShrink: 0,
         cursor: (forking || forked) ? "default" : "pointer",
+        transition: "transform .2s, box-shadow .2s",
         ...(forked
           ? { background: "rgba(74,222,128,.12)", color: "#4ade80", border: "1px solid rgba(74,222,128,.25)" }
-          : { background: gradient, color: "#0a0118", opacity: forking ? .6 : 1, boxShadow: "0 0 24px -8px rgba(167,139,250,.6)" }),
+          : { background: gradient, color: "#0a0118", border: "none", opacity: forking ? .6 : 1, boxShadow: "0 0 28px -8px rgba(167,139,250,.6)" }),
       }}
     >
       {forking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitFork className="w-3.5 h-3.5" />}
@@ -215,19 +328,19 @@ export default function PublicMapPage() {
     <div className="relative min-h-full bg-[#040308] font-sans">
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
 
-      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 70%, rgba(4,3,8,0.93) 100%)" }} />
-      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.92) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
-      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.05] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 68%, rgba(4,3,8,0.94) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
       <div style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", padding: "2rem 1.5rem 3.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-
         <button id="pm-back" onClick={() => router.back()}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: ".8rem", color: "rgba(196,181,253,.5)", background: "none", border: "none", cursor: "pointer", alignSelf: "flex-start", opacity: 0 }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: ".8rem", color: "rgba(196,181,253,.55)", background: "none", border: "none", cursor: "pointer", alignSelf: "flex-start", opacity: 0 }}>
           <ArrowLeft className="w-4 h-4" /> Back to explore
         </button>
 
         <div id="pm-hero" style={{ ...cardStyle, opacity: 0 }}>
-          <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+          <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.06),rgba(34,211,238,.02))", pointerEvents: "none" }} />
+          <div className="relative" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <Globe className="w-4 h-4" style={{ color: "rgba(167,139,250,.6)" }} />
@@ -241,7 +354,13 @@ export default function PublicMapPage() {
             {forkBtn(forked ? "Forked! Redirecting…" : "Fork this map")}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${border}` }}>
+          {forkError && (
+            <div className="relative" style={{ marginTop: 14, padding: ".6rem .85rem", borderRadius: 10, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.25)", color: "#f87171", fontSize: ".78rem", display: "flex", alignItems: "center", gap: 8 }}>
+              <AlertCircle className="w-3.5 h-3.5" style={{ flexShrink: 0 }} /> {forkError}
+            </div>
+          )}
+
+          <div className="relative" style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${border}`, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {map.owner?.avatarUrl ? (
                 <img src={map.owner.avatarUrl} style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} alt="" />
@@ -254,16 +373,16 @@ export default function PublicMapPage() {
             </div>
             <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)" }}>{map.nodes?.length ?? 0} nodes</span>
             <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)" }}>{map.edges?.length ?? 0} connections</span>
-            <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginLeft: "auto" }}>Published {formatDate(map.createdAt)}</span>
+            {map.createdAt && <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginLeft: "auto" }}>Published {formatDate(new Date(map.createdAt))}</span>}
           </div>
         </div>
 
         <div>
           <h2 id="pm-concepts-title" style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff", marginBottom: 12, opacity: 0 }}>Concepts in this map</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 8 }}>
-            {(map.nodes ?? []).map((node: any) => (
+            {(map.nodes ?? []).map((node) => (
               <div key={node.id} data-concept
-                style={{ opacity: 0, borderRadius: 14, border: `1px solid ${border}`, background: "rgba(255,255,255,.05)", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", padding: "0.85rem", display: "flex", alignItems: "flex-start", gap: 10 }}>
+                style={{ opacity: 0, borderRadius: 14, border: `1px solid ${border}`, background: "linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", padding: "0.9rem", display: "flex", alignItems: "flex-start", gap: 10 }}>
                 <div style={{ width: 8, height: 8, borderRadius: "50%", background: gradient, marginTop: 6, flexShrink: 0 }} />
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: ".82rem", fontWeight: 600, color: "#f0ebff" }}>{node.label}</p>
@@ -280,11 +399,12 @@ export default function PublicMapPage() {
 
         {(map.nodes ?? []).length > 0 && (
           <div id="pm-cta" style={{ ...cardStyle, opacity: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-            <div>
+            <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.06),rgba(34,211,238,.02))", pointerEvents: "none" }} />
+            <div className="relative">
               <p style={{ fontSize: ".85rem", fontWeight: 700, color: "#f0ebff" }}>Like this map?</p>
               <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.45)", marginTop: 2 }}>Fork it to your account and start building on top of it.</p>
             </div>
-            {forkBtn(forked ? "Forked!" : "Fork map")}
+            <div className="relative">{forkBtn(forked ? "Forked!" : "Fork map")}</div>
           </div>
         )}
       </div>
