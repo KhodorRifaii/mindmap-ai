@@ -5,10 +5,11 @@ import type { User } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { Anton } from "next/font/google";
 import { gsap } from "gsap";
-import { LogOut, Settings, UserIcon, ChevronDown } from "lucide-react";
+import { LogOut, Settings, UserIcon, ChevronDown, Menu } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import MapSearch from "@/components/map/MapSearch";
 import NotificationBell from "@/components/NotificationBell";
+import MobileDrawer from "@/components/MobileDrawer";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
@@ -60,6 +61,7 @@ export default function Navbar({ user }: { user: User }) {
   const title = ROUTE_TITLES[seg] ?? "MindMap AI";
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPanel = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -97,70 +99,82 @@ export default function Navbar({ user }: { user: User }) {
   };
 
   return (
-    <header
-      className="h-14 flex items-center justify-between px-6 shrink-0"
-      style={{
-        background: "rgba(4,3,8,0.6)",
-        borderBottom: "1px solid rgba(139,92,246,0.14)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-        position: "relative",
-        zIndex: 20,
-      }}
-    >
-      <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(255,255,255,0.03), transparent 60%)" }} />
+    <>
+      <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-      <div className="flex items-center gap-2" style={{ position: "relative" }}>
-        <span
-          className={anton.className}
-          style={{ fontSize: "1.05rem", textTransform: "uppercase", letterSpacing: "0.01em", color: "#f0ebff" }}
-        >
-          {title}
-        </span>
-      </div>
+      <header
+        className="h-14 flex items-center justify-between px-4 sm:px-6 shrink-0"
+        style={{
+          background: "rgba(4,3,8,0.6)",
+          borderBottom: "1px solid rgba(139,92,246,0.14)",
+          backdropFilter: "blur(16px)",
+          WebkitBackdropFilter: "blur(16px)",
+          position: "relative",
+          zIndex: 20,
+        }}
+      >
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "linear-gradient(180deg, rgba(255,255,255,0.03), transparent 60%)" }} />
 
-      <div className="flex items-center gap-3" style={{ position: "relative" }}>
-        <MapSearch />
-
-        <NotificationBell />
-
-        <div ref={menuRef} style={{ position: "relative" }}>
+        <div className="flex items-center gap-2 min-w-0" style={{ position: "relative" }}>
           <button
-            ref={triggerRef}
-            onClick={() => setMenuOpen((o) => !o)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 transition-all"
-            style={{ background: menuOpen ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.03)", border: menuOpen ? "1px solid rgba(139,92,246,.3)" : "1px solid rgba(139,92,246,.12)" }}
-            onMouseEnter={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.24)"; }}
-            onMouseLeave={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.12)"; }}
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open menu"
+            className="md:hidden flex items-center justify-center shrink-0"
+            style={{ width: 36, height: 36, borderRadius: 10, background: "rgba(255,255,255,.04)", border: "1px solid rgba(139,92,246,.16)", color: "rgba(196,181,253,.75)", cursor: "pointer" }}
           >
-            <Avatar src={avatarUrl} initials={initials} size={28} />
-            <span className="text-sm hidden sm:block" style={{ color: "rgba(196,181,253,.6)" }}>{name}</span>
-            <ChevronDown className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)", transition: "transform .22s", transform: menuOpen ? "rotate(180deg)" : "rotate(0deg)" }} />
+            <Menu className="w-4 h-4" />
           </button>
+          <span
+            className={`${anton.className} truncate`}
+            style={{ fontSize: "1.05rem", textTransform: "uppercase", letterSpacing: "0.01em", color: "#f0ebff" }}
+          >
+            {title}
+          </span>
+        </div>
 
-          {menuOpen && (
-            <div ref={menuPanel} role="menu" style={menuPanelStyle}>
-              <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: "1px solid rgba(139,92,246,.14)" }}>
-                <Avatar src={avatarUrl} initials={initials} size={36} />
-                <div style={{ minWidth: 0 }}>
-                  <p className="text-sm font-semibold truncate" style={{ color: "#f0ebff" }}>{name}</p>
-                  <p className="text-xs truncate" style={{ color: "rgba(196,181,253,.45)" }}>{user.email}</p>
+        <div className="flex items-center gap-2 sm:gap-3" style={{ position: "relative" }}>
+          <div className="hidden sm:block"><MapSearch /></div>
+
+          <NotificationBell />
+
+          <div ref={menuRef} style={{ position: "relative" }}>
+            <button
+              ref={triggerRef}
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              className="flex items-center gap-2 rounded-full pl-1 pr-1 sm:pr-2 py-1 transition-all"
+              style={{ background: menuOpen ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.03)", border: menuOpen ? "1px solid rgba(139,92,246,.3)" : "1px solid rgba(139,92,246,.12)" }}
+              onMouseEnter={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.24)"; }}
+              onMouseLeave={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.12)"; }}
+            >
+              <Avatar src={avatarUrl} initials={initials} size={28} />
+              <span className="text-sm hidden sm:block" style={{ color: "rgba(196,181,253,.6)" }}>{name}</span>
+              <ChevronDown className="w-3.5 h-3.5 hidden sm:block" style={{ color: "rgba(167,139,250,.5)", transition: "transform .22s", transform: menuOpen ? "rotate(180deg)" : "rotate(0deg)" }} />
+            </button>
+
+            {menuOpen && (
+              <div ref={menuPanel} role="menu" style={menuPanelStyle}>
+                <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: "1px solid rgba(139,92,246,.14)" }}>
+                  <Avatar src={avatarUrl} initials={initials} size={36} />
+                  <div style={{ minWidth: 0 }}>
+                    <p className="text-sm font-semibold truncate" style={{ color: "#f0ebff" }}>{name}</p>
+                    <p className="text-xs truncate" style={{ color: "rgba(196,181,253,.45)" }}>{user.email}</p>
+                  </div>
+                </div>
+                <div className="py-1">
+                  <MenuItem icon={UserIcon} label="Profile" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
+                  <MenuItem icon={Settings} label="Settings" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
+                </div>
+                <div className="py-1" style={{ borderTop: "1px solid rgba(139,92,246,.14)" }}>
+                  <MenuItem icon={LogOut} label="Sign out" danger onClick={() => { setMenuOpen(false); signOut(); }} />
                 </div>
               </div>
-              <div className="py-1">
-                <MenuItem icon={UserIcon} label="Profile" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
-                <MenuItem icon={Settings} label="Settings" onClick={() => { setMenuOpen(false); router.push("/settings"); }} />
-              </div>
-              <div className="py-1" style={{ borderTop: "1px solid rgba(139,92,246,.14)" }}>
-                <MenuItem icon={LogOut} label="Sign out" danger onClick={() => { setMenuOpen(false); signOut(); }} />
-              </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
 
