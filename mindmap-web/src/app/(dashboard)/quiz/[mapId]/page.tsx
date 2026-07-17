@@ -301,7 +301,7 @@ export default function QuizSessionPage() {
       <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-      <div className="relative" style={{ zIndex: 10, padding: "2rem 1.5rem", color: "#f0ebff" }}>
+      <div className="relative qz-container" style={{ zIndex: 10, color: "#f0ebff" }}>
         <div style={{ maxWidth: 640, margin: "0 auto" }}>
           <button
             onClick={() => router.push("/study")}
@@ -373,6 +373,11 @@ export default function QuizSessionPage() {
         @keyframes qzPulse{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.05)}}
         .qz-spin{animation:qzSpin 1s linear infinite}
         .qz-pulse{animation:qzPulse 1.6s ease-in-out infinite}
+      `}</style>
+
+      <style>{`
+        .qz-container { padding: 2rem 1.5rem; }
+        @media (max-width: 640px) { .qz-container { padding: 1.5rem 1rem; } }
       `}</style>
     </div>
   );

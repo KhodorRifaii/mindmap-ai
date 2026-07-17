@@ -302,7 +302,7 @@ export default function QuizHistoryPage() {
       <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-      <div className="relative" style={{ zIndex: 10, padding: "2rem 1.5rem", color: "#f0ebff" }}>
+      <div className="relative qz-container" style={{ zIndex: 10, color: "#f0ebff" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
           <div ref={headRef} className="mb-7">
             <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/20 px-4 py-1.5 backdrop-blur-sm">
@@ -387,6 +387,11 @@ export default function QuizHistoryPage() {
           )}
         </div>
       </div>
+
+      <style>{`
+        .qz-container { padding: 2rem 1.5rem; }
+        @media (max-width: 640px) { .qz-container { padding: 1.5rem 1rem; } }
+      `}</style>
     </div>
   );
 }
