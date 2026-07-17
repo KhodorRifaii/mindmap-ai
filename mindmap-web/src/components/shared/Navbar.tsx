@@ -62,14 +62,26 @@ export default function Navbar({ user }: { user: User }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPanel = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    if (!menuOpen) return;
     const onDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, []);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (menuOpen && menuPanel.current)
@@ -77,10 +89,11 @@ export default function Navbar({ user }: { user: User }) {
   }, [menuOpen]);
 
   const menuPanelStyle: React.CSSProperties = {
-    position: "absolute", right: 0, top: "calc(100% + 10px)", width: 220,
-    background: "rgba(8,4,18,0.97)", border: "1px solid rgba(139,92,246,.2)",
-    borderRadius: 14, boxShadow: "0 24px 50px -20px rgba(124,58,237,.4)",
-    overflow: "hidden", zIndex: 50, backdropFilter: "blur(16px)",
+    position: "absolute", right: 0, top: "calc(100% + 10px)", width: 224,
+    background: "linear-gradient(180deg, rgba(12,7,24,0.98), rgba(8,4,18,0.97))",
+    border: "1px solid rgba(139,92,246,.22)",
+    borderRadius: 16, boxShadow: "0 28px 60px -24px rgba(124,58,237,.5), inset 0 1px 0 rgba(255,255,255,.06)",
+    overflow: "hidden", zIndex: 50, backdropFilter: "blur(18px)", WebkitBackdropFilter: "blur(18px)",
   };
 
   return (
@@ -113,17 +126,22 @@ export default function Navbar({ user }: { user: User }) {
 
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
+            ref={triggerRef}
             onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 transition-colors"
-            style={{ background: "rgba(255,255,255,.03)", border: "1px solid rgba(139,92,246,.12)" }}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            className="flex items-center gap-2 rounded-full pl-1 pr-2 py-1 transition-all"
+            style={{ background: menuOpen ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.03)", border: menuOpen ? "1px solid rgba(139,92,246,.3)" : "1px solid rgba(139,92,246,.12)" }}
+            onMouseEnter={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.24)"; }}
+            onMouseLeave={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.12)"; }}
           >
             <Avatar src={avatarUrl} initials={initials} size={28} />
             <span className="text-sm hidden sm:block" style={{ color: "rgba(196,181,253,.6)" }}>{name}</span>
-            <ChevronDown className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)" }} />
+            <ChevronDown className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.5)", transition: "transform .22s", transform: menuOpen ? "rotate(180deg)" : "rotate(0deg)" }} />
           </button>
 
           {menuOpen && (
-            <div ref={menuPanel} style={menuPanelStyle}>
+            <div ref={menuPanel} role="menu" style={menuPanelStyle}>
               <div className="px-4 py-3 flex items-center gap-3" style={{ borderBottom: "1px solid rgba(139,92,246,.14)" }}>
                 <Avatar src={avatarUrl} initials={initials} size={36} />
                 <div style={{ minWidth: 0 }}>
@@ -153,6 +171,7 @@ function MenuItem({ icon: Icon, label, onClick, danger = false }: {
   return (
     <button
       onClick={onClick}
+      role="menuitem"
       className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
       style={{ color: base, background: "transparent" }}
       onMouseEnter={(e) => (e.currentTarget.style.background = danger ? "rgba(248,113,113,.1)" : "rgba(139,92,246,.1)")}
