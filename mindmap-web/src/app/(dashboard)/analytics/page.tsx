@@ -282,7 +282,7 @@ function AnalyticsSkeleton() {
   const shim: React.CSSProperties = { background: "linear-gradient(90deg,rgba(255,255,255,.03) 0%,rgba(167,139,250,.11) 50%,rgba(255,255,255,.03) 100%)", backgroundSize: "200% 100%", animation: "anShim 1.5s ease-in-out infinite", borderRadius: 8 };
   return (
     <div className="relative min-h-full bg-[#040308] font-sans">
-      <div className="relative z-10 mx-auto max-w-5xl px-6 pb-14 pt-8">
+      <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 pb-14 pt-8">
         <div className="mb-7">
           <div style={{ ...shim, width: 130, height: 26, borderRadius: 99, marginBottom: 18 }} />
           <div style={{ ...shim, width: "55%", height: 54, borderRadius: 12 }} />
@@ -346,7 +346,7 @@ export default function AnalyticsPage() {
       <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-      <div className="relative z-10 mx-auto max-w-5xl px-6 pb-14 pt-8">
+      <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 pb-14 pt-8">
         <div className="mb-7">
           <div id="an-eyebrow" className="mb-4 inline-flex w-fit translate-y-5 items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/20 px-4 py-1.5 opacity-0 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
@@ -366,15 +366,15 @@ export default function AnalyticsPage() {
           </p>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: ".75rem", marginBottom: "1.25rem" }}>
+        <div className="an-stat-grid" style={{ display: "grid", gap: ".75rem", marginBottom: "1.25rem" }}>
           <StatPill id="an-sp0" icon={Layers} val={String(data.overview.totalCards ?? 0)} label="Flashcards" tint="linear-gradient(120deg,#a78bfa,#22d3ee)" />
           <StatPill id="an-sp1" icon={Map} val={String(data.overview.totalMaps ?? 0)} label="Knowledge maps" tint="linear-gradient(120deg,#22d3ee,#38bdf8)" />
           <StatPill id="an-sp2" icon={Target} val={String(data.overview.avgScore ?? 0)} unit="%" label="Avg. score" tint="linear-gradient(120deg,#a78bfa,#c4b5fd)" />
           <StatPill id="an-sp3" icon={Flame} val={String(data.overview.streak ?? 0)} unit="days" label="Day streak" tint="linear-gradient(120deg,#34d399,#22d3ee)" />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
-          <div style={{ gridColumn: "span 2", display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <div className="an-chart-grid" style={{ display: "grid", gap: "1rem" }}>
+          <div className="an-chart-main" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             <Card id="an-c0">
               <div style={cardTitle}>Daily activity</div>
               <ActivityChart data={data.dailyActivity} />
@@ -396,6 +396,19 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </div>
+
+      <style>{`
+        .an-stat-grid { grid-template-columns: repeat(4, 1fr); }
+        .an-chart-grid { grid-template-columns: 1fr 1fr 1fr; }
+        .an-chart-main { grid-column: span 2; }
+        @media (max-width: 860px) {
+          .an-chart-grid { grid-template-columns: 1fr; }
+          .an-chart-main { grid-column: auto; }
+        }
+        @media (max-width: 560px) {
+          .an-stat-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+      `}</style>
     </div>
   );
 }
