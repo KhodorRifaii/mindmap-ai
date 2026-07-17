@@ -38,24 +38,28 @@ const sections = [
 export default function Sidebar() {
   const pathname = usePathname();
 
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+  const isActive = (href: string) => {
+    if (href === "/dashboard") return pathname === href;
+    return pathname === href || pathname.startsWith(href + "/");
+  };
 
   return (
     <aside
       className="hidden md:flex flex-col w-56 shrink-0"
       style={{
-        background: "rgba(4,3,8,0.6)",
+        background: "linear-gradient(180deg, rgba(8,5,16,0.72), rgba(4,3,8,0.6))",
         borderRight: "1px solid rgba(139,92,246,0.14)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
+        backdropFilter: "blur(18px)",
+        WebkitBackdropFilter: "blur(18px)",
         position: "relative",
         zIndex: 20,
       }}
     >
+      <div className="pointer-events-none" style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(139,92,246,0.05), transparent 30%)" }} />
+
       <div
         className="flex items-center gap-2.5 px-5 py-3.5"
-        style={{ borderBottom: "1px solid rgba(139,92,246,0.14)" }}
+        style={{ borderBottom: "1px solid rgba(139,92,246,0.14)", position: "relative" }}
       >
         <MoleculeLogo size={30} spin />
         <span
@@ -71,15 +75,15 @@ export default function Sidebar() {
         </span>
       </div>
 
-      <nav className="flex-1 px-3 py-4" style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto" }}>
+      <nav className="flex-1 px-3 py-4" style={{ display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", position: "relative" }}>
         {sections.map((section, si) => (
           <div key={si} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             {section.title && (
               <p
                 style={{
-                  fontSize: ".62rem", fontWeight: 600, letterSpacing: ".1em",
-                  textTransform: "uppercase", color: "rgba(167,139,250,.35)",
-                  padding: "10px 12px 4px",
+                  fontSize: ".62rem", fontWeight: 600, letterSpacing: ".12em",
+                  textTransform: "uppercase", color: "rgba(167,139,250,.38)",
+                  padding: "12px 12px 5px",
                 }}
               >
                 {section.title}
@@ -91,14 +95,14 @@ export default function Sidebar() {
                 <Link
                   key={href}
                   href={href}
-                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all"
+                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-all"
                   style={{
                     position: "relative",
                     ...(active
-                      ? { background: "rgba(139,92,246,.14)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.2)" }
+                      ? { background: "rgba(139,92,246,.16)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.24)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05), 0 8px 20px -12px rgba(124,58,237,.6)" }
                       : { color: "rgba(196,181,253,.45)", border: "1px solid transparent" }),
                   }}
-                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.06)"; e.currentTarget.style.color = "#c4b5fd"; } }}
+                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.07)"; e.currentTarget.style.color = "#c4b5fd"; } }}
                   onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.45)"; } }}
                 >
                   {active && (
@@ -111,7 +115,7 @@ export default function Sidebar() {
                       }}
                     />
                   )}
-                  <Icon className="w-4 h-4 shrink-0" />
+                  <Icon className="w-4 h-4 shrink-0" style={active ? { color: "#c4b5fd" } : undefined} />
                   {label}
                 </Link>
               );
@@ -122,7 +126,7 @@ export default function Sidebar() {
 
       <div
         className="px-5 py-3"
-        style={{ borderTop: "1px solid rgba(139,92,246,0.1)", fontSize: ".62rem", color: "rgba(139,92,246,.3)", letterSpacing: ".05em" }}
+        style={{ borderTop: "1px solid rgba(139,92,246,0.1)", fontSize: ".62rem", color: "rgba(139,92,246,.3)", letterSpacing: ".05em", position: "relative" }}
       >
         v1.0.0 · MindMap AI
       </div>
