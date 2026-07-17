@@ -332,7 +332,7 @@ export default function PublicMapPage() {
       <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-      <div style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", padding: "2rem 1.5rem 3.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+      <div className="pm-container" style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
         <button id="pm-back" onClick={() => router.back()}
           style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: ".8rem", color: "rgba(196,181,253,.55)", background: "none", border: "none", cursor: "pointer", alignSelf: "flex-start", opacity: 0 }}>
           <ArrowLeft className="w-4 h-4" /> Back to explore
@@ -340,13 +340,13 @@ export default function PublicMapPage() {
 
         <div id="pm-hero" style={{ ...cardStyle, opacity: 0 }}>
           <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.06),rgba(34,211,238,.02))", pointerEvents: "none" }} />
-          <div className="relative" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
+          <div className="relative pm-hero-row" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
                 <Globe className="w-4 h-4" style={{ color: "rgba(167,139,250,.6)" }} />
                 <span style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", textTransform: "uppercase", letterSpacing: ".06em" }}>Public map</span>
               </div>
-              <h1 className={anton.className} style={{ fontSize: "clamp(1.6rem,3.5vw,2.6rem)", textTransform: "uppercase", letterSpacing: "-.01em", lineHeight: 1, color: "#f4f0ff" }}>{map.title}</h1>
+              <h1 className={anton.className} style={{ fontSize: "clamp(1.6rem,3.5vw,2.6rem)", textTransform: "uppercase", letterSpacing: "-.01em", lineHeight: 1, color: "#f4f0ff", overflowWrap: "anywhere" }}>{map.title}</h1>
               {map.description && (
                 <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 12, lineHeight: 1.6 }}>{map.description}</p>
               )}
@@ -408,6 +408,14 @@ export default function PublicMapPage() {
           </div>
         )}
       </div>
+
+      <style>{`
+        .pm-container { padding: 2rem 1.5rem 3.5rem; }
+        @media (max-width: 640px) {
+          .pm-container { padding: 1.25rem 1rem 2.5rem; }
+          .pm-hero-row { flex-direction: column; }
+        }
+      `}</style>
     </div>
   );
 }
