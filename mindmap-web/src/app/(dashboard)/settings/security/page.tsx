@@ -15,26 +15,29 @@ const schema = z.object({
 }).refine((d) => d.password === d.confirm, { message: "Passwords do not match", path: ["confirm"] });
 type FormValues = z.infer<typeof schema>;
 
-const border  = "rgba(139,92,246,.16)";
+const border  = "rgba(139,92,246,.18)";
 const fieldBg = "rgba(255,255,255,.05)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.05)", border: `1px solid ${border}`, borderRadius: 18,
-  padding: "1.5rem", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", position: "relative", overflow: "hidden",
-  transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
+  background: "linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025))",
+  border: `1px solid ${border}`, borderRadius: 20,
+  padding: "1.6rem", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)",
+  position: "relative", overflow: "hidden",
+  transition: "border-color .25s, box-shadow .25s", opacity: 0, transform: "translateY(16px)",
 };
 const fieldStyle: React.CSSProperties = {
-  width: "100%", borderRadius: 10, border: `1px solid ${border}`, background: fieldBg,
-  padding: ".55rem .75rem", fontSize: ".85rem", color: "#f0ebff", outline: "none",
+  width: "100%", borderRadius: 11, border: `1px solid ${border}`, background: fieldBg,
+  padding: ".6rem .8rem", fontSize: ".85rem", color: "#f0ebff", outline: "none", transition: "border-color .2s, box-shadow .2s",
 };
-const labelStyle: React.CSSProperties = { fontSize: ".8rem", fontWeight: 500, color: "rgba(196,181,253,.55)", display: "block", marginBottom: ".4rem" };
+const labelStyle: React.CSSProperties = { fontSize: ".8rem", fontWeight: 500, color: "rgba(196,181,253,.6)", display: "block", marginBottom: ".4rem" };
 const focus = {
   onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; },
   onBlur:  (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; },
 };
 const cardHover = {
-  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.34)", duration: .25 }),
-  onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 }),
+  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.4)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 24px 55px -28px rgba(124,58,237,.5)", duration: .25 }),
+  onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)", duration: .3 }),
 };
 
 export default function SecuritySettingsPage() {
@@ -70,7 +73,7 @@ export default function SecuritySettingsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div id="sec-0" style={cardStyle} {...cardHover}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: ".75rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: ".85rem" }}>
           <Shield className="w-4 h-4" style={{ color: "#a78bfa" }} />
           <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Change password</h2>
         </div>
@@ -85,11 +88,11 @@ export default function SecuritySettingsPage() {
             </div>
           ))}
           {error && (
-            <div style={{ borderRadius: 10, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.2)", padding: ".55rem .75rem", fontSize: ".8rem", color: "#f87171" }}>{error}</div>
+            <div style={{ borderRadius: 11, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.2)", padding: ".6rem .8rem", fontSize: ".8rem", color: "#f87171" }}>{error}</div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <button type="submit" disabled={isSubmitting}
-              style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".82rem", fontWeight: 600, color: "#0a0118", background: gradient, border: "none", cursor: isSubmitting ? "default" : "pointer", opacity: isSubmitting ? .5 : 1 }}>
+              style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 11, padding: ".6rem 1.1rem", fontSize: ".82rem", fontWeight: 700, color: "#0a0118", background: gradient, border: "none", cursor: isSubmitting ? "default" : "pointer", opacity: isSubmitting ? .5 : 1, boxShadow: "0 0 24px -8px rgba(167,139,250,.6)" }}>
               {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               Update password
             </button>
@@ -100,18 +103,18 @@ export default function SecuritySettingsPage() {
 
       <div id="sec-1" style={cardStyle} {...cardHover}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Active sessions</h2>
-        <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Devices currently signed in to your account.</p>
-        <div style={{ borderRadius: 10, background: fieldBg, border: `1px solid ${border}`, padding: ".75rem 1rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginTop: ".25rem", marginBottom: "1.25rem" }}>Devices currently signed in to your account.</p>
+        <div style={{ borderRadius: 11, background: fieldBg, border: `1px solid ${border}`, padding: ".8rem 1rem", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <p style={{ fontSize: ".85rem", fontWeight: 600, color: "#f0ebff" }}>Current session</p>
-            <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".15rem" }}>Browser · Active now</p>
+            <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginTop: ".15rem" }}>Browser · Active now</p>
           </div>
           <span style={{ fontSize: ".72rem", color: "#4ade80", fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ade80", display: "inline-block" }} /> Active
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ade80", display: "inline-block", boxShadow: "0 0 8px rgba(74,222,128,.8)" }} /> Active
           </span>
         </div>
         <button onClick={async () => { await supabase.auth.signOut({ scope: "global" }); }}
-          style={{ marginTop: ".75rem", fontSize: ".72rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+          style={{ marginTop: ".85rem", fontSize: ".72rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
           Sign out of all devices
         </button>
       </div>
