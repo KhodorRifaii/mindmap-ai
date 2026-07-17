@@ -110,7 +110,7 @@ export default function AppearanceSettingsPage() {
 
       <div id="app-1" style={cardStyle} {...cardHover}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Accent color</h2>
-        <div style={{ display: "flex", gap: 14, marginTop: ".85rem" }}>
+        <div style={{ display: "flex", gap: 14, marginTop: ".85rem", flexWrap: "wrap" }}>
           {accents.map(({ id, label, color }) => {
             const active = accent === id;
             return (
