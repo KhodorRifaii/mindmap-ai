@@ -40,16 +40,19 @@ function applyAppearance(theme: string, accent: string, density: string) {
   root.setAttribute("data-density", density);
 }
 
-const border = "rgba(139,92,246,.16)";
+const border = "rgba(139,92,246,.18)";
 const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
-  background: "rgba(255,255,255,0.05)", border: `1px solid ${border}`, borderRadius: 18,
-  padding: "1.5rem", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)", position: "relative", overflow: "hidden",
-  transition: "border-color .2s", opacity: 0, transform: "translateY(16px)",
+  background: "linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025))",
+  border: `1px solid ${border}`, borderRadius: 20,
+  padding: "1.6rem", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)",
+  position: "relative", overflow: "hidden",
+  transition: "border-color .25s, box-shadow .25s", opacity: 0, transform: "translateY(16px)",
 };
 const cardHover = {
-  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.34)", duration: .25 }),
-  onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, duration: .3 }),
+  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.4)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 24px 55px -28px rgba(124,58,237,.5)", duration: .25 }),
+  onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)", duration: .3 }),
 };
 
 export default function AppearanceSettingsPage() {
@@ -89,12 +92,14 @@ export default function AppearanceSettingsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div id="app-0" style={cardStyle} {...cardHover}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Theme</h2>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginTop: ".75rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 12, marginTop: ".85rem" }}>
           {themes.map(({ id, label, icon: Icon }) => {
             const active = theme === id;
             return (
               <button key={id} onClick={() => setTheme(id)}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, borderRadius: 12, padding: "1rem", fontSize: ".82rem", cursor: "pointer", transition: "all .2s", border: active ? "1px solid rgba(139,92,246,.5)" : `1px solid ${border}`, background: active ? "rgba(139,92,246,.1)" : "transparent", color: active ? "#a78bfa" : "rgba(196,181,253,.38)" }}>
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, borderRadius: 14, padding: "1.1rem", fontSize: ".82rem", cursor: "pointer", transition: "all .2s", border: active ? "1px solid rgba(139,92,246,.5)" : `1px solid ${border}`, background: active ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.02)", color: active ? "#c4b5fd" : "rgba(196,181,253,.42)", boxShadow: active ? "inset 0 0 20px -8px rgba(167,139,250,.5)" : "none" }}
+                onMouseEnter={(e) => { if (!active) e.currentTarget.style.borderColor = "rgba(139,92,246,.32)"; }}
+                onMouseLeave={(e) => { if (!active) e.currentTarget.style.borderColor = border; }}>
                 <Icon className="w-5 h-5" />
                 {label}
               </button>
@@ -105,33 +110,38 @@ export default function AppearanceSettingsPage() {
 
       <div id="app-1" style={cardStyle} {...cardHover}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Accent color</h2>
-        <div style={{ display: "flex", gap: 12, marginTop: ".75rem" }}>
-          {accents.map(({ id, label, color }) => (
-            <button key={id} onClick={() => setAccent(id)} title={label}
-              style={{ position: "relative", width: 32, height: 32, borderRadius: "50%", border: "none", cursor: "pointer", background: color, transition: "transform .2s" }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.12)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}>
-              {accent === id && (
-                <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Check className="w-4 h-4" style={{ color: "#0a0118" }} />
-                </span>
-              )}
-            </button>
-          ))}
+        <div style={{ display: "flex", gap: 14, marginTop: ".85rem" }}>
+          {accents.map(({ id, label, color }) => {
+            const active = accent === id;
+            return (
+              <button key={id} onClick={() => setAccent(id)} title={label} aria-label={label}
+                style={{ position: "relative", width: 34, height: 34, borderRadius: "50%", border: "none", cursor: "pointer", background: color, transition: "transform .2s, box-shadow .2s", boxShadow: active ? `0 0 0 2px #040308, 0 0 0 4px ${color}, 0 0 16px -2px ${color}` : "none" }}
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.12)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}>
+                {active && (
+                  <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <Check className="w-4 h-4" style={{ color: "#0a0118" }} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <div id="app-2" style={cardStyle} {...cardHover}>
         <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Interface density</h2>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: ".75rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: ".85rem" }}>
           {densities.map(({ id, label, desc }) => {
             const active = density === id;
             return (
               <button key={id} onClick={() => setDensity(id)}
-                style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", borderRadius: 10, padding: ".75rem 1rem", fontSize: ".85rem", textAlign: "left", cursor: "pointer", transition: "all .2s", border: active ? "1px solid rgba(139,92,246,.5)" : `1px solid ${border}`, background: active ? "rgba(139,92,246,.1)" : "transparent" }}>
+                style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", borderRadius: 12, padding: ".8rem 1rem", fontSize: ".85rem", textAlign: "left", cursor: "pointer", transition: "all .2s", border: active ? "1px solid rgba(139,92,246,.5)" : `1px solid ${border}`, background: active ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.02)" }}
+                onMouseEnter={(e) => { if (!active) e.currentTarget.style.borderColor = "rgba(139,92,246,.32)"; }}
+                onMouseLeave={(e) => { if (!active) e.currentTarget.style.borderColor = border; }}>
                 <div>
-                  <p style={{ fontWeight: 600, color: active ? "#a78bfa" : "#f0ebff" }}>{label}</p>
-                  <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.38)", marginTop: ".15rem" }}>{desc}</p>
+                  <p style={{ fontWeight: 600, color: active ? "#c4b5fd" : "#f0ebff" }}>{label}</p>
+                  <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginTop: ".15rem" }}>{desc}</p>
                 </div>
                 {active && <Check className="w-4 h-4 shrink-0" style={{ color: "#a78bfa" }} />}
               </button>
@@ -142,7 +152,7 @@ export default function AppearanceSettingsPage() {
 
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <button onClick={save}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 10, padding: ".55rem 1rem", fontSize: ".82rem", fontWeight: 600, color: "#0a0118", background: gradient, border: "none", cursor: "pointer" }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 11, padding: ".6rem 1.1rem", fontSize: ".82rem", fontWeight: 700, color: "#0a0118", background: gradient, border: "none", cursor: "pointer", boxShadow: "0 0 24px -8px rgba(167,139,250,.6)" }}>
           Save appearance
         </button>
         {saved && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", color: "#4ade80" }}>Saved</span>}
