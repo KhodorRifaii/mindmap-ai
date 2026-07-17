@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Anton } from "next/font/google";
@@ -12,6 +12,7 @@ const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 export default function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const pathname = usePathname();
+  const prevPath = useRef(pathname);
 
   useEffect(() => {
     if (!open) return;
@@ -25,7 +26,12 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
     };
   }, [open, onClose]);
 
-  useEffect(() => { onClose(); }, [pathname, onClose]);
+  useEffect(() => {
+    if (pathname !== prevPath.current) {
+      prevPath.current = pathname;
+      if (open) onClose();
+    }
+  }, [pathname, open, onClose]);
 
   return (
     <div
@@ -40,8 +46,7 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
         onClick={onClose}
         style={{
           position: "absolute", inset: 0,
-          background: "rgba(4,3,8,0.7)",
-          backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+          background: "rgba(4,3,8,0.72)",
           opacity: open ? 1 : 0,
           transition: "opacity .28s ease",
         }}
@@ -50,12 +55,12 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
         style={{
           position: "absolute", top: 0, left: 0, bottom: 0, width: "min(82vw, 300px)",
           display: "flex", flexDirection: "column",
-          background: "linear-gradient(180deg, rgba(10,6,20,0.98), rgba(4,3,8,0.98))",
+          background: "linear-gradient(180deg, rgba(12,8,24,1), rgba(6,4,12,1))",
           borderRight: "1px solid rgba(139,92,246,0.2)",
           boxShadow: "0 0 60px -10px rgba(124,58,237,.5)",
-          backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)",
           transform: open ? "translateX(0)" : "translateX(-100%)",
           transition: "transform .3s cubic-bezier(.4,0,.2,1)",
+          willChange: "transform",
         }}
       >
         <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: "1px solid rgba(139,92,246,0.14)" }}>
