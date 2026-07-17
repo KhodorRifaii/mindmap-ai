@@ -265,7 +265,7 @@ function DashboardSkeleton() {
     padding: "1.5rem",
   };
   return (
-    <div className="mx-auto max-w-5xl px-6 pb-16">
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 pb-16">
       <div className="flex min-h-[42vh] flex-col justify-end pb-8 pt-16">
         <Shimmer style={{ width: 150, height: 28, borderRadius: 99, marginBottom: 22 }} />
         <Shimmer style={{ width: "68%", height: 66, borderRadius: 14, marginBottom: 12 }} />
@@ -282,7 +282,7 @@ function DashboardSkeleton() {
       </div>
       <div style={{ ...skelCard, marginBottom: "1rem" }}>
         <Shimmer style={{ width: 120, height: 12, marginBottom: "1.2rem" }} />
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".65rem" }}>
+        <div className="db-maps-grid" style={{ display: "grid", gap: ".65rem" }}>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} style={{ borderRadius: 14, padding: ".95rem", background: "rgba(255,255,255,.02)", border: "1px solid rgba(139,92,246,.1)" }}>
               <Shimmer style={{ width: "75%", height: 13, marginBottom: 9 }} />
@@ -429,7 +429,7 @@ export default function DashboardPage() {
       <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.3) 42%, transparent 66%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
-      <div className="relative z-10 mx-auto max-w-5xl px-6 pb-16">
+      <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 pb-16">
         <div className="flex min-h-[44vh] flex-col justify-end pb-9 pt-16">
           <div id="db-eyebrow" className="mb-5 inline-flex w-fit translate-y-5 items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/20 px-4 py-1.5 opacity-0 backdrop-blur-sm">
             <span className="relative flex h-1.5 w-1.5">
@@ -474,7 +474,7 @@ export default function DashboardPage() {
               </Link>
             </div>
           ) : (
-            <div className="relative" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".65rem" }}>
+            <div className="relative db-maps-grid" style={{ display: "grid", gap: ".65rem" }}>
               {data.maps.map((map) => (
                 <Link
                   key={map.id}
@@ -526,6 +526,11 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <style>{`
+        .db-maps-grid { grid-template-columns: 1fr 1fr; }
+        @media (max-width: 560px) { .db-maps-grid { grid-template-columns: 1fr; } }
+      `}</style>
     </div>
   );
 }
