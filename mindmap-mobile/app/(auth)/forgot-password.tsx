@@ -8,7 +8,7 @@ import {
   ScrollView,
   Pressable,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Mail, Lock, KeyRound, ArrowLeft, CheckCircle2 } from "lucide-react-native";
 import Animated, {
@@ -59,9 +59,10 @@ function useEntrance(delay: number, dy = 20) {
 
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ email?: string }>();
 
   const [step, setStep] = useState<Step>("request");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(params.email ?? "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

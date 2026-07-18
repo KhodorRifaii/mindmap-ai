@@ -108,6 +108,14 @@ export default function LoginScreen() {
     }
   };
 
+  const handleForgot = () => {
+    if (busy) return;
+    router.push({
+      pathname: "/(auth)/forgot-password",
+      params: email.trim() ? { email: email.trim() } : undefined,
+    });
+  };
+
   return (
     <View style={styles.root}>
       <AuthBackdrop tint="violet" />
@@ -196,8 +204,15 @@ export default function LoginScreen() {
               </Animated.View>
             ) : null}
 
-            <Pressable style={styles.forgot} hitSlop={8}>
-              <Text style={styles.forgotText}>Forgot password?</Text>
+            <Pressable
+              style={styles.forgot}
+              hitSlop={8}
+              onPress={handleForgot}
+              disabled={busy}
+            >
+              <Text style={[styles.forgotText, busy && styles.forgotTextMuted]}>
+                Forgot password?
+              </Text>
             </Pressable>
           </Animated.View>
 
@@ -321,6 +336,7 @@ const styles = StyleSheet.create({
   errorText: { color: "rgba(252,165,165,0.95)", fontSize: 13 },
   forgot: { alignSelf: "flex-end", marginTop: 2, padding: 4 },
   forgotText: { color: "rgba(167,139,250,0.6)", fontSize: 13 },
+  forgotTextMuted: { color: "rgba(196,181,253,0.28)" },
   ctaWrap: { marginTop: 20 },
   footer: { marginTop: 26, alignItems: "center" },
   footText: { color: "rgba(196,181,253,0.45)", fontSize: 14 },
