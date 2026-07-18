@@ -8,13 +8,6 @@ async function getHeaders(): Promise<Record<string, string>> {
     data: { session },
   } = await supabase.auth.getSession();
 
-  console.log(
-    "[api] session?",
-    !!session,
-    "token:",
-    session?.access_token?.slice(0, 20) ?? "none",
-  );
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -26,15 +19,28 @@ async function getHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
-export async function apiFetch<T>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
+function assertBase() {
   if (!BASE) {
     throw new Error(
       "EXPO_PUBLIC_APP_URL is not set. Add it to .env and restart with `npx expo start -c`.",
     );
   }
+}
+
+function networkError(url: string, e: unknown, timeoutMs: number): Error {
+  if (e instanceof Error && e.name === "AbortError") {
+    return new Error(`Request to ${url} timed out after ${timeoutMs / 1000}s.`);
+  }
+  return new Error(
+    `Can't reach ${url}. Is the API running and on the same network?`,
+  );
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
+  assertBase();
 
   const headers = await getHeaders();
   const url = `${BASE}${path}`;
@@ -51,12 +57,7 @@ export async function apiFetch<T>(
       headers: { ...headers, ...(options?.headers as Record<string, string>) },
     });
   } catch (e) {
-    if (e instanceof Error && e.name === "AbortError") {
-      throw new Error(`Request to ${url} timed out after ${TIMEOUT_MS / 1000}s.`);
-    }
-    throw new Error(
-      `Can't reach ${url}. Is the API running and on the same network?`,
-    );
+    throw networkError(url, e, TIMEOUT_MS);
   } finally {
     clearTimeout(timer);
   }
@@ -101,16 +102,18 @@ export const generateQuiz = (mapId: string, count = 10) =>
   });
 
 export const saveSession = (payload: any) =>
-  apiFetch("/api/quiz-sessions", {
+  apiFetch("/api/sessions", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 
 export type AnalyticsOverview = {
+  totalCards: number;
   totalMaps: number;
   totalNodes: number;
-  totalFlashcards: number;
   totalSessions: number;
+  avgScore: number;
+  streak: number;
   weekAvg: number;
   weekSessions: number;
 };
@@ -150,41 +153,83 @@ export type AnalyticsResponse = {
 
 export const getAnalytics = () => apiFetch<AnalyticsResponse>("/api/analytics");
 
+const STREAM_TIMEOUT_MS = 30000;
+
 export async function streamChat(payload: {
   messages: { role: string; content: string }[];
   mapTitle: string;
   nodeLabels: string[];
   onChunk: (text: string) => void;
+  signal?: AbortSignal;
 }) {
-  const headers = await getHeaders();
+  assertBase();
 
-  const res = await fetch(`${BASE}/api/ai/chat`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      messages: payload.messages,
-      mapTitle: payload.mapTitle,
-      nodeLabels: payload.nodeLabels,
-    }),
-  });
+  const headers = await getHeaders();
+  const url = `${BASE}/api/ai/chat`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  payload.signal?.addEventListener("abort", onAbort);
+
+  let res: Response;
+
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        messages: payload.messages,
+        mapTitle: payload.mapTitle,
+        nodeLabels: payload.nodeLabels,
+      }),
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    payload.signal?.removeEventListener("abort", onAbort);
+    throw networkError(url, e, STREAM_TIMEOUT_MS);
+  }
+
+  if (res.status === 401) {
+    clearTimeout(timer);
+    payload.signal?.removeEventListener("abort", onAbort);
+    throw new Error("Not authorized. Try signing out and back in.");
+  }
 
   if (!res.ok) {
+    clearTimeout(timer);
+    payload.signal?.removeEventListener("abort", onAbort);
     throw new Error(`Chat failed (${res.status})`);
   }
 
   const reader = res.body?.getReader();
 
   if (!reader) {
-    const full = await res.text();
-    payload.onChunk(full);
+    try {
+      const full = await res.text();
+      payload.onChunk(full);
+    } finally {
+      clearTimeout(timer);
+      payload.signal?.removeEventListener("abort", onAbort);
+    }
     return;
   }
 
   const decoder = new TextDecoder();
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    payload.onChunk(decoder.decode(value, { stream: true }));
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      clearTimeout(timer);
+      payload.onChunk(decoder.decode(value, { stream: true }));
+    }
+  } catch (e) {
+    throw networkError(url, e, STREAM_TIMEOUT_MS);
+  } finally {
+    clearTimeout(timer);
+    payload.signal?.removeEventListener("abort", onAbort);
+    reader.releaseLock();
   }
 }
