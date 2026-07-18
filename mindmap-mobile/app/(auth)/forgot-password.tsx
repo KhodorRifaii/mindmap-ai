@@ -2,27 +2,63 @@ import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  TextInput,
-  Pressable,
-  ActivityIndicator,
+  StyleSheet,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StyleSheet,
+  Pressable,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Mail, Lock, KeyRound, ArrowLeft, CheckCircle2 } from "lucide-react-native";
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withTiming,
+  withDelay,
+  Easing,
+  FadeIn,
+} from "react-native-reanimated";
+
+import MoleculeLogo from "@/components/MoleculeLogo";
+import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import AuthField from "@/components/auth/AuthField";
+import AuthButton from "@/components/auth/AuthButton";
 import {
   sendResetCode,
   verifyResetCode,
   updatePassword,
 } from "@/lib/passwordReset";
 
-type Step = "request" | "reset";
-
+const VIOLET = "#a78bfa";
+const CYAN = "#22d3ee";
 const RESEND_SECONDS = 60;
 
+type Step = "request" | "reset";
+
+function useEntrance(delay: number, dy = 20) {
+  const o = useSharedValue(0);
+  const y = useSharedValue(dy);
+
+  useEffect(() => {
+    o.value = withDelay(
+      delay,
+      withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }),
+    );
+    y.value = withDelay(
+      delay,
+      withTiming(0, { duration: 800, easing: Easing.out(Easing.cubic) }),
+    );
+  }, []);
+
+  return useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: y.value }],
+  }));
+}
+
 export default function ForgotPasswordScreen() {
-  const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [step, setStep] = useState<Step>("request");
   const [email, setEmail] = useState("");
@@ -30,12 +66,18 @@ export default function ForgotPasswordScreen() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
 
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const logo = useEntrance(0, 12);
+  const header = useEntrance(120);
+  const fields = useEntrance(280);
+  const cta = useEntrance(420);
+  const foot = useEntrance(540);
 
   useEffect(() => {
     if (cooldown <= 0) {
@@ -58,10 +100,10 @@ export default function ForgotPasswordScreen() {
   }, [cooldown]);
 
   const handleSend = async () => {
-    if (busy || cooldown > 0) return;
-    setBusy(true);
+    if (loading) return;
     setError(null);
     setNotice(null);
+    setLoading(true);
     try {
       const clean = await sendResetCode(email);
       setEmail(clean);
@@ -71,14 +113,14 @@ export default function ForgotPasswordScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
   const handleResend = async () => {
-    if (busy || cooldown > 0) return;
-    setBusy(true);
+    if (loading || cooldown > 0) return;
     setError(null);
+    setLoading(true);
     try {
       await sendResetCode(email);
       setCooldown(RESEND_SECONDS);
@@ -86,272 +128,285 @@ export default function ForgotPasswordScreen() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't resend the code.");
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
   const handleReset = async () => {
-    if (busy) return;
-    setBusy(true);
+    if (loading) return;
     setError(null);
     setNotice(null);
+    setLoading(true);
     try {
       await verifyResetCode(email, code);
       await updatePassword(password, confirm);
-      router.replace("/");
+      router.replace("/(tabs)/dashboard");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't reset your password.");
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
-  const requestDisabled = busy || !email.trim();
-  const resetDisabled =
-    busy || code.trim().length !== 6 || !password || !confirm;
-
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
+    <View style={styles.root}>
+      <AuthBackdrop tint="violet" />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <View style={styles.header}>
-          <Text style={styles.eyebrow}>Account recovery</Text>
-          <Text style={styles.title}>
-            {step === "request" ? "Forgot password" : "Set a new password"}
-          </Text>
-          <Text style={styles.subtitle}>
-            {step === "request"
-              ? "Enter the email you signed up with and we'll send you a reset code."
-              : "Enter the code we emailed you, then choose a new password."}
-          </Text>
-        </View>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 40, paddingBottom: insets.bottom + 32 },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View style={[styles.logoRow, logo]}>
+            <MoleculeLogo size={34} animate={false} />
+            <Text style={styles.wordmark}>
+              MINDMAP<Text style={{ color: VIOLET }}>·AI</Text>
+            </Text>
+          </Animated.View>
 
-        <View style={styles.card}>
-          {step === "request" ? (
-            <>
-              <Text style={styles.label}>Email address</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@example.com"
-                placeholderTextColor="rgba(196,181,253,0.35)"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                editable={!busy}
-                style={styles.input}
-                onSubmitEditing={handleSend}
-                returnKeyType="send"
-              />
-            </>
-          ) : (
-            <>
-              <Text style={styles.label}>6-digit code</Text>
-              <TextInput
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 6))}
-                placeholder="000000"
-                placeholderTextColor="rgba(196,181,253,0.35)"
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                autoComplete="one-time-code"
-                maxLength={6}
-                editable={!busy}
-                style={[styles.input, styles.codeInput]}
-              />
-
-              <Text style={[styles.label, styles.labelSpaced]}>New password</Text>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="At least 8 characters"
-                placeholderTextColor="rgba(196,181,253,0.35)"
-                secureTextEntry
-                autoCapitalize="none"
-                textContentType="newPassword"
-                editable={!busy}
-                style={styles.input}
-              />
-
-              <Text style={[styles.label, styles.labelSpaced]}>
-                Confirm new password
+          <Animated.View style={[styles.header, header]}>
+            <View style={styles.pill}>
+              <View style={styles.pillDot} />
+              <Text style={styles.pillText}>
+                {step === "request" ? "Account recovery" : "Check your inbox"}
               </Text>
-              <TextInput
-                value={confirm}
-                onChangeText={setConfirm}
-                placeholder="Re-enter your password"
-                placeholderTextColor="rgba(196,181,253,0.35)"
-                secureTextEntry
-                autoCapitalize="none"
-                textContentType="newPassword"
-                editable={!busy}
-                style={styles.input}
-                onSubmitEditing={handleReset}
-                returnKeyType="done"
-              />
-            </>
-          )}
+            </View>
+
+            <Text style={styles.h1}>
+              {step === "request" ? "Forgot" : "Set a new"}
+            </Text>
+            <Text style={[styles.h1, styles.h1Accent]}>
+              {step === "request" ? "password?" : "password."}
+            </Text>
+
+            <Text style={styles.sub}>
+              {step === "request"
+                ? "Enter your email and we'll send you a 6-digit reset code."
+                : `Enter the code we sent to ${email}, then choose a new password.`}
+            </Text>
+          </Animated.View>
 
           {notice && !error ? (
-            <View style={styles.notice}>
+            <Animated.View entering={FadeIn.duration(300)} style={styles.notice}>
+              <CheckCircle2 size={16} color="#5eead4" strokeWidth={2} />
               <Text style={styles.noticeText}>{notice}</Text>
-            </View>
+            </Animated.View>
           ) : null}
 
-          {error ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          ) : null}
-
-          <Pressable
-            onPress={step === "request" ? handleSend : handleReset}
-            disabled={step === "request" ? requestDisabled : resetDisabled}
-            style={({ pressed }) => [
-              styles.primaryBtn,
-              (step === "request" ? requestDisabled : resetDisabled) &&
-                styles.btnDisabled,
-              pressed && styles.btnPressed,
-            ]}
-          >
-            {busy ? (
-              <ActivityIndicator color="#0a0118" />
+          <Animated.View style={fields}>
+            {step === "request" ? (
+              <AuthField
+                label="Email"
+                Icon={Mail}
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                accent={VIOLET}
+                editable={!loading}
+              />
             ) : (
-              <Text style={styles.primaryBtnText}>
-                {step === "request" ? "Send reset code" : "Reset password"}
-              </Text>
-            )}
-          </Pressable>
+              <>
+                <AuthField
+                  label="6-digit code"
+                  Icon={KeyRound}
+                  value={code}
+                  onChangeText={(t: string) =>
+                    setCode(t.replace(/\D/g, "").slice(0, 6))
+                  }
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  accent={CYAN}
+                  editable={!loading}
+                  maxLength={6}
+                  placeholder="000000"
+                />
 
-          {step === "reset" ? (
-            <Pressable
-              onPress={handleResend}
-              disabled={busy || cooldown > 0}
-              style={styles.linkBtn}
-            >
-              <Text
-                style={[
-                  styles.linkText,
-                  (busy || cooldown > 0) && styles.linkTextMuted,
-                ]}
+                <AuthField
+                  label="New password"
+                  Icon={Lock}
+                  value={password}
+                  onChangeText={setPassword}
+                  autoComplete="new-password"
+                  isPassword
+                  accent={VIOLET}
+                  editable={!loading}
+                />
+
+                <AuthField
+                  label="Confirm new password"
+                  Icon={Lock}
+                  value={confirm}
+                  onChangeText={setConfirm}
+                  autoComplete="new-password"
+                  isPassword
+                  accent={VIOLET}
+                  editable={!loading}
+                />
+              </>
+            )}
+
+            {error ? (
+              <Animated.View
+                entering={FadeIn.duration(240)}
+                style={styles.errorBox}
               >
-                {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+                <Text style={styles.errorText}>{error}</Text>
+              </Animated.View>
+            ) : null}
+
+            {step === "reset" ? (
+              <Pressable
+                style={styles.forgot}
+                hitSlop={8}
+                onPress={handleResend}
+                disabled={loading || cooldown > 0}
+              >
+                <Text
+                  style={[
+                    styles.forgotText,
+                    (loading || cooldown > 0) && styles.forgotTextMuted,
+                  ]}
+                >
+                  {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </Animated.View>
+
+          <Animated.View style={[styles.ctaWrap, cta]}>
+            <AuthButton
+              label={step === "request" ? "Send reset code" : "Reset password"}
+              onPress={step === "request" ? handleSend : handleReset}
+              loading={loading}
+              colors={[VIOLET, CYAN]}
+            />
+          </Animated.View>
+
+          <Animated.View style={[styles.footer, foot]}>
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={8}
+              disabled={loading}
+              style={styles.backRow}
+            >
+              <ArrowLeft size={14} color="rgba(196,181,253,0.45)" strokeWidth={2} />
+              <Text style={styles.footText}>
+                Back to <Text style={styles.footLink}>sign in</Text>
               </Text>
             </Pressable>
-          ) : null}
-        </View>
-
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>Back to sign in</Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+          </Animated.View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: "#040308" },
+  root: { flex: 1, backgroundColor: "#050409" },
+  flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 40,
+    paddingHorizontal: 26,
+    maxWidth: 460,
+    width: "100%",
+    alignSelf: "center",
   },
-  header: { marginBottom: 28 },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    color: "#a78bfa",
-    marginBottom: 10,
+  logoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    marginBottom: 40,
   },
-  title: {
-    fontSize: 30,
+  wordmark: {
+    color: "#ede9fe",
+    fontSize: 14,
     fontWeight: "800",
-    color: "#f4f0ff",
-    letterSpacing: -0.5,
-    marginBottom: 10,
+    letterSpacing: -0.4,
   },
-  subtitle: {
+  header: { marginBottom: 26 },
+  pill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(139,92,246,0.3)",
+    backgroundColor: "rgba(76,29,149,0.18)",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 18,
+  },
+  pillDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: VIOLET,
+  },
+  pillText: {
+    color: "#c4b5fd",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  h1: {
+    color: "#f4f0ff",
+    fontSize: 42,
+    fontWeight: "800",
+    letterSpacing: -1.2,
+    lineHeight: 46,
+  },
+  h1Accent: { color: CYAN },
+  sub: {
+    marginTop: 14,
+    color: "rgba(196,181,253,0.5)",
     fontSize: 14,
     lineHeight: 21,
-    color: "rgba(196,181,253,0.55)",
-  },
-  card: {
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderWidth: 1,
-    borderColor: "rgba(139,92,246,0.18)",
-    borderRadius: 20,
-    padding: 20,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "rgba(196,181,253,0.65)",
-    marginBottom: 8,
-  },
-  labelSpaced: { marginTop: 16 },
-  input: {
-    borderWidth: 1,
-    borderColor: "rgba(139,92,246,0.22)",
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: "#f0ebff",
-  },
-  codeInput: {
-    fontSize: 22,
-    letterSpacing: 8,
-    textAlign: "center",
-    fontWeight: "700",
+    maxWidth: 300,
   },
   notice: {
-    marginTop: 16,
-    backgroundColor: "rgba(52,211,153,0.1)",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
     borderWidth: 1,
-    borderColor: "rgba(52,211,153,0.25)",
+    borderColor: "rgba(45,212,191,0.25)",
+    backgroundColor: "rgba(13,148,136,0.12)",
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    padding: 13,
+    marginBottom: 20,
   },
-  noticeText: { fontSize: 13, color: "#34d399", lineHeight: 18 },
+  noticeText: {
+    flex: 1,
+    color: "rgba(153,246,228,0.85)",
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
   errorBox: {
-    marginTop: 16,
-    backgroundColor: "rgba(248,113,113,0.1)",
     borderWidth: 1,
     borderColor: "rgba(248,113,113,0.25)",
+    backgroundColor: "rgba(248,113,113,0.09)",
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    padding: 13,
+    marginBottom: 4,
   },
-  errorText: { fontSize: 13, color: "#f87171", lineHeight: 18 },
-  primaryBtn: {
-    marginTop: 20,
-    backgroundColor: "#a78bfa",
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryBtnText: {
-    color: "#0a0118",
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  btnDisabled: { opacity: 0.4 },
-  btnPressed: { opacity: 0.85 },
-  linkBtn: { marginTop: 14, alignItems: "center" },
-  linkText: { fontSize: 13, fontWeight: "600", color: "#a78bfa" },
-  linkTextMuted: { color: "rgba(196,181,253,0.35)" },
-  backBtn: { marginTop: 24, alignItems: "center" },
-  backText: { fontSize: 14, color: "rgba(196,181,253,0.5)" },
+  errorText: { color: "rgba(252,165,165,0.95)", fontSize: 13 },
+  forgot: { alignSelf: "flex-end", marginTop: 2, padding: 4 },
+  forgotText: { color: "rgba(167,139,250,0.6)", fontSize: 13 },
+  forgotTextMuted: { color: "rgba(196,181,253,0.28)" },
+  ctaWrap: { marginTop: 20 },
+  footer: { marginTop: 26, alignItems: "center" },
+  backRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  footText: { color: "rgba(196,181,253,0.45)", fontSize: 14 },
+  footLink: { color: VIOLET, fontWeight: "700" },
 });
