@@ -13,11 +13,13 @@ import {
 import * as DocumentPicker from "expo-document-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FileText, Upload, X, AlertCircle, Check } from "lucide-react-native";
+import { FileText, Upload, X, AlertCircle, Check, Youtube } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import {
   generateMapFromFile,
+  generateMapFromYoutube,
+  isYoutubeUrl,
   validateFile,
   type PickedFile,
   type GenerationStage,
@@ -56,6 +58,8 @@ export default function UploadSheet({
 }) {
   const insets = useSafeAreaInsets();
 
+  const [mode, setMode] = useState<"file" | "youtube">("file");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
   const [file, setFile] = useState<PickedFile | null>(null);
   const [title, setTitle] = useState("");
   const [titleEdited, setTitleEdited] = useState(false);
@@ -64,6 +68,8 @@ export default function UploadSheet({
   const [error, setError] = useState<string | null>(null);
 
   const reset = () => {
+    setMode("file");
+    setYoutubeUrl("");
     setFile(null);
     setTitle("");
     setTitleEdited(false);
@@ -116,12 +122,18 @@ export default function UploadSheet({
     }
   };
 
+  const canSubmit =
+    mode === "file" ? !!file : isYoutubeUrl(youtubeUrl);
+
   const submit = async () => {
-    if (!file || busy) return;
+    if (!canSubmit || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const { mapId } = await generateMapFromFile(file, title, setStage);
+      const { mapId } =
+        mode === "file"
+          ? await generateMapFromFile(file!, title, setStage)
+          : await generateMapFromYoutube(youtubeUrl, title, setStage);
       reset();
       onCreated(mapId);
     } catch (e) {
@@ -173,6 +185,24 @@ statusBarTranslucent
               </Animated.View>
             ) : (
               <>
+                <View style={styles.tabRow}>
+                  <Pressable
+                    onPress={() => { setMode("file"); setError(null); }}
+                    style={[styles.tab, mode === "file" && styles.tabActive]}
+                  >
+                    <Upload size={14} color={mode === "file" ? "#c4b5fd" : FAINT} strokeWidth={2} />
+                    <Text style={[styles.tabText, mode === "file" && styles.tabTextActive]}>File</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => { setMode("youtube"); setError(null); }}
+                    style={[styles.tab, mode === "youtube" && styles.tabActive]}
+                  >
+                    <Youtube size={14} color={mode === "youtube" ? "#c4b5fd" : FAINT} strokeWidth={2} />
+                    <Text style={[styles.tabText, mode === "youtube" && styles.tabTextActive]}>YouTube</Text>
+                  </Pressable>
+                </View>
+
+                {mode === "file" ? (
                 <Pressable onPress={pick} style={styles.dropzone}>
                   {file ? (
                     <View style={styles.fileRow}>
@@ -196,13 +226,34 @@ statusBarTranslucent
                       </View>
                       <Text style={styles.dropTitle}>Choose a file</Text>
                       <Text style={styles.dropHint}>
-                        PDF, DOCX, MD or TXT · up to 6 MB
+                        PDF, DOCX, MD or TXT · up to 8 MB
                       </Text>
                     </View>
                   )}
                 </Pressable>
+                ) : (
+                  <View style={styles.ytBox}>
+                    <Text style={styles.label}>YouTube link</Text>
+                    <TextInput
+                      value={youtubeUrl}
+                      onChangeText={(t) => {
+                        setYoutubeUrl(t);
+                        if (!titleEdited && isYoutubeUrl(t)) setTitle("YouTube video");
+                      }}
+                      placeholder="https://youtube.com/watch?v=..."
+                      placeholderTextColor="rgba(196,181,253,0.25)"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                      style={styles.input}
+                    />
+                    <Text style={styles.ytHint}>
+                      The video needs captions available.
+                    </Text>
+                  </View>
+                )}
 
-                {file ? (
+                {(mode === "file" ? !!file : isYoutubeUrl(youtubeUrl)) ? (
                   <Animated.View entering={FadeInDown.duration(300)}>
                     <Text style={styles.label}>Map title</Text>
                     <TextInput
@@ -230,8 +281,8 @@ statusBarTranslucent
 
             <Pressable
               onPress={submit}
-              disabled={!file || busy}
-              style={[styles.cta, (!file || busy) && styles.ctaDisabled]}
+              disabled={!canSubmit || busy}
+              style={[styles.cta, (!canSubmit || busy) && styles.ctaDisabled]}
             >
               <LinearGradient
                 colors={[VIOLET, CYAN]}
@@ -280,6 +331,17 @@ const styles = StyleSheet.create({
   h2: { color: "#f4f0ff", fontSize: 18, fontWeight: "800", letterSpacing: -0.4 },
   sub: { color: MUTED, fontSize: 13, lineHeight: 19, marginBottom: 18 },
 
+  tabRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  tab: {
+    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7,
+    paddingVertical: 10, borderRadius: 12, borderWidth: 1,
+    borderColor: BORDER, backgroundColor: "rgba(255,255,255,0.02)",
+  },
+  tabActive: { borderColor: "rgba(167,139,250,0.5)", backgroundColor: "rgba(124,58,237,0.14)" },
+  tabText: { color: "rgba(196,181,253,0.45)", fontSize: 13, fontWeight: "600" },
+  tabTextActive: { color: "#ddd6fe" },
+  ytBox: { marginBottom: 14 },
+  ytHint: { color: FAINT, fontSize: 11.5, marginTop: 8, lineHeight: 17 },
   dropzone: {
     borderWidth: 1,
     borderColor: "rgba(139,92,246,0.28)",
