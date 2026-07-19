@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { v4 as uuidv4 } from "uuid";
 import { prisma } from "@/lib/prisma/client";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -7,9 +8,10 @@ import mammoth from "mammoth";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+    const supabase = await createClient();
 
     const formData = await request.formData();
     const file  = formData.get("file") as File | null;
