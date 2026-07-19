@@ -7,6 +7,7 @@ import {
   TextInput,
   RefreshControl,
   StyleSheet,
+  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -20,6 +21,7 @@ import {
   RotateCw,
   Plus,
   SlidersHorizontal,
+  Trash2,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
@@ -39,6 +41,7 @@ import Animated, {
 import { getMaps } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import UploadSheet from "@/components/maps/UploadSheet";
+import { deleteMap } from "@/lib/mapGeneration";
 
 const BG = "#08080c";
 const CARD = "rgba(255,255,255,0.035)";
@@ -122,10 +125,12 @@ function NodeGlyph({ count, color }: { count: number; color: string }) {
 function PressCard({
   children,
   onPress,
+  onLongPress,
   accent,
 }: {
   children: React.ReactNode;
   onPress: () => void;
+  onLongPress?: () => void;
   accent: string;
 }) {
   const s = useSharedValue(1);
@@ -137,6 +142,8 @@ function PressCard({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={450}
       onPressIn={() =>
         (s.value = withSpring(0.975, { damping: 20, stiffness: 400 }))
       }
@@ -247,6 +254,7 @@ export default function MapsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const focus = useSharedValue(0);
 
@@ -278,6 +286,36 @@ export default function MapsScreen() {
       router.push(`/map/${mapId}`);
     },
     [load],
+  );
+
+  const confirmDelete = useCallback(
+    (map: MapItem) => {
+      Alert.alert(
+        "Delete map?",
+        `"${map.title}" and everything in it will be permanently removed.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: async () => {
+              setDeletingId(map.id);
+              const previous = maps;
+              setMaps((cur) => cur.filter((m) => m.id !== map.id));
+              try {
+                await deleteMap(map.id);
+              } catch (e) {
+                setMaps(previous);
+                setError(e instanceof Error ? e.message : "Couldn't delete that map.");
+              } finally {
+                setDeletingId(null);
+              }
+            },
+          },
+        ],
+      );
+    },
+    [maps],
   );
 
   const filtered = useMemo(() => {
@@ -442,6 +480,7 @@ export default function MapsScreen() {
             >
               <PressCard
                 onPress={() => router.push(`/map/${map.id}`)}
+                onLongPress={() => confirmDelete(map)}
                 accent={accent}
               >
                 <View style={styles.row}>
@@ -476,6 +515,13 @@ export default function MapsScreen() {
                         {nodes} {nodes === 1 ? "node" : "nodes"}
                       </Text>
 
+                      {deletingId === map.id && (
+                        <>
+                          <Text style={styles.metaSep}>·</Text>
+                          <Text style={styles.meta}>deleting…</Text>
+                        </>
+                      )}
+
                       {(map._count?.collaborators ?? 0) > 0 && (
                         <>
                           <Text style={styles.metaSep}>·</Text>
@@ -486,6 +532,14 @@ export default function MapsScreen() {
                       )}
                     </View>
                   </View>
+
+                  <Pressable
+                    onPress={() => confirmDelete(map)}
+                    hitSlop={10}
+                    style={styles.cardDelete}
+                  >
+                    <Trash2 size={15} color="rgba(248,113,113,0.55)" strokeWidth={2} />
+                  </Pressable>
                 </View>
               </PressCard>
             </Animated.View>
@@ -684,6 +738,7 @@ const styles = StyleSheet.create({
   metaDot: { width: 4, height: 4, borderRadius: 999 },
   meta: { color: FAINT, fontSize: 11, fontWeight: "500" },
   metaSep: { color: "rgba(196,181,253,0.18)", fontSize: 11 },
+  cardDelete: { padding: 6, marginLeft: 8, alignSelf: "flex-start" },
 
   glyph: { width: 30, height: 30 },
   glyphDot: {
