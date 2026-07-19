@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Modal,
+  Image,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -80,9 +81,12 @@ export default function SettingsScreen() {
 
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   const name = user?.user_metadata?.full_name ?? user?.email ?? "User";
   const email = user?.email ?? "";
+  const avatarUrl = user?.user_metadata?.avatar_url ?? null;
+  const showAvatar = !!avatarUrl && !avatarFailed;
 
   const initials = name
     .split(" ")
@@ -175,7 +179,16 @@ export default function SettingsScreen() {
             style={styles.avatarRing}
           >
             <View style={styles.avatar}>
-              <Text style={styles.initials}>{initials}</Text>
+              {showAvatar ? (
+                <Image
+                  source={{ uri: avatarUrl }}
+                  onError={() => setAvatarFailed(true)}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Text style={styles.initials}>{initials}</Text>
+              )}
             </View>
           </LinearGradient>
 
@@ -358,7 +371,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#16161f",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
+  avatarImage: { width: 72, height: 72 },
   initials: {
     color: "#fff",
     fontSize: 25,
