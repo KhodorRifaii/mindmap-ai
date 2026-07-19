@@ -1,3 +1,4 @@
+import * as FileSystem from "expo-file-system";
 import { supabase } from "@/lib/supabase";
 import { apiFetch } from "@/lib/api";
 
@@ -26,7 +27,7 @@ export const ACCEPTED_TYPES = [
   "text/markdown",
 ];
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILE_BYTES = 6 * 1024 * 1024;
 
 function extensionOf(name: string) {
   const i = name.lastIndexOf(".");
@@ -46,7 +47,7 @@ export function validateFile(file: PickedFile): string | null {
   }
 
   if (typeof file.size === "number" && file.size > MAX_FILE_BYTES) {
-    return "That file is larger than 10 MB. Try a smaller document.";
+    return "That file is larger than 6 MB. Try a smaller document.";
   }
 
   return null;
@@ -76,13 +77,14 @@ export async function uploadDocument(mapId: string, file: PickedFile) {
   const headers = await authHeaders();
   const url = `${BASE}/api/upload`;
 
-  const form = new FormData();
-  form.append("mapId", mapId);
-  form.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.mimeType ?? "application/octet-stream",
-  } as unknown as Blob);
+  let base64: string;
+  try {
+    base64 = await FileSystem.readAsStringAsync(file.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } catch {
+    throw new Error("Couldn't read that file from your device. Try picking it again.");
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
@@ -91,8 +93,13 @@ export async function uploadDocument(mapId: string, file: PickedFile) {
   try {
     res = await fetch(url, {
       method: "POST",
-      headers,
-      body: form,
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mapId,
+        filename: file.name,
+        mimeType: file.mimeType ?? "application/octet-stream",
+        data: base64,
+      }),
       signal: controller.signal,
     });
   } catch (e) {
