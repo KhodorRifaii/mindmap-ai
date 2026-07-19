@@ -107,6 +107,28 @@ export const saveSession = (payload: any) =>
     body: JSON.stringify(payload),
   });
 
+export type AppNotification = {
+  id: string;
+  type: string;
+  message: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+export const getNotifications = () =>
+  apiFetch<{ notifications: AppNotification[] }>("/api/notifications");
+
+export const markNotificationRead = (id: string) =>
+  apiFetch<{ success: boolean }>(`/api/notifications/${id}`, {
+    method: "PATCH",
+  });
+
+export const markAllNotificationsRead = () =>
+  apiFetch<{ success: boolean }>("/api/notifications", {
+    method: "PATCH",
+  });
+
 export type AnalyticsOverview = {
   totalCards: number;
   totalMaps: number;
