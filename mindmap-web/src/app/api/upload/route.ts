@@ -6,6 +6,9 @@ import { prisma } from "@/lib/prisma/client";
 import { extractText, getDocumentProxy } from "unpdf";
 import mammoth from "mammoth";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 type Incoming = {
   mapId: string;
   filename: string;
