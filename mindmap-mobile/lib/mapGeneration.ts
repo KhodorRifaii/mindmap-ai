@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import { supabase } from "@/lib/supabase";
 import { apiFetch } from "@/lib/api";
@@ -73,25 +74,35 @@ export async function createMap(title: string, description?: string) {
   });
 }
 
-async function readFileBase64(file: PickedFile): Promise<string> {
-  const candidates = [file.uri];
+async function readWebBase64(uri: string): Promise<string> {
+  const res = await fetch(uri);
+  const blob = await res.blob();
+
+  const dataUrl: string = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("FileReader failed"));
+    reader.readAsDataURL(blob);
+  });
+
+  const comma = dataUrl.indexOf(",");
+  return comma === -1 ? dataUrl : dataUrl.slice(comma + 1);
+}
+
+async function readNativeBase64(uri: string): Promise<string> {
+  const candidates = [uri];
 
   try {
-    const decoded = decodeURI(file.uri);
-    if (decoded !== file.uri) candidates.push(decoded);
+    const decoded = decodeURI(uri);
+    if (decoded !== uri) candidates.push(decoded);
   } catch {
   }
 
   let lastError: unknown = null;
 
-  for (const uri of candidates) {
+  for (const candidate of candidates) {
     try {
-      const info = await FileSystem.getInfoAsync(uri);
-      if (!info.exists) {
-        lastError = new Error("File no longer exists at " + uri);
-        continue;
-      }
-      return await FileSystem.readAsStringAsync(uri, {
+      return await FileSystem.readAsStringAsync(candidate, {
         encoding: FileSystem.EncodingType.Base64,
       });
     } catch (e) {
@@ -99,11 +110,20 @@ async function readFileBase64(file: PickedFile): Promise<string> {
     }
   }
 
-  const detail =
-    lastError instanceof Error ? lastError.message : String(lastError ?? "unknown");
-  throw new Error(
-    "Couldn't read that file from your device. Try picking it again. (" + detail + ")",
-  );
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+async function readFileBase64(file: PickedFile): Promise<string> {
+  try {
+    return Platform.OS === "web"
+      ? await readWebBase64(file.uri)
+      : await readNativeBase64(file.uri);
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    throw new Error(
+      "Couldn't read that file from your device. Try picking it again. (" + detail + ")",
+    );
+  }
 }
 
 export async function uploadDocument(mapId: string, file: PickedFile) {
