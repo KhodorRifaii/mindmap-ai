@@ -38,6 +38,7 @@ import Animated, {
 
 import { getMaps } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import UploadSheet from "@/components/maps/UploadSheet";
 
 const BG = "#08080c";
 const CARD = "rgba(255,255,255,0.035)";
@@ -245,6 +246,7 @@ export default function MapsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const focus = useSharedValue(0);
 
@@ -268,6 +270,15 @@ export default function MapsScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const handleCreated = useCallback(
+    (mapId: string) => {
+      setUploadOpen(false);
+      load();
+      router.push(`/map/${mapId}`);
+    },
+    [load],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -384,7 +395,7 @@ export default function MapsScreen() {
         keyExtractor={(m) => m.id}
         contentContainerStyle={[
           styles.list,
-          { paddingBottom: insets.bottom + 28 },
+          { paddingBottom: insets.bottom + 96 },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -522,7 +533,7 @@ export default function MapsScreen() {
                 </Pressable>
               ) : (
                 <Pressable
-                  onPress={() => router.push("/(tabs)/maps")}
+                  onPress={() => setUploadOpen(true)}
                   style={styles.emptyCta}
                 >
                   <LinearGradient
@@ -538,6 +549,30 @@ export default function MapsScreen() {
             </Animated.View>
           ) : null
         }
+      />
+
+      {!showEmpty && !showSkeletons ? (
+        <Animated.View
+          entering={FadeIn.delay(300).duration(400)}
+          style={[styles.fabWrap, { bottom: insets.bottom + 20 }]}
+        >
+          <Pressable onPress={() => setUploadOpen(true)} style={styles.fab}>
+            <LinearGradient
+              colors={[VIOLET, CYAN]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Plus size={19} color="#0a0118" strokeWidth={2.8} />
+            <Text style={styles.fabText}>New map</Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
+      <UploadSheet
+        visible={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onCreated={handleCreated}
       />
     </View>
   );
@@ -698,6 +733,23 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.03)",
     marginTop: 8,
   },
+
+  fabWrap: { position: "absolute", right: 20 },
+  fab: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    height: 50,
+    paddingHorizontal: 20,
+    borderRadius: 25,
+    overflow: "hidden",
+    shadowColor: VIOLET,
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  fabText: { color: "#0a0118", fontSize: 14.5, fontWeight: "800" },
 
   empty: { alignItems: "center", marginTop: 44, paddingHorizontal: 20 },
   emptyIcon: {
