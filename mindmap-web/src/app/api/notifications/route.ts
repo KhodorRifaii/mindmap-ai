@@ -1,21 +1,30 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const notifications = await prisma.notification.findMany({
+    const rows = await prisma.notification.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
-      take: 20,
+      take: 50,
     });
 
-    const unread = notifications.filter((n) => !n.read).length;
-    return NextResponse.json({ notifications, unread });
+    const notifications = rows.map((n) => ({
+      id: n.id,
+      type: n.type,
+      message: n.message,
+      link: n.link ?? null,
+      read: n.read,
+      createdAt: n.createdAt,
+    }));
+
+    return NextResponse.json({ notifications });
   } catch (err) {
     console.error("[GET /api/notifications]", err);
     return NextResponse.json({ error: "Failed to load notifications" }, { status: 500 });
@@ -24,28 +33,17 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json().catch(() => ({}));
-    const id = body?.id as string | undefined;
+    await prisma.notification.updateMany({
+      where: { userId: user.id, read: false },
+      data: { read: true },
+    });
 
-    if (id) {
-      await prisma.notification.updateMany({
-        where: { id, userId: user.id },
-        data: { read: true },
-      });
-    } else {
-      await prisma.notification.updateMany({
-        where: { userId: user.id, read: false },
-        data: { read: true },
-      });
-    }
-
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ success: true });
   } catch (err) {
     console.error("[PATCH /api/notifications]", err);
-    return NextResponse.json({ error: "Failed to update" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update notifications" }, { status: 500 });
   }
 }
