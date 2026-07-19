@@ -58,6 +58,7 @@ export default function UploadSheet({
 
   const [file, setFile] = useState<PickedFile | null>(null);
   const [title, setTitle] = useState("");
+  const [titleEdited, setTitleEdited] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<GenerationStage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +66,7 @@ export default function UploadSheet({
   const reset = () => {
     setFile(null);
     setTitle("");
+    setTitleEdited(false);
     setBusy(false);
     setStage(null);
     setError(null);
@@ -106,7 +108,7 @@ export default function UploadSheet({
       }
 
       setFile(picked);
-      if (!title.trim()) {
+      if (!titleEdited) {
         setTitle(picked.name.replace(/\.[^.]+$/, ""));
       }
     } catch {
@@ -205,7 +207,10 @@ statusBarTranslucent
                     <Text style={styles.label}>Map title</Text>
                     <TextInput
                       value={title}
-                      onChangeText={setTitle}
+                      onChangeText={(t) => {
+                        setTitleEdited(true);
+                        setTitle(t);
+                      }}
                       placeholder="Untitled map"
                       placeholderTextColor="rgba(196,181,253,0.25)"
                       style={styles.input}
