@@ -28,7 +28,7 @@ export const ACCEPTED_TYPES = [
   "text/markdown",
 ];
 
-export const MAX_FILE_BYTES = 6 * 1024 * 1024;
+export const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 function extensionOf(name: string) {
   const i = name.lastIndexOf(".");
@@ -48,7 +48,7 @@ export function validateFile(file: PickedFile): string | null {
   }
 
   if (typeof file.size === "number" && file.size > MAX_FILE_BYTES) {
-    return "That file is larger than 6 MB. Try a smaller document.";
+    return "That file is larger than 8 MB. Try a smaller document.";
   }
 
   return null;
@@ -259,4 +259,84 @@ export async function inviteCollaborator(
       body: JSON.stringify({ mapId, email: clean, role }),
     },
   );
+}
+
+const YOUTUBE_TIMEOUT_MS = 60000;
+
+export function isYoutubeUrl(raw: string): boolean {
+  const v = raw.trim();
+  if (!v) return false;
+  return /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)[\w-]{11}/.test(v)
+    || /^[\w-]{11}$/.test(v);
+}
+
+export async function transcribeYoutube(mapId: string, url: string) {
+  const headers = await authHeaders();
+  const endpoint = `${BASE}/api/youtube`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), YOUTUBE_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ mapId, url: url.trim() }),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") {
+      throw new Error("Fetching the transcript timed out. Try again.");
+    }
+    throw new Error("Couldn't reach the server. Is it running on the same network?");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const body = await res.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw new Error(`Server didn't return JSON (status ${res.status}).`);
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data === "object" && data !== null && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Couldn't process that video (${res.status})`;
+    throw new Error(msg);
+  }
+
+  return data as { documentId: string; text: string };
+}
+
+export async function generateMapFromYoutube(
+  url: string,
+  title: string,
+  onStage: (stage: GenerationStage) => void,
+): Promise<{ mapId: string; nodeCount: number }> {
+  if (!isYoutubeUrl(url)) {
+    throw new Error("That doesn't look like a valid YouTube link.");
+  }
+
+  onStage("creating");
+  const { map } = await createMap(title || "YouTube video");
+
+  onStage("uploading");
+  const { text } = await transcribeYoutube(map.id, url);
+
+  onStage("generating");
+  const result = await generateFromText(map.id, text);
+
+  onStage("done");
+  return { mapId: map.id, nodeCount: result.nodes.length };
+}
+
+export async function deleteMap(mapId: string) {
+  return apiFetch<{ success: boolean }>(`/api/maps/${mapId}`, {
+    method: "DELETE",
+  });
 }
