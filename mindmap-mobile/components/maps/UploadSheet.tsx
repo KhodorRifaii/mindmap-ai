@@ -194,7 +194,7 @@ statusBarTranslucent
                       </View>
                       <Text style={styles.dropTitle}>Choose a file</Text>
                       <Text style={styles.dropHint}>
-                        PDF, DOCX, MD or TXT · up to 10 MB
+                        PDF, DOCX, MD or TXT · up to 6 MB
                       </Text>
                     </View>
                   )}
