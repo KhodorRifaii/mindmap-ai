@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
 import { YoutubeTranscript } from "youtube-transcript";
 
@@ -17,14 +17,19 @@ function extractVideoId(url: string): string | null {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { url, mapId } = await request.json();
     if (!url || !mapId) {
       return NextResponse.json({ error: "url and mapId required" }, { status: 400 });
     }
+
+    const map = await prisma.map.findFirst({
+      where: { id: mapId, ownerId: user.id },
+      select: { id: true },
+    });
+    if (!map) return NextResponse.json({ error: "Map not found" }, { status: 404 });
 
     const videoId = extractVideoId(String(url).trim());
     if (!videoId) {
