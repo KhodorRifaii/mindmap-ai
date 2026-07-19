@@ -73,18 +73,44 @@ export async function createMap(title: string, description?: string) {
   });
 }
 
+async function readFileBase64(file: PickedFile): Promise<string> {
+  const candidates = [file.uri];
+
+  try {
+    const decoded = decodeURI(file.uri);
+    if (decoded !== file.uri) candidates.push(decoded);
+  } catch {
+  }
+
+  let lastError: unknown = null;
+
+  for (const uri of candidates) {
+    try {
+      const info = await FileSystem.getInfoAsync(uri);
+      if (!info.exists) {
+        lastError = new Error("File no longer exists at " + uri);
+        continue;
+      }
+      return await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    } catch (e) {
+      lastError = e;
+    }
+  }
+
+  const detail =
+    lastError instanceof Error ? lastError.message : String(lastError ?? "unknown");
+  throw new Error(
+    "Couldn't read that file from your device. Try picking it again. (" + detail + ")",
+  );
+}
+
 export async function uploadDocument(mapId: string, file: PickedFile) {
   const headers = await authHeaders();
   const url = `${BASE}/api/upload`;
 
-  let base64: string;
-  try {
-    base64 = await FileSystem.readAsStringAsync(file.uri, {
-      encoding: FileSystem.EncodingType.Base64,
-    });
-  } catch {
-    throw new Error("Couldn't read that file from your device. Try picking it again.");
-  }
+  const base64 = await readFileBase64(file);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
