@@ -13,7 +13,7 @@ import {
 import * as DocumentPicker from "expo-document-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { FileText, Upload, X, AlertCircle, Check, Youtube } from "lucide-react-native";
+import { FileText, Upload, X, AlertCircle, Check, Link2 } from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import {
@@ -197,7 +197,7 @@ statusBarTranslucent
                     onPress={() => { setMode("youtube"); setError(null); }}
                     style={[styles.tab, mode === "youtube" && styles.tabActive]}
                   >
-                    <Youtube size={14} color={mode === "youtube" ? "#c4b5fd" : FAINT} strokeWidth={2} />
+                    <Link2 size={14} color={mode === "youtube" ? "#c4b5fd" : FAINT} strokeWidth={2} />
                     <Text style={[styles.tabText, mode === "youtube" && styles.tabTextActive]}>YouTube</Text>
                   </Pressable>
                 </View>
