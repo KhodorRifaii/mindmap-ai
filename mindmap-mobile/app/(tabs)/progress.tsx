@@ -40,7 +40,6 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
-  SharedValue,
 } from "react-native-reanimated";
 
 import { getAnalytics, type AnalyticsResponse } from "@/lib/api";
@@ -51,7 +50,6 @@ const CARD = "rgba(255,255,255,0.05)";
 const CARD_BORDER = "rgba(139,92,246,0.16)";
 const BORDER = "rgba(255,255,255,0.08)";
 const MUTED = "rgba(196,181,253,0.42)";
-const FAINT = "rgba(196,181,253,0.26)";
 const VIOLET = "#a78bfa";
 const CYAN = "#22d3ee";
 const GREEN = "#4ade80";
@@ -65,20 +63,12 @@ function toneFor(v: number) {
   return v >= 80 ? GREEN : v >= 50 ? AMBER : RED;
 }
 
-function computeStreak(daily: { date: string; sessions: number }[]) {
-  let streak = 0;
-  for (let i = daily.length - 1; i >= 0; i--) {
-    if (daily[i].sessions > 0) streak++;
-    else break;
-  }
-  return streak;
-}
-
 function CountUp({ value, style }: { value: number; style?: object }) {
   const [display, setDisplay] = useState(0);
+  const safe = Number.isFinite(value) ? value : 0;
 
   useEffect(() => {
-    if (value <= 0) {
+    if (safe <= 0) {
       setDisplay(0);
       return;
     }
@@ -89,11 +79,11 @@ function CountUp({ value, style }: { value: number; style?: object }) {
       if (elapsed < 0) return;
       const t = Math.min(1, elapsed / duration);
       const eased = 1 - Math.pow(1 - t, 3);
-      setDisplay(value * eased);
+      setDisplay(safe * eased);
       if (t >= 1) clearInterval(id);
     }, 40);
     return () => clearInterval(id);
-  }, [value]);
+  }, [safe]);
 
   return <Text style={style}>{Math.round(display)}</Text>;
 }
@@ -368,7 +358,7 @@ export default function ProgressScreen() {
   }, [load]);
 
   const overview = data?.overview;
-  const streak = data ? computeStreak(data.dailyActivity) : 0;
+  const streak = overview?.streak ?? 0;
   const weekColor = overview ? toneFor(overview.weekAvg) : VIOLET;
 
   return (
@@ -436,7 +426,7 @@ export default function ProgressScreen() {
             <View style={styles.tileGrid}>
               <StatTile label="maps" value={overview.totalMaps} Icon={MapIcon} color="#38bdf8" index={0} />
               <StatTile label="nodes" value={overview.totalNodes} Icon={Brain} color={VIOLET} index={1} />
-              <StatTile label="flashcards" value={overview.totalFlashcards} Icon={BookOpen} color={AMBER} index={2} />
+              <StatTile label="flashcards" value={overview.totalCards} Icon={BookOpen} color={AMBER} index={2} />
               <StatTile label="quizzes" value={overview.totalSessions} Icon={Target} color={GREEN} index={3} />
             </View>
 
