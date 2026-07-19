@@ -6,39 +6,76 @@ import { prisma } from "@/lib/prisma/client";
 import { extractText, getDocumentProxy } from "unpdf";
 import mammoth from "mammoth";
 
+type Incoming = {
+  mapId: string;
+  filename: string;
+  mimeType: string;
+  buffer: Buffer;
+};
+
+async function readIncoming(request: Request): Promise<Incoming | null> {
+  const contentType = request.headers.get("content-type") ?? "";
+
+  if (contentType.includes("application/json")) {
+    const body = await request.json();
+    const { mapId, filename, mimeType, data } = body ?? {};
+    if (!mapId || !filename || typeof data !== "string") return null;
+    return {
+      mapId: String(mapId),
+      filename: String(filename),
+      mimeType: String(mimeType ?? "application/octet-stream"),
+      buffer: Buffer.from(data, "base64"),
+    };
+  }
+
+  const formData = await request.formData();
+  const file = formData.get("file") as File | null;
+  const mapId = formData.get("mapId") as string | null;
+  if (!file || !mapId || typeof file.arrayBuffer !== "function") return null;
+
+  return {
+    mapId,
+    filename: file.name,
+    mimeType: file.type,
+    buffer: Buffer.from(await file.arrayBuffer()),
+  };
+}
+
 export async function POST(request: Request) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const supabase = await createClient();
-
-    const formData = await request.formData();
-    const file  = formData.get("file") as File | null;
-    const mapId = formData.get("mapId") as string | null;
-    if (!file || !mapId) {
+    const incoming = await readIncoming(request);
+    if (!incoming) {
       return NextResponse.json({ error: "file and mapId required" }, { status: 400 });
     }
 
-    const buffer   = Buffer.from(await file.arrayBuffer());
-    const filename = `${uuidv4()}-${file.name}`;
+    const { mapId, filename: originalName, mimeType, buffer } = incoming;
+
+    if (buffer.length === 0) {
+      return NextResponse.json({ error: "That file appears to be empty." }, { status: 400 });
+    }
+
+    const supabase = await createClient();
+    const storedName = `${uuidv4()}-${originalName}`;
 
     const { error: uploadError } = await supabase.storage
       .from("documents")
-      .upload(`${user.id}/${filename}`, buffer, { contentType: file.type });
+      .upload(`${user.id}/${storedName}`, buffer, { contentType: mimeType });
     if (uploadError) throw uploadError;
 
     const { data: urlData } = supabase.storage
       .from("documents")
-      .getPublicUrl(`${user.id}/${filename}`);
+      .getPublicUrl(`${user.id}/${storedName}`);
 
     const doc = await prisma.document.create({
-      data: { mapId, filename: file.name, fileUrl: urlData.publicUrl, processed: false },
+      data: { mapId, filename: originalName, fileUrl: urlData.publicUrl, processed: false },
     });
 
     let text = "";
     try {
-      text = await extractTextFromFile(file, buffer);
+      text = await extractTextFromBuffer(originalName, mimeType, buffer);
     } catch (e) {
       console.error("[upload] extraction error", e);
       return NextResponse.json(
@@ -65,27 +102,30 @@ export async function POST(request: Request) {
   }
 }
 
-async function extractTextFromFile(file: File, buffer: Buffer): Promise<string> {
-  const name = file.name.toLowerCase();
-  const type = file.type;
+async function extractTextFromBuffer(
+  name: string,
+  type: string,
+  buffer: Buffer,
+): Promise<string> {
+  const lower = name.toLowerCase();
 
-  if (type === "text/plain" || name.endsWith(".txt") || name.endsWith(".md")) {
+  if (type === "text/plain" || lower.endsWith(".txt") || lower.endsWith(".md")) {
     return buffer.toString("utf-8");
   }
 
   if (
     type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
-    name.endsWith(".docx")
+    lower.endsWith(".docx")
   ) {
     const result = await mammoth.extractRawText({ buffer });
     return result.value ?? "";
   }
 
-  if (name.endsWith(".doc") && !name.endsWith(".docx")) {
+  if (lower.endsWith(".doc") && !lower.endsWith(".docx")) {
     throw new Error("Legacy .doc format is not supported. Please save as .docx and re-upload.");
   }
 
-  if (type === "application/pdf" || name.endsWith(".pdf")) {
+  if (type === "application/pdf" || lower.endsWith(".pdf")) {
     const pdf = await getDocumentProxy(new Uint8Array(buffer));
     const { text } = await extractText(pdf, { mergePages: true });
     return Array.isArray(text) ? text.join("\n") : text;
