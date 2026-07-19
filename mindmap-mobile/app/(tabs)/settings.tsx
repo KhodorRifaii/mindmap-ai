@@ -24,7 +24,6 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
-  Easing,
   FadeIn,
   FadeInDown,
 } from "react-native-reanimated";
@@ -109,16 +108,16 @@ export default function SettingsScreen() {
     {
       icon: Bell,
       label: "Notifications",
-      sub: "Not configured yet",
+      sub: "Invites and updates",
       tint: CYAN,
-      onPress: undefined,
+      onPress: () => router.push("/settings/notifications"),
     },
     {
       icon: Shield,
       label: "Privacy & data",
       sub: "How we handle your uploads",
       tint: GREEN,
-      onPress: undefined,
+      onPress: () => router.push("/settings/privacy-data"),
     },
   ];
 
@@ -127,19 +126,19 @@ export default function SettingsScreen() {
       icon: FileText,
       label: "Terms of Service",
       tint: VIOLET,
-      onPress: undefined,
+      onPress: () => router.push("/settings/terms"),
     },
     {
       icon: Shield,
       label: "Privacy Policy",
       tint: CYAN,
-      onPress: undefined,
+      onPress: () => router.push("/settings/privacy-policy"),
     },
     {
       icon: HelpCircle,
       label: "Help & support",
       tint: MUTED,
-      onPress: undefined,
+      onPress: () => router.push("/settings/help"),
     },
   ];
 
