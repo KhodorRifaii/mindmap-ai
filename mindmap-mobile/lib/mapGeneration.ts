@@ -1,0 +1,209 @@
+import { supabase } from "@/lib/supabase";
+import { apiFetch } from "@/lib/api";
+
+const BASE = process.env.EXPO_PUBLIC_APP_URL!;
+const UPLOAD_TIMEOUT_MS = 60000;
+const GENERATE_TIMEOUT_MS = 120000;
+
+export type PickedFile = {
+  uri: string;
+  name: string;
+  mimeType?: string | null;
+  size?: number | null;
+};
+
+export type GenerationStage =
+  | "creating"
+  | "uploading"
+  | "extracting"
+  | "generating"
+  | "done";
+
+export const ACCEPTED_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+  "text/markdown",
+];
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function extensionOf(name: string) {
+  const i = name.lastIndexOf(".");
+  return i === -1 ? "" : name.slice(i).toLowerCase();
+}
+
+export function validateFile(file: PickedFile): string | null {
+  const ext = extensionOf(file.name);
+
+  if (ext === ".doc") {
+    return "Legacy .doc files aren't supported. Save it as .docx and try again.";
+  }
+
+  const allowed = [".pdf", ".docx", ".txt", ".md"];
+  if (!allowed.includes(ext)) {
+    return "Choose a PDF, Word (.docx), Markdown, or text file.";
+  }
+
+  if (typeof file.size === "number" && file.size > MAX_FILE_BYTES) {
+    return "That file is larger than 10 MB. Try a smaller document.";
+  }
+
+  return null;
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const headers: Record<string, string> = {};
+  if (session?.access_token) {
+    headers.Authorization = `Bearer ${session.access_token}`;
+  }
+  return headers;
+}
+
+export async function createMap(title: string, description?: string) {
+  return apiFetch<{ map: { id: string; title: string } }>("/api/maps", {
+    method: "POST",
+    body: JSON.stringify({
+      title: title.trim().slice(0, 100),
+      description: description?.trim().slice(0, 500) || undefined,
+      isPublic: false,
+    }),
+  });
+}
+
+export async function uploadDocument(mapId: string, file: PickedFile) {
+  const headers = await authHeaders();
+  const url = `${BASE}/api/upload`;
+
+  const form = new FormData();
+  form.append("mapId", mapId);
+  form.append("file", {
+    uri: file.uri,
+    name: file.name,
+    type: file.mimeType ?? "application/octet-stream",
+  } as unknown as Blob);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: form,
+      signal: controller.signal,
+    });
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") {
+      throw new Error("Upload timed out. Check your connection and try again.");
+    }
+    throw new Error("Couldn't reach the server. Is it running on the same network?");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const text = await res.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Server didn't return JSON (status ${res.status}).`);
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data === "object" && data !== null && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Upload failed (${res.status})`;
+    throw new Error(msg);
+  }
+
+  return data as { documentId: string; text: string };
+}
+
+export async function generateFromText(mapId: string, text: string) {
+  const headers = await authHeaders();
+  const url = `${BASE}/api/ai/generate-map`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GENERATE_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ mapId, text }),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    if (e instanceof Error && e.name === "AbortError") {
+      throw new Error("Generation timed out. The document may be too large.");
+    }
+    throw new Error("Couldn't reach the server while generating.");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const body = await res.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    throw new Error(`Server didn't return JSON (status ${res.status}).`);
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data === "object" && data !== null && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Generation failed (${res.status})`;
+    throw new Error(msg);
+  }
+
+  return data as { nodes: unknown[]; edges: unknown[] };
+}
+
+export async function generateMapFromFile(
+  file: PickedFile,
+  title: string,
+  onStage: (stage: GenerationStage) => void,
+): Promise<{ mapId: string; nodeCount: number }> {
+  const invalid = validateFile(file);
+  if (invalid) throw new Error(invalid);
+
+  onStage("creating");
+  const { map } = await createMap(title || file.name.replace(/\.[^.]+$/, ""));
+
+  onStage("uploading");
+  const { text } = await uploadDocument(map.id, file);
+
+  onStage("generating");
+  const result = await generateFromText(map.id, text);
+
+  onStage("done");
+  return { mapId: map.id, nodeCount: result.nodes.length };
+}
+
+export async function inviteCollaborator(
+  mapId: string,
+  email: string,
+  role: "VIEWER" | "EDITOR" = "EDITOR",
+) {
+  const clean = email.trim().toLowerCase();
+
+  if (!clean) throw new Error("Enter an email address.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+    throw new Error("That doesn't look like a valid email.");
+  }
+
+  return apiFetch<{ collaborator: { id: string; role: string } }>(
+    "/api/collaborators",
+    {
+      method: "POST",
+      body: JSON.stringify({ mapId, email: clean, role }),
+    },
+  );
+}
