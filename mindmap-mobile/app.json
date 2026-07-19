@@ -19,6 +19,7 @@
       "package": "com.mindmapai.app"
     },
     "ios": {
+      "infoPlist": { "NSPhotoLibraryUsageDescription": "Choose a profile photo." },
       "supportsTablet": true,
       "bundleIdentifier": "com.mindmapai.app"
     }
