@@ -2,10 +2,30 @@ import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 
+function resolveBase(request: Request, origin: string): string {
+  const host =
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+
+  if (!host) return origin;
+
+  const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+  const proto =
+    request.headers.get("x-forwarded-proto") ?? (isLocal ? "http" : "http");
+
+  return `${proto}://${host}`;
+}
+
+function safeNext(raw: string | null): string {
+  if (!raw) return "/dashboard";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
+  return raw;
+}
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const code  = searchParams.get("code");
-  const next  = searchParams.get("next") ?? "/dashboard";
+  const code = searchParams.get("code");
+  const next = safeNext(searchParams.get("next"));
+  const base = resolveBase(request, origin);
 
   if (code) {
     const supabase = await createClient();
@@ -27,9 +47,11 @@ export async function GET(request: Request) {
         },
       });
 
-      return NextResponse.redirect(`${origin}${next}`);
+      return NextResponse.redirect(`${base}${next}`);
     }
+
+    console.error("[GET /auth/callback] exchange failed", error);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth_failed`);
+  return NextResponse.redirect(`${base}/login?error=auth_failed`);
 }
