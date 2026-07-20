@@ -20,6 +20,7 @@ model User {
   quizSessions   QuizSession[]
   comments       Comment[]
   notifications  Notification[]
+  chatMessages   ChatMessage[]
 
   @@map("users")
 }
@@ -47,6 +48,7 @@ model Map {
   quizSessions   QuizSession[]
   documents      Document[]
   comments       Comment[]
+  chatMessages   ChatMessage[]
 
   @@map("maps")
 }
@@ -209,4 +211,19 @@ model Notification {
 
   @@index([userId, read])
   @@map("notifications")
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  mapId     String
+  userId    String
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  map  Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([mapId, userId, createdAt])
+  @@map("chat_messages")
 }
