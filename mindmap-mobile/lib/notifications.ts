@@ -1,39 +1,57 @@
-import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Platform } from "react-native";
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import Constants from "expo-constants";
 
-const isExpoGo =
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+export const PUSH_SUPPORTED = Platform.OS === "ios" || Platform.OS === "android";
 
-export async function registerForPushNotifications() {
-  if (isExpoGo) {
-    console.log("Push notifications are disabled in Expo Go.");
-    return null;
-  }
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: false,
+    shouldSetBadge: true,
+  }),
+});
 
-  const Notifications = await import("expo-notifications");
-  const Device = await import("expo-device");
+function projectId(): string | undefined {
+  return (
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    Constants.easConfig?.projectId ??
+    undefined
+  );
+}
+
+export async function registerForPushNotifications(): Promise<string | null> {
+  if (!PUSH_SUPPORTED) return null;
 
   if (!Device.isDevice) return null;
 
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let status = existing;
+  try {
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "Default",
+        importance: Notifications.AndroidImportance.DEFAULT,
+        lightColor: "#a78bfa",
+      });
+    }
 
-  if (existing !== "granted") {
-    const req = await Notifications.requestPermissionsAsync();
-    status = req.status;
+    const existing = await Notifications.getPermissionsAsync();
+    let status = existing.status;
+
+    if (status !== "granted") {
+      const asked = await Notifications.requestPermissionsAsync();
+      status = asked.status;
+    }
+
+    if (status !== "granted") return null;
+
+    const id = projectId();
+    const token = await Notifications.getExpoPushTokenAsync(
+      id ? { projectId: id } : undefined,
+    );
+
+    return token.data ?? null;
+  } catch {
+    return null;
   }
-
-  if (status !== "granted") return null;
-
-  if (Platform.OS === "android") {
-    await Notifications.setNotificationChannelAsync("default", {
-      name: "default",
-      importance: Notifications.AndroidImportance.MAX,
-    });
-  }
-
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-  const token = await Notifications.getExpoPushTokenAsync({ projectId });
-
-  return token.data;
 }
