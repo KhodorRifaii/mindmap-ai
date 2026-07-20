@@ -892,12 +892,14 @@ export default function MapDetailScreen() {
       if (text.trim()) {
         saveChatMessage(id, "assistant", text).catch(() => {});
       }
-    } catch {
+    } catch (e) {
+      const detail =
+        e instanceof Error && e.message ? e.message : "Try asking again.";
       setMessages((prev) => {
         const updated = [...prev];
         updated[updated.length - 1] = {
           role: "assistant",
-          content: "That response didn't come through. Try asking again.",
+          content: `That response didn't come through. ${detail}`,
         };
         return updated;
       });
