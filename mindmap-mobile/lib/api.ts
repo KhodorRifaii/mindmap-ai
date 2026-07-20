@@ -201,7 +201,8 @@ export const clearChatHistory = (mapId: string) =>
     method: "DELETE",
   });
 
-const STREAM_TIMEOUT_MS = 30000;
+const STREAM_CONNECT_TIMEOUT_MS = 30000;
+const STREAM_TOTAL_TIMEOUT_MS = 180000;
 
 export async function streamChat(payload: {
   messages: { role: string; content: string }[];
@@ -216,9 +217,27 @@ export async function streamChat(payload: {
   const url = `${BASE}/api/ai/chat`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
   const onAbort = () => controller.abort();
   payload.signal?.addEventListener("abort", onAbort);
+
+  let connectTimer: ReturnType<typeof setTimeout> | null = setTimeout(
+    () => controller.abort(),
+    STREAM_CONNECT_TIMEOUT_MS,
+  );
+
+  const totalTimer = setTimeout(
+    () => controller.abort(),
+    STREAM_TOTAL_TIMEOUT_MS,
+  );
+
+  const cleanup = () => {
+    if (connectTimer) {
+      clearTimeout(connectTimer);
+      connectTimer = null;
+    }
+    clearTimeout(totalTimer);
+    payload.signal?.removeEventListener("abort", onAbort);
+  };
 
   let res: Response;
 
@@ -234,34 +253,44 @@ export async function streamChat(payload: {
       }),
     });
   } catch (e) {
-    clearTimeout(timer);
-    payload.signal?.removeEventListener("abort", onAbort);
-    throw networkError(url, e, STREAM_TIMEOUT_MS);
+    cleanup();
+    throw networkError(url, e, STREAM_CONNECT_TIMEOUT_MS);
+  }
+
+  if (connectTimer) {
+    clearTimeout(connectTimer);
+    connectTimer = null;
   }
 
   if (res.status === 401) {
-    clearTimeout(timer);
-    payload.signal?.removeEventListener("abort", onAbort);
+    cleanup();
     throw new Error("Not authorized. Try signing out and back in.");
   }
 
   if (!res.ok) {
-    clearTimeout(timer);
-    payload.signal?.removeEventListener("abort", onAbort);
-    throw new Error(`Chat failed (${res.status})`);
+    let detail = "";
+    try {
+      const body = await res.text();
+      const parsed = JSON.parse(body);
+      if (parsed?.error) detail = `: ${parsed.error}`;
+    } catch {
+    }
+    cleanup();
+    throw new Error(`The tutor couldn't respond (${res.status})${detail}`);
   }
 
-  const reader = res.body?.getReader();
+  const reader = res.body?.getReader?.();
 
   if (!reader) {
     try {
       const full = await res.text();
-      payload.onChunk(full);
+      if (full) payload.onChunk(full);
+      return;
+    } catch (e) {
+      throw networkError(url, e, STREAM_TOTAL_TIMEOUT_MS);
     } finally {
-      clearTimeout(timer);
-      payload.signal?.removeEventListener("abort", onAbort);
+      cleanup();
     }
-    return;
   }
 
   const decoder = new TextDecoder();
@@ -270,14 +299,12 @@ export async function streamChat(payload: {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      clearTimeout(timer);
       payload.onChunk(decoder.decode(value, { stream: true }));
     }
   } catch (e) {
-    throw networkError(url, e, STREAM_TIMEOUT_MS);
+    throw networkError(url, e, STREAM_TOTAL_TIMEOUT_MS);
   } finally {
-    clearTimeout(timer);
-    payload.signal?.removeEventListener("abort", onAbort);
+    cleanup();
     reader.releaseLock();
   }
 }
