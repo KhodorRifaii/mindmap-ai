@@ -175,6 +175,32 @@ export type AnalyticsResponse = {
 
 export const getAnalytics = () => apiFetch<AnalyticsResponse>("/api/analytics");
 
+
+export type ChatMessageRow = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+};
+
+export const getChatHistory = (mapId: string) =>
+  apiFetch<{ messages: ChatMessageRow[] }>(`/api/chat?mapId=${encodeURIComponent(mapId)}`);
+
+export const saveChatMessage = (
+  mapId: string,
+  role: "user" | "assistant",
+  content: string,
+) =>
+  apiFetch<{ message: ChatMessageRow }>("/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ mapId, role, content }),
+  });
+
+export const clearChatHistory = (mapId: string) =>
+  apiFetch<{ success: boolean }>(`/api/chat?mapId=${encodeURIComponent(mapId)}`, {
+    method: "DELETE",
+  });
+
 const STREAM_TIMEOUT_MS = 30000;
 
 export async function streamChat(payload: {
