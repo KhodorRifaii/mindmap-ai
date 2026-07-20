@@ -9,7 +9,15 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a profile photo from your library."
+        }
+      ],
+      "expo-document-picker"
     ],
     "android": {
       "adaptiveIcon": {
@@ -19,7 +27,9 @@
       "package": "com.mindmapai.app"
     },
     "ios": {
-      "infoPlist": { "NSPhotoLibraryUsageDescription": "Choose a profile photo." },
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Choose a profile photo."
+      },
       "supportsTablet": true,
       "bundleIdentifier": "com.mindmapai.app"
     }
