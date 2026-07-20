@@ -14,10 +14,16 @@ export async function GET(
     const map = await prisma.map.findUnique({
       where: { id },
       include: {
-        owner: { select: { id: true, name: true, avatarUrl: true } },
+        owner: { select: { id: true, name: true, email: true, avatarUrl: true } },
         nodes: { orderBy: { createdAt: "asc" } },
         edges: true,
-        collaborators: { select: { userId: true, role: true } },
+        collaborators: {
+          select: {
+            role: true,
+            userId: true,
+            user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          },
+        },
       },
     });
     if (!map) return NextResponse.json({ error: "Map not found" }, { status: 404 });
@@ -28,7 +34,7 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    return NextResponse.json({ map });
+    return NextResponse.json({ map: { ...map, isOwner } });
   } catch (err) {
     console.error("[GET /api/maps/[id]]", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
