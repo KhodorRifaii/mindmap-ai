@@ -40,8 +40,6 @@ import Animated, {
   withSpring,
   withTiming,
   withRepeat,
-  withDelay,
-  withSequence,
   cancelAnimation,
   runOnJS,
   Easing,
@@ -53,6 +51,10 @@ import Animated, {
 
 import { getMap, streamChat } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import CollaboratorsPanel, {
+  type Collaborator,
+  type Person,
+} from "@/components/maps/CollaboratorsPanel";
 
 const BG = "#08080c";
 const CARD = "rgba(255,255,255,0.035)";
@@ -103,9 +105,12 @@ type MapData = {
   title: string;
   nodes?: MapNode[];
   edges?: MapEdge[];
+  isOwner?: boolean;
+  owner?: Person | null;
+  collaborators?: Collaborator[];
 };
 
-type Tab = "nodes" | "graph" | "chat";
+type Tab = "nodes" | "graph" | "chat" | "people";
 
 function colorFor(node: MapNode, index: number) {
   return node.color || NODE_COLORS[index % NODE_COLORS.length];
@@ -787,6 +792,14 @@ export default function MapDetailScreen() {
     }
   };
 
+  const refreshMap = async () => {
+    try {
+      const d = await getMap(id);
+      setMap(d?.map ?? null);
+    } catch {
+    }
+  };
+
   useEffect(() => {
     loadMap();
   }, [id]);
@@ -848,6 +861,7 @@ export default function MapDetailScreen() {
 
   const nodes = map?.nodes ?? [];
   const edges = map?.edges ?? [];
+  const collaborators = map?.collaborators ?? [];
 
   const relatedNodes = (() => {
     if (!selectedNode) return [];
@@ -879,9 +893,16 @@ export default function MapDetailScreen() {
       </View>
 
       <View style={styles.tabBar}>
-        {(["nodes", "graph", "chat"] as const).map((t) => {
+        {(["nodes", "graph", "chat", "people"] as const).map((t) => {
           const active = tab === t;
-          const label = t === "nodes" ? "Concepts" : t === "graph" ? "Graph" : "AI Tutor";
+          const label =
+            t === "nodes"
+              ? "Concepts"
+              : t === "graph"
+                ? "Graph"
+                : t === "chat"
+                  ? "Tutor"
+                  : "People";
           return (
             <Pressable
               key={t}
@@ -1024,6 +1045,18 @@ export default function MapDetailScreen() {
         </View>
       ) : null}
 
+      {tab === "people" ? (
+        <CollaboratorsPanel
+          mapId={id}
+          mapTitle={map?.title}
+          owner={map?.owner}
+          collaborators={collaborators}
+          isOwner={!!map?.isOwner}
+          onInvited={refreshMap}
+          bottomInset={insets.bottom}
+        />
+      ) : null}
+
       {tab === "chat" ? (
         <KeyboardAvoidingView
           style={styles.flex}
@@ -1142,10 +1175,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(167,139,250,0.1)",
   },
 
-  tabBar: { flexDirection: "row", gap: 8, paddingHorizontal: 20, marginBottom: 18 },
+  tabBar: { flexDirection: "row", gap: 6, paddingHorizontal: 20, marginBottom: 18 },
   tabWrap: { flex: 1 },
   tab: {
     paddingVertical: 10,
+    paddingHorizontal: 4,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -1155,7 +1189,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tabActive: { borderColor: "rgba(167,139,250,0.4)" },
-  tabText: { color: MUTED, fontSize: 13, fontWeight: "600" },
+  tabText: { color: MUTED, fontSize: 12.5, fontWeight: "600" },
   tabTextActive: { color: "#f4f0ff" },
 
   errorBox: {
