@@ -59,6 +59,7 @@ import {
   clearChatHistory,
 } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import MarkdownText from "@/components/MarkdownText";
 import CollaboratorsPanel, {
   type Collaborator,
   type Person,
@@ -1180,7 +1181,13 @@ export default function MapDetailScreen() {
                     </View>
                   ) : (
                     <View style={styles.aiBubble}>
-                      {streaming ? <TypingDots /> : <Text style={styles.aiText}>{msg.content}</Text>}
+                      {streaming ? (
+                        <TypingDots />
+                      ) : (
+                        <MarkdownText color="#f4f0ff" size={14}>
+                          {msg.content}
+                        </MarkdownText>
+                      )}
                     </View>
                   )}
                 </Animated.View>
