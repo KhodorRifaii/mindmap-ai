@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,6 +32,7 @@ import {
   RotateCw,
   Link2,
   X,
+  Trash2,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
@@ -49,7 +51,13 @@ import Animated, {
   SharedValue,
 } from "react-native-reanimated";
 
-import { getMap, streamChat } from "@/lib/api";
+import {
+  getMap,
+  streamChat,
+  getChatHistory,
+  saveChatMessage,
+  clearChatHistory,
+} from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import CollaboratorsPanel, {
   type Collaborator,
@@ -775,6 +783,7 @@ export default function MapDetailScreen() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
 
   const scrollRef = useRef<ScrollView>(null);
   const sendScale = useSharedValue(1);
@@ -804,6 +813,50 @@ export default function MapDetailScreen() {
     loadMap();
   }, [id]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setHistoryLoading(true);
+      try {
+        const d = await getChatHistory(id);
+        if (!cancelled) {
+          setMessages(
+            (d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })),
+          );
+        }
+      } catch {
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  const clearHistory = () => {
+    Alert.alert(
+      "Clear conversation?",
+      "This deletes every message in this tutor session. It can't be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: async () => {
+            const previous = messages;
+            setMessages([]);
+            try {
+              await clearChatHistory(id);
+            } catch {
+              setMessages(previous);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const send = async () => {
     const trimmed = input.trim();
     if (!trimmed || chatLoading) return;
@@ -817,6 +870,8 @@ export default function MapDetailScreen() {
     const nodeLabels = (map?.nodes ?? []).map((n) => n.label);
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+
+    saveChatMessage(id, "user", trimmed).catch(() => {});
 
     try {
       await streamChat({
@@ -833,6 +888,10 @@ export default function MapDetailScreen() {
           scrollRef.current?.scrollToEnd({ animated: true });
         },
       });
+
+      if (text.trim()) {
+        saveChatMessage(id, "assistant", text).catch(() => {});
+      }
     } catch {
       setMessages((prev) => {
         const updated = [...prev];
@@ -1069,7 +1128,16 @@ export default function MapDetailScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {messages.length === 0 ? (
+            {messages.length > 0 ? (
+              <View style={styles.chatToolbar}>
+                <Pressable onPress={clearHistory} hitSlop={8} style={styles.clearBtn}>
+                  <Trash2 size={13} color="rgba(248,113,113,0.7)" strokeWidth={2} />
+                  <Text style={styles.clearBtnText}>Clear conversation</Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {messages.length === 0 && !historyLoading ? (
               <Animated.View entering={FadeIn.delay(80).duration(500)} style={styles.chatEmpty}>
                 <View style={styles.emptyIcon}>
                   <LinearGradient
@@ -1367,6 +1435,19 @@ const styles = StyleSheet.create({
   genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
 
   chatScroll: { paddingHorizontal: 20, paddingBottom: 20, gap: 10, flexGrow: 1 },
+  chatToolbar: { alignItems: "flex-end", marginBottom: 2 },
+  clearBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(248,113,113,0.2)",
+    backgroundColor: "rgba(248,113,113,0.06)",
+  },
+  clearBtnText: { color: "rgba(248,113,113,0.75)", fontSize: 11.5, fontWeight: "600" },
   chatEmpty: { alignItems: "center", marginTop: 48, paddingHorizontal: 16 },
   bubbleRow: { width: "100%" },
   rowRight: { alignItems: "flex-end" },
