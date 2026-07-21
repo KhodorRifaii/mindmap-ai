@@ -10,17 +10,31 @@ interface ExplainResult {
   imageQuery: string;
 }
 
-async function fetchImage(query: string): Promise<string | null> {
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+async function fetchImage(query: string, seed: string): Promise<string | null> {
   const key = process.env.UNSPLASH_ACCESS_KEY;
   if (!key) return null;
   try {
     const res = await fetch(
-      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=1&orientation=landscape`,
+      `https://api.unsplash.com/search/photos?query=${encodeURIComponent(query)}&per_page=20&orientation=landscape&content_filter=high`,
       { headers: { Authorization: `Client-ID ${key}` } }
     );
     if (!res.ok) return null;
+
     const data = await res.json();
-    return data.results?.[0]?.urls?.regular ?? null;
+    const results = Array.isArray(data.results) ? data.results : [];
+    if (results.length === 0) return null;
+
+    const index = hashString(seed) % results.length;
+    return results[index]?.urls?.regular ?? results[0]?.urls?.regular ?? null;
   } catch {
     return null;
   }
@@ -60,7 +74,7 @@ Keep it concise, accurate, and student-friendly. 3-4 key points, 2-3 examples. D
       return NextResponse.json({ error: "Could not generate explanation" }, { status: 422 });
     }
 
-    const imageUrl = await fetchImage(parsed.imageQuery || label);
+    const imageUrl = await fetchImage(parsed.imageQuery || label, label);
 
     return NextResponse.json({
       overview:  parsed.overview ?? summary ?? "",
