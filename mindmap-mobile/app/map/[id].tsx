@@ -1557,7 +1557,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(167,139,250,0.16)",
   },
-  input: { color: "#fff", fontSize: 14, paddingHorizontal: 15, paddingVertical: 12, maxHeight: 110, lineHeight: 20 },
+  input: {
+    color: "#fff",
+    fontSize: 14,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    maxHeight: 110,
+    lineHeight: 20,
+    outlineWidth: 0,
+  },
   sendBtn: {
     width: 44,
     height: 44,
