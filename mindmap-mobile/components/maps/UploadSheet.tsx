@@ -396,6 +396,7 @@ const styles = StyleSheet.create({
     color: "#fff",
     fontSize: 14.5,
     marginBottom: 4,
+    outlineWidth: 0,
   },
 
   progress: { alignItems: "center", paddingVertical: 30, gap: 12 },
