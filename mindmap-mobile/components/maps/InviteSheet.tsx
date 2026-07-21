@@ -237,6 +237,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: "#fff",
     fontSize: 14.5,
+    outlineWidth: 0,
   },
 
   roleRow: { flexDirection: "row", gap: 9 },
