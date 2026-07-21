@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { anthropic, MODEL, MAX_TOKENS } from "@/lib/ai/client";
 import { parseAiJson } from "@/lib/utils";
 
@@ -28,8 +28,7 @@ async function fetchImage(query: string): Promise<string | null> {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { label, summary, mapTitle } = await request.json();
