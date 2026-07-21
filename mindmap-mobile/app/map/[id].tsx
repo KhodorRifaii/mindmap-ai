@@ -1237,7 +1237,7 @@ export default function MapDetailScreen() {
                 value={input}
                 onChangeText={setInput}
                 placeholder="Ask about a concept..."
-                placeholderTextColor={FAINT}
+                placeholderTextColor="rgba(196,181,253,0.4)"
                 multiline
                 style={styles.input}
               />
@@ -1252,14 +1252,22 @@ export default function MapDetailScreen() {
                 sendScale.value = withSpring(1, { damping: 14, stiffness: 300 });
               }}
             >
-              <Animated.View style={[styles.sendBtn, sendAnim, !canSend && styles.sendDisabled]}>
-                <LinearGradient
-                  colors={[VIOLET, CYAN]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
+              <Animated.View
+                style={[styles.sendBtn, sendAnim, !canSend && styles.sendIdle]}
+              >
+                {canSend ? (
+                  <LinearGradient
+                    colors={[VIOLET, CYAN]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : null}
+                <ArrowUp
+                  size={19}
+                  color={canSend ? "#0a0118" : "rgba(196,181,253,0.55)"}
+                  strokeWidth={2.8}
                 />
-                <ArrowUp size={18} color="#0a0118" strokeWidth={2.8} />
               </Animated.View>
             </Pressable>
           </View>
@@ -1542,17 +1550,34 @@ const styles = StyleSheet.create({
     borderTopColor: BORDER,
     backgroundColor: "rgba(8,8,12,0.9)",
   },
-  inputWrap: { flex: 1, backgroundColor: CARD, borderRadius: 16, borderWidth: 1, borderColor: BORDER },
+  inputWrap: {
+    flex: 1,
+    backgroundColor: "rgba(255,255,255,0.05)",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.16)",
+  },
   input: { color: "#fff", fontSize: 14, paddingHorizontal: 15, paddingVertical: 12, maxHeight: 110, lineHeight: 20 },
   sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+    shadowColor: VIOLET,
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
-  sendDisabled: { opacity: 0.4 },
+  sendIdle: {
+    backgroundColor: "rgba(255,255,255,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.22)",
+    shadowOpacity: 0,
+    elevation: 0,
+  },
 
   empty: { alignItems: "center", marginTop: 48, paddingHorizontal: 20 },
   emptyIcon: {
