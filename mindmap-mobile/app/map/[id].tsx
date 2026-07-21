@@ -63,6 +63,7 @@ import {
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import MarkdownText from "@/components/MarkdownText";
 import ChatThreadsDrawer from "@/components/maps/ChatThreadsDrawer";
+import NodeDetailSheet from "@/components/maps/NodeDetailSheet";
 import CollaboratorsPanel, {
   type Collaborator,
   type Person,
@@ -613,78 +614,6 @@ function RadialGraph({
   );
 }
 
-function NodeSheet({
-  node,
-  index,
-  related,
-  onClose,
-  onPickRelated,
-  bottomInset,
-}: {
-  node: MapNode;
-  index: number;
-  related: MapNode[];
-  onClose: () => void;
-  onPickRelated: (n: MapNode) => void;
-  bottomInset: number;
-}) {
-  const color = colorFor(node, index);
-
-  return (
-    <Animated.View
-      entering={SlideInDown.duration(320).easing(Easing.out(Easing.cubic))}
-      style={[styles.sheet, { paddingBottom: bottomInset + 20 }]}
-    >
-      <View style={[styles.sheetAccent, { backgroundColor: color }]} />
-      <LinearGradient
-        colors={[`${color}14`, "transparent"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-
-      <View style={styles.sheetHead}>
-        {node.aiGenerated ? (
-          <View style={[styles.aiBadge, { borderColor: `${color}44`, backgroundColor: `${color}1f` }]}>
-            <Sparkles size={11} color={color} strokeWidth={2} />
-            <Text style={[styles.aiBadgeText, { color }]}>AI generated</Text>
-          </View>
-        ) : (
-          <View />
-        )}
-        <Pressable onPress={onClose} hitSlop={10} style={styles.sheetClose}>
-          <X size={16} color={FAINT} strokeWidth={2.2} />
-        </Pressable>
-      </View>
-
-      <Text style={styles.sheetTitle}>{node.label}</Text>
-      <Text style={styles.sheetSummary}>{node.summary || "No summary yet."}</Text>
-
-      {related.length > 0 ? (
-        <View style={styles.bonds}>
-          <View style={styles.bondsHead}>
-            <Link2 size={11} color={MUTED} strokeWidth={2} />
-            <Text style={styles.bondsTitle}>BONDS · {related.length}</Text>
-          </View>
-          <View style={styles.bondsWrap}>
-            {related.map((rel, ri) => {
-              const rc = colorFor(rel, ri);
-              return (
-                <Pressable key={rel.id} onPress={() => onPickRelated(rel)} style={styles.bondChip}>
-                  <View style={[styles.bondDot, { backgroundColor: rc }]} />
-                  <Text style={styles.bondText} numberOfLines={1}>
-                    {rel.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-    </Animated.View>
-  );
-}
-
 function TypingDots() {
   const t = useSharedValue(0);
   useEffect(() => {
@@ -708,13 +637,21 @@ function TypingDot({ phase, t }: { phase: number; t: SharedValue<number> }) {
   return <Animated.View style={[styles.typingDot, style]} />;
 }
 
-function NodeCard({ node, index }: { node: MapNode; index: number }) {
+function NodeCard({
+  node,
+  index,
+  onPress,
+}: {
+  node: MapNode;
+  index: number;
+  onPress: () => void;
+}) {
   const accent = index % 2 ? CYAN : VIOLET;
   return (
     <Animated.View
       entering={FadeInDown.delay(Math.min(index, 8) * 55).duration(500)}
-      style={styles.nodeCard}
     >
+      <Pressable onPress={onPress} style={styles.nodeCard}>
       <LinearGradient
         colors={[`${accent}0f`, "transparent"]}
         start={{ x: 0, y: 0 }}
@@ -733,6 +670,7 @@ function NodeCard({ node, index }: { node: MapNode; index: number }) {
         ) : null}
       </View>
       {node.summary ? <Text style={styles.nodeSummary}>{node.summary}</Text> : null}
+      </Pressable>
     </Animated.View>
   );
 }
@@ -1033,7 +971,15 @@ export default function MapDetailScreen() {
           contentContainerStyle={[styles.nodesScroll, { paddingBottom: insets.bottom + 32 }]}
           showsVerticalScrollIndicator={false}
         >
-          {!loadError && nodes.map((node, i) => <NodeCard key={node.id} node={node} index={i} />)}
+          {!loadError &&
+            nodes.map((node, i) => (
+              <NodeCard
+                key={node.id}
+                node={node}
+                index={i}
+                onPress={() => setSelectedNode(node)}
+              />
+            ))}
 
           {!loadError && nodes.length === 0 ? (
             <Animated.View entering={FadeIn.delay(120).duration(500)} style={styles.empty}>
@@ -1119,17 +1065,22 @@ export default function MapDetailScreen() {
             </>
           )}
 
-          {selectedNode ? (
-            <NodeSheet
-              node={selectedNode}
-              index={selectedIndex}
-              related={relatedNodes}
-              onClose={() => setSelectedNode(null)}
-              onPickRelated={(n) => setSelectedNode(n)}
-              bottomInset={insets.bottom}
-            />
-          ) : null}
         </View>
+      ) : null}
+
+      {selectedNode ? (
+        <NodeDetailSheet
+          node={selectedNode}
+          color={colorFor(selectedNode, selectedIndex < 0 ? 0 : selectedIndex)}
+          mapTitle={map?.title}
+          related={relatedNodes}
+          onClose={() => setSelectedNode(null)}
+          onPickRelated={(n) => {
+            const match = nodes.find((x) => x.id === n.id);
+            if (match) setSelectedNode(match);
+          }}
+          bottomInset={insets.bottom}
+        />
       ) : null}
 
       <ChatThreadsDrawer
