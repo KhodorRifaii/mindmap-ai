@@ -221,6 +221,70 @@ export const deleteThread = (threadId: string) =>
     method: "DELETE",
   });
 
+
+export type NodeExplanation = {
+  overview: string;
+  keyPoints: string[];
+  examples: { title: string; detail: string }[];
+  imageUrl: string | null;
+};
+
+const EXPLAIN_TIMEOUT_MS = 60000;
+
+export async function explainNode(payload: {
+  label: string;
+  summary?: string | null;
+  mapTitle?: string | null;
+}): Promise<NodeExplanation> {
+  assertBase();
+
+  const headers = await getHeaders();
+  const url = `${BASE}/api/ai/explain`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), EXPLAIN_TIMEOUT_MS);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        label: payload.label,
+        summary: payload.summary ?? undefined,
+        mapTitle: payload.mapTitle ?? undefined,
+      }),
+    });
+  } catch (e) {
+    throw networkError(url, e, EXPLAIN_TIMEOUT_MS);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (res.status === 401) {
+    throw new Error("Not authorized. Try signing out and back in.");
+  }
+
+  const text = await res.text();
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Server didn't return JSON (status ${res.status}).`);
+  }
+
+  if (!res.ok) {
+    const msg =
+      typeof data === "object" && data !== null && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `Couldn't explain that concept (${res.status})`;
+    throw new Error(msg);
+  }
+
+  return data as NodeExplanation;
+}
+
 const STREAM_CONNECT_TIMEOUT_MS = 30000;
 const STREAM_TOTAL_TIMEOUT_MS = 180000;
 
