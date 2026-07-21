@@ -33,6 +33,7 @@ import {
   Link2,
   X,
   Trash2,
+  PanelLeft,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
@@ -54,12 +55,14 @@ import Animated, {
 import {
   getMap,
   streamChat,
-  getChatHistory,
-  saveChatMessage,
-  clearChatHistory,
+  getThreads,
+  createThread,
+  getThreadMessages,
+  saveThreadMessage,
 } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import MarkdownText from "@/components/MarkdownText";
+import ChatThreadsDrawer from "@/components/maps/ChatThreadsDrawer";
 import CollaboratorsPanel, {
   type Collaborator,
   type Person,
@@ -785,6 +788,8 @@ export default function MapDetailScreen() {
   const [input, setInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const scrollRef = useRef<ScrollView>(null);
   const sendScale = useSharedValue(1);
@@ -819,11 +824,21 @@ export default function MapDetailScreen() {
     (async () => {
       setHistoryLoading(true);
       try {
-        const d = await getChatHistory(id);
-        if (!cancelled) {
-          setMessages(
-            (d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })),
-          );
+        const list = await getThreads(id);
+        const latest = list?.threads?.[0];
+
+        if (latest) {
+          if (cancelled) return;
+          setThreadId(latest.id);
+          const d = await getThreadMessages(latest.id);
+          if (!cancelled) {
+            setMessages(
+              (d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })),
+            );
+          }
+        } else if (!cancelled) {
+          setThreadId(null);
+          setMessages([]);
         }
       } catch {
       } finally {
@@ -835,27 +850,25 @@ export default function MapDetailScreen() {
     };
   }, [id]);
 
-  const clearHistory = () => {
-    Alert.alert(
-      "Clear conversation?",
-      "This deletes every message in this tutor session. It can't be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Clear",
-          style: "destructive",
-          onPress: async () => {
-            const previous = messages;
-            setMessages([]);
-            try {
-              await clearChatHistory(id);
-            } catch {
-              setMessages(previous);
-            }
-          },
-        },
-      ],
-    );
+  const openThread = async (nextId: string) => {
+    setDrawerOpen(false);
+    if (nextId === threadId) return;
+    setThreadId(nextId);
+    setHistoryLoading(true);
+    setMessages([]);
+    try {
+      const d = await getThreadMessages(nextId);
+      setMessages((d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })));
+    } catch {
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const startedThread = (newId: string) => {
+    setDrawerOpen(false);
+    setThreadId(newId);
+    setMessages([]);
   };
 
   const send = async () => {
@@ -867,12 +880,24 @@ export default function MapDetailScreen() {
     setInput("");
     setChatLoading(true);
 
+    let activeThread = threadId;
+    if (!activeThread) {
+      try {
+        const created = await createThread(id);
+        activeThread = created.thread.id;
+        setThreadId(activeThread);
+      } catch {
+      }
+    }
+
     let text = "";
     const nodeLabels = (map?.nodes ?? []).map((n) => n.label);
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
 
-    saveChatMessage(id, "user", trimmed).catch(() => {});
+    if (activeThread) {
+      saveThreadMessage(activeThread, "user", trimmed).catch(() => {});
+    }
 
     try {
       await streamChat({
@@ -890,8 +915,8 @@ export default function MapDetailScreen() {
         },
       });
 
-      if (text.trim()) {
-        saveChatMessage(id, "assistant", text).catch(() => {});
+      if (text.trim() && activeThread) {
+        saveThreadMessage(activeThread, "assistant", text).catch(() => {});
       }
     } catch (e) {
       const detail =
@@ -1107,6 +1132,15 @@ export default function MapDetailScreen() {
         </View>
       ) : null}
 
+      <ChatThreadsDrawer
+        visible={drawerOpen}
+        mapId={id}
+        activeThreadId={threadId}
+        onClose={() => setDrawerOpen(false)}
+        onSelect={openThread}
+        onCreated={startedThread}
+      />
+
       {tab === "people" ? (
         <CollaboratorsPanel
           mapId={id}
@@ -1131,14 +1165,16 @@ export default function MapDetailScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {messages.length > 0 ? (
-              <View style={styles.chatToolbar}>
-                <Pressable onPress={clearHistory} hitSlop={8} style={styles.clearBtn}>
-                  <Trash2 size={13} color="rgba(248,113,113,0.7)" strokeWidth={2} />
-                  <Text style={styles.clearBtnText}>Clear conversation</Text>
-                </Pressable>
-              </View>
-            ) : null}
+            <View style={styles.chatToolbar}>
+              <Pressable
+                onPress={() => setDrawerOpen(true)}
+                hitSlop={8}
+                style={styles.threadsBtn}
+              >
+                <PanelLeft size={13} color={VIOLET} strokeWidth={2} />
+                <Text style={styles.threadsBtnText}>Conversations</Text>
+              </Pressable>
+            </View>
 
             {messages.length === 0 && !historyLoading ? (
               <Animated.View entering={FadeIn.delay(80).duration(500)} style={styles.chatEmpty}>
@@ -1444,7 +1480,19 @@ const styles = StyleSheet.create({
   genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
 
   chatScroll: { paddingHorizontal: 20, paddingBottom: 20, gap: 10, flexGrow: 1 },
-  chatToolbar: { alignItems: "flex-end", marginBottom: 2 },
+  chatToolbar: { alignItems: "flex-start", marginBottom: 2 },
+  threadsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.28)",
+    backgroundColor: "rgba(124,58,237,0.1)",
+  },
+  threadsBtnText: { color: VIOLET, fontSize: 11.5, fontWeight: "600" },
   clearBtn: {
     flexDirection: "row",
     alignItems: "center",
