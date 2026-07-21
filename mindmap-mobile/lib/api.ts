@@ -183,21 +183,41 @@ export type ChatMessageRow = {
   createdAt: string;
 };
 
-export const getChatHistory = (mapId: string) =>
-  apiFetch<{ messages: ChatMessageRow[] }>(`/api/chat?mapId=${encodeURIComponent(mapId)}`);
+export type ChatThreadRow = {
+  id: string;
+  title: string;
+  mapId: string;
+  mapTitle: string;
+  messageCount: number;
+  updatedAt: string;
+};
 
-export const saveChatMessage = (
-  mapId: string,
+export const getThreads = (mapId?: string) =>
+  apiFetch<{ threads: ChatThreadRow[] }>(
+    mapId ? `/api/threads?mapId=${encodeURIComponent(mapId)}` : "/api/threads",
+  );
+
+export const createThread = (mapId: string) =>
+  apiFetch<{ thread: { id: string; title: string } }>("/api/threads", {
+    method: "POST",
+    body: JSON.stringify({ mapId }),
+  });
+
+export const getThreadMessages = (threadId: string) =>
+  apiFetch<{ messages: ChatMessageRow[] }>(`/api/threads/${threadId}`);
+
+export const saveThreadMessage = (
+  threadId: string,
   role: "user" | "assistant",
   content: string,
 ) =>
-  apiFetch<{ message: ChatMessageRow }>("/api/chat", {
+  apiFetch<{ message: ChatMessageRow }>(`/api/threads/${threadId}`, {
     method: "POST",
-    body: JSON.stringify({ mapId, role, content }),
+    body: JSON.stringify({ role, content }),
   });
 
-export const clearChatHistory = (mapId: string) =>
-  apiFetch<{ success: boolean }>(`/api/chat?mapId=${encodeURIComponent(mapId)}`, {
+export const deleteThread = (threadId: string) =>
+  apiFetch<{ success: boolean }>(`/api/threads/${threadId}`, {
     method: "DELETE",
   });
 
