@@ -177,7 +177,7 @@ export default function ProfileScreen() {
               backgroundColor: CARD, borderRadius: 14, borderWidth: 1,
               borderColor: focused ? VIOLET : BORDER,
               paddingHorizontal: 16, paddingVertical: 14,
-              color: "#fff", fontSize: 15, marginBottom: 24,
+              color: "#fff", fontSize: 15, marginBottom: 24, outlineWidth: 0,
             }}
           />
 
