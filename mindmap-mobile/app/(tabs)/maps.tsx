@@ -663,6 +663,7 @@ const styles = StyleSheet.create({
     color: "#fff",
     paddingVertical: 13,
     fontSize: 14.5,
+    outlineWidth: 0,
   },
 
   sortRow: {
