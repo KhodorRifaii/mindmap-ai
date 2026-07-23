@@ -63,6 +63,7 @@ import {
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 import MarkdownText from "@/components/MarkdownText";
 import ChatThreadsDrawer from "@/components/maps/ChatThreadsDrawer";
+import CommentsPanel from "@/components/maps/CommentsPanel";
 import NodeDetailSheet from "@/components/maps/NodeDetailSheet";
 import CollaboratorsPanel, {
   type Collaborator,
@@ -123,7 +124,7 @@ type MapData = {
   collaborators?: Collaborator[];
 };
 
-type Tab = "nodes" | "graph" | "chat" | "people";
+type Tab = "nodes" | "graph" | "chat" | "people" | "comments";
 
 function colorFor(node: MapNode, index: number) {
   return node.color || NODE_COLORS[index % NODE_COLORS.length];
@@ -918,7 +919,7 @@ export default function MapDetailScreen() {
       </View>
 
       <View style={styles.tabBar}>
-        {(["nodes", "graph", "chat", "people"] as const).map((t) => {
+        {(["nodes", "graph", "chat", "people", "comments"] as const).map((t) => {
           const active = tab === t;
           const label =
             t === "nodes"
@@ -927,7 +928,9 @@ export default function MapDetailScreen() {
                 ? "Graph"
                 : t === "chat"
                   ? "Tutor"
-                  : "People";
+                  : t === "people"
+                    ? "People"
+                    : "Notes";
           return (
             <Pressable
               key={t}
@@ -1092,6 +1095,10 @@ export default function MapDetailScreen() {
         onCreated={startedThread}
       />
 
+      {tab === "comments" ? (
+        <CommentsPanel mapId={id} bottomInset={insets.bottom} />
+      ) : null}
+
       {tab === "people" ? (
         <CollaboratorsPanel
           mapId={id}
@@ -1247,11 +1254,11 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(167,139,250,0.1)",
   },
 
-  tabBar: { flexDirection: "row", gap: 6, paddingHorizontal: 20, marginBottom: 18 },
+  tabBar: { flexDirection: "row", gap: 4, paddingHorizontal: 14, marginBottom: 18 },
   tabWrap: { flex: 1 },
   tab: {
     paddingVertical: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
@@ -1261,7 +1268,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   tabActive: { borderColor: "rgba(167,139,250,0.4)" },
-  tabText: { color: MUTED, fontSize: 12.5, fontWeight: "600" },
+  tabText: { color: MUTED, fontSize: 11.5, fontWeight: "600" },
   tabTextActive: { color: "#f4f0ff" },
 
   errorBox: {
