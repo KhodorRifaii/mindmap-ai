@@ -1,5 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getDatabase } from "firebase/database";
+import { getFirestore } from "firebase/firestore";
 
 const config = {
   apiKey:      process.env.EXPO_PUBLIC_FIREBASE_API_KEY!,
@@ -8,4 +9,6 @@ const config = {
 };
 
 const app  = getApps().length ? getApp() : initializeApp(config);
+
 export const rtdb = getDatabase(app);
+export const db   = getFirestore(app);
