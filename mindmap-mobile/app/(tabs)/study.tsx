@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient as SvgGradient,
+  Stop,
+} from "react-native-svg";
 import {
   Sparkles,
   RotateCcw,
@@ -15,6 +21,9 @@ import {
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useAnimatedProps,
+  useAnimatedReaction,
+  runOnJS,
   withSpring,
   withTiming,
   withRepeat,
@@ -43,6 +52,8 @@ const CYAN = "#22d3ee";
 const GREEN = "#34d399";
 const RED = "#f87171";
 const AMBER = "#fbbf24";
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 type Screen = "pick" | "generating" | "quiz" | "done";
 
@@ -133,6 +144,90 @@ function NodeGlyph({ count, color }: { count: number; color: string }) {
           pulse={pulse}
         />
       ))}
+    </View>
+  );
+}
+
+function ScoreRing({
+  pct,
+  tone,
+  size = 140,
+  stroke = 10,
+}: {
+  pct: number;
+  tone: string;
+  size?: number;
+  stroke?: number;
+}) {
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+
+  const progress = useSharedValue(0);
+  const count = useSharedValue(0);
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    progress.value = withDelay(
+      200,
+      withTiming(pct / 100, {
+        duration: 1100,
+        easing: Easing.out(Easing.cubic),
+      }),
+    );
+    count.value = withDelay(
+      200,
+      withTiming(pct, { duration: 1100, easing: Easing.out(Easing.cubic) }),
+    );
+  }, [pct]);
+
+  useAnimatedReaction(
+    () => Math.round(count.value),
+    (v) => runOnJS(setDisplay)(v),
+  );
+
+  const animatedProps = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - progress.value),
+  }));
+
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size}>
+        <Defs>
+          <SvgGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={VIOLET} />
+            <Stop offset="1" stopColor={tone} />
+          </SvgGradient>
+        </Defs>
+
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="rgba(255,255,255,0.07)"
+          strokeWidth={stroke}
+          fill="none"
+        />
+
+        <AnimatedCircle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="url(#ringGrad)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={circumference}
+          animatedProps={animatedProps}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+
+      <View style={[styles.ringCenter, { width: size, height: size }]}>
+        <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+          <Text style={[styles.scorePct, { color: tone }]}>{display}</Text>
+          <Text style={[styles.scoreSign, { color: tone }]}>%</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -733,13 +828,11 @@ export default function StudyScreen() {
     <View style={styles.root}>
       <AuthBackdrop tint="violet" />
 
-      <View style={styles.centered}>
-        <Animated.View
-          entering={FadeIn.duration(500)}
-          style={[styles.scoreRing, { borderColor: tone, shadowColor: tone }]}
-        >
-          <Text style={[styles.scorePct, { color: tone }]}>{pct}</Text>
-          <Text style={[styles.scoreSign, { color: tone }]}>%</Text>
+      <View style={styles.doneWrap}>
+        <View style={{ height: insets.top + 44 }} />
+
+        <Animated.View entering={FadeIn.duration(500)} style={styles.ringHolder}>
+          <ScoreRing pct={pct} tone={tone} />
         </Animated.View>
 
         <Animated.View
@@ -751,15 +844,65 @@ export default function StudyScreen() {
             <Text style={styles.doneTitle}>{verdict}</Text>
           </View>
 
-          <Text style={styles.doneMeta}>
-            {correct} of {results.length} correct
-            {selectedMap ? ` · ${selectedMap.title}` : ""}
+          <Text style={styles.doneMeta} numberOfLines={1}>
+            {selectedMap ? selectedMap.title : "Quiz complete"}
           </Text>
         </Animated.View>
 
         <Animated.View
-          entering={FadeInDown.delay(260).duration(600)}
-          style={styles.doneActions}
+          entering={FadeInDown.delay(240).duration(600)}
+          style={styles.statRow}
+        >
+          <View style={styles.statCell}>
+            <Text style={[styles.statNum, { color: GREEN }]}>{correct}</Text>
+            <Text style={styles.statLabel}>Correct</Text>
+          </View>
+
+          <View style={styles.statDivider} />
+
+          <View style={styles.statCell}>
+            <Text style={[styles.statNum, { color: RED }]}>
+              {results.length - correct}
+            </Text>
+            <Text style={styles.statLabel}>Missed</Text>
+          </View>
+
+          <View style={styles.statDivider} />
+
+          <View style={styles.statCell}>
+            <Text style={[styles.statNum, { color: "#f4f0ff" }]}>
+              {results.length}
+            </Text>
+            <Text style={styles.statLabel}>Total</Text>
+          </View>
+        </Animated.View>
+
+        {results.length ? (
+          <Animated.View
+            entering={FadeInDown.delay(320).duration(600)}
+            style={styles.pipRow}
+          >
+            {results.map((r, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.pip,
+                  {
+                    backgroundColor: r.isCorrect
+                      ? "rgba(52,211,153,0.9)"
+                      : "rgba(248,113,113,0.9)",
+                  },
+                ]}
+              />
+            ))}
+          </Animated.View>
+        ) : null}
+
+        <View style={styles.flex} />
+
+        <Animated.View
+          entering={FadeInDown.delay(400).duration(600)}
+          style={[styles.doneActions, { paddingBottom: insets.bottom + 28 }]}
         >
           <PressCard
             onPress={() => {
@@ -1020,51 +1163,87 @@ const styles = StyleSheet.create({
   },
   ansText: { fontWeight: "700", fontSize: 13 },
 
-  scoreRing: {
-    width: 108,
-    height: 108,
-    borderRadius: 999,
-    borderWidth: 3,
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "center",
-    marginBottom: 26,
-    shadowOpacity: 0.4,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  scorePct: { fontSize: 34, fontWeight: "800", letterSpacing: -1 },
-  scoreSign: { fontSize: 16, fontWeight: "700", marginLeft: 1 },
+  doneWrap: { flex: 1, alignItems: "center", paddingHorizontal: 28 },
+  ringHolder: { alignItems: "center", justifyContent: "center" },
 
-  doneCopy: { alignItems: "center" },
+  ringCenter: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scorePct: { fontSize: 40, fontWeight: "800", letterSpacing: -1.5 },
+  scoreSign: { fontSize: 18, fontWeight: "700", marginLeft: 1 },
+
+  doneCopy: { alignItems: "center", marginTop: 28 },
   doneTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   doneTitle: {
     color: "#f4f0ff",
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: "800",
     letterSpacing: -0.5,
   },
   doneMeta: {
     color: MUTED,
     fontSize: 13,
-    marginTop: 8,
+    marginTop: 7,
     textAlign: "center",
+    maxWidth: 260,
   },
 
-  doneActions: { marginTop: 36, alignItems: "center", width: "100%" },
+  statRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 30,
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 18,
+    paddingVertical: 18,
+    paddingHorizontal: 8,
+    width: "100%",
+  },
+  statCell: { flex: 1, alignItems: "center" },
+  statNum: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
+  statLabel: {
+    color: MUTED,
+    fontSize: 11,
+    marginTop: 5,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  statDivider: {
+    width: 1,
+    height: 34,
+    backgroundColor: "rgba(255,255,255,0.07)",
+  },
+
+  pipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 7,
+    marginTop: 20,
+    maxWidth: 260,
+  },
+  pip: {
+    width: 9,
+    height: 9,
+    borderRadius: 999,
+  },
+
+  doneActions: { alignItems: "center", width: "100%" },
   doneCta: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: 48,
-    paddingHorizontal: 26,
-    borderRadius: 14,
+    height: 50,
+    width: "100%",
+    borderRadius: 15,
     borderWidth: 0,
-    marginBottom: 0,
     overflow: "hidden",
   },
-  doneCtaText: { color: "#0a0118", fontSize: 14, fontWeight: "700" },
+  doneCtaText: { color: "#0a0118", fontSize: 14.5, fontWeight: "700" },
   doneGhost: { marginTop: 16, padding: 8 },
   doneGhostText: { color: MUTED, fontSize: 13.5, fontWeight: "600" },
 
