@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, ScrollView, Pressable, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  ActivityIndicator,
+} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, {
@@ -17,6 +25,7 @@ import {
   RotateCw,
   ChevronLeft,
   Trophy,
+  Send,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
@@ -35,11 +44,17 @@ import Animated, {
   FadeIn,
   FadeInDown,
   SlideInRight,
-  SlideOutLeft,
   SharedValue,
 } from "react-native-reanimated";
 
-import { getMaps, getFlashcards, generateQuiz, saveSession } from "@/lib/api";
+import {
+  getMaps,
+  getFlashcards,
+  generateQuiz,
+  saveSession,
+  gradeAnswer,
+  type QuizCard,
+} from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 
 const BG = "#08080c";
@@ -61,12 +76,6 @@ type MapItem = {
   id: string;
   title: string;
   _count?: { nodes?: number };
-};
-
-type Card = {
-  id: string;
-  question: string;
-  answer: string;
 };
 
 type Point = { x: number; y: number };
@@ -122,7 +131,6 @@ function GlyphDot({
 function NodeGlyph({ count, color }: { count: number; color: string }) {
   const total = Math.min(Math.max(count, 1), GLYPH_POINTS.length);
   const points = GLYPH_POINTS.slice(0, total);
-
   const pulse = useSharedValue(0);
 
   useEffect(() => {
@@ -136,13 +144,7 @@ function NodeGlyph({ count, color }: { count: number; color: string }) {
   return (
     <View style={styles.glyph}>
       {points.map((point, i) => (
-        <GlyphDot
-          key={i}
-          point={point}
-          color={color}
-          index={i}
-          pulse={pulse}
-        />
+        <GlyphDot key={i} point={point} color={color} index={i} pulse={pulse} />
       ))}
     </View>
   );
@@ -169,10 +171,7 @@ function ScoreRing({
   useEffect(() => {
     progress.value = withDelay(
       200,
-      withTiming(pct / 100, {
-        duration: 1100,
-        easing: Easing.out(Easing.cubic),
-      }),
+      withTiming(pct / 100, { duration: 1100, easing: Easing.out(Easing.cubic) }),
     );
     count.value = withDelay(
       200,
@@ -336,21 +335,9 @@ function GeneratingView({ title }: { title: string }) {
     <View style={styles.centered}>
       <View style={styles.genWrap}>
         <Animated.View style={[styles.genRing, ringStyle]}>
-          <View
-            style={[styles.genSat, { top: 0, left: 44, backgroundColor: CYAN }]}
-          />
-          <View
-            style={[
-              styles.genSat,
-              { bottom: 8, left: 10, backgroundColor: VIOLET },
-            ]}
-          />
-          <View
-            style={[
-              styles.genSat,
-              { bottom: 8, right: 10, backgroundColor: CYAN },
-            ]}
-          />
+          <View style={[styles.genSat, { top: 0, left: 44, backgroundColor: CYAN }]} />
+          <View style={[styles.genSat, { bottom: 8, left: 10, backgroundColor: VIOLET }]} />
+          <View style={[styles.genSat, { bottom: 8, right: 10, backgroundColor: CYAN }]} />
         </Animated.View>
 
         <Animated.View style={[styles.genCore, coreStyle]}>
@@ -365,9 +352,228 @@ function GeneratingView({ title }: { title: string }) {
 
       <Text style={styles.genTitle}>Generating your quiz</Text>
       <Text style={styles.genBody}>
-        Turning &ldquo;{title}&rdquo; into flashcards. This can take a moment.
+        Turning &ldquo;{title}&rdquo; into questions. This can take a moment.
       </Text>
     </View>
+  );
+}
+
+type Verdict = "correct" | "wrong" | null;
+
+function QuestionView({
+  card,
+  onAnswered,
+}: {
+  card: QuizCard;
+  onAnswered: (isCorrect: boolean) => void;
+}) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<Verdict>(null);
+  const [typed, setTyped] = useState("");
+  const [grading, setGrading] = useState(false);
+  const [locked, setLocked] = useState(false);
+
+  const settle = (isCorrect: boolean) => {
+    setVerdict(isCorrect ? "correct" : "wrong");
+    setLocked(true);
+    setTimeout(() => onAnswered(isCorrect), 900);
+  };
+
+  const chooseOption = (opt: string) => {
+    if (locked) return;
+    setPicked(opt);
+    const correct =
+      opt.trim().toLowerCase() === card.answer.trim().toLowerCase();
+    settle(correct);
+  };
+
+  const chooseBool = (val: "true" | "false") => {
+    if (locked) return;
+    setPicked(val);
+    const correct = val === card.answer.trim().toLowerCase();
+    settle(correct);
+  };
+
+  const submitTyped = async () => {
+    if (locked || grading || !typed.trim()) return;
+    setGrading(true);
+    try {
+      const res = await gradeAnswer({
+        question: card.question,
+        userAnswer: typed.trim(),
+        correctAnswer: card.answer,
+        acceptable: card.acceptable ?? [],
+      });
+      settle(!!res.correct);
+    } catch {
+      settle(false);
+    } finally {
+      setGrading(false);
+    }
+  };
+
+  const kicker =
+    card.type === "mcq"
+      ? "MULTIPLE CHOICE"
+      : card.type === "true_false"
+        ? "TRUE OR FALSE"
+        : "WRITTEN ANSWER";
+
+  return (
+    <Animated.View
+      key={card.id}
+      entering={SlideInRight.duration(320).easing(Easing.out(Easing.cubic))}
+      style={styles.qWrap}
+    >
+      <Text style={styles.qKicker}>{kicker}</Text>
+      <Text style={styles.qText}>{card.question}</Text>
+
+      {card.type === "mcq" ? (
+        <View style={styles.optCol}>
+          {card.options.map((opt, i) => {
+            const isPicked = picked === opt;
+            const isAnswer =
+              opt.trim().toLowerCase() === card.answer.trim().toLowerCase();
+            const showRight = locked && isAnswer;
+            const showWrong = locked && isPicked && !isAnswer;
+
+            return (
+              <Pressable key={i} onPress={() => chooseOption(opt)} disabled={locked}>
+                <View
+                  style={[
+                    styles.opt,
+                    showRight && styles.optRight,
+                    showWrong && styles.optWrong,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.optText,
+                      showRight && { color: GREEN },
+                      showWrong && { color: RED },
+                    ]}
+                  >
+                    {opt}
+                  </Text>
+                  {showRight ? <Check size={16} color={GREEN} strokeWidth={2.6} /> : null}
+                  {showWrong ? <X size={16} color={RED} strokeWidth={2.6} /> : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {card.type === "true_false" ? (
+        <View style={styles.tfRow}>
+          {(["true", "false"] as const).map((val) => {
+            const isPicked = picked === val;
+            const isAnswer = val === card.answer.trim().toLowerCase();
+            const showRight = locked && isAnswer;
+            const showWrong = locked && isPicked && !isAnswer;
+
+            return (
+              <Pressable
+                key={val}
+                onPress={() => chooseBool(val)}
+                disabled={locked}
+                style={styles.flex}
+              >
+                <View
+                  style={[
+                    styles.tfBtn,
+                    showRight && styles.optRight,
+                    showWrong && styles.optWrong,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.tfText,
+                      showRight && { color: GREEN },
+                      showWrong && { color: RED },
+                    ]}
+                  >
+                    {val === "true" ? "True" : "False"}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {card.type === "typed" ? (
+        <View style={styles.typedWrap}>
+          <View
+            style={[
+              styles.typedBox,
+              verdict === "correct" && styles.optRight,
+              verdict === "wrong" && styles.optWrong,
+            ]}
+          >
+            <TextInput
+              value={typed}
+              onChangeText={setTyped}
+              editable={!locked && !grading}
+              placeholder="Type your answer..."
+              placeholderTextColor="rgba(196,181,253,0.35)"
+              style={styles.typedInput}
+              multiline
+              onSubmitEditing={submitTyped}
+            />
+          </View>
+
+          {!locked ? (
+            <Pressable onPress={submitTyped} disabled={grading || !typed.trim()}>
+              <View
+                style={[
+                  styles.submitBtn,
+                  (grading || !typed.trim()) && styles.submitIdle,
+                ]}
+              >
+                {!grading && typed.trim() ? (
+                  <LinearGradient
+                    colors={[VIOLET, CYAN]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                ) : null}
+                {grading ? (
+                  <>
+                    <ActivityIndicator size="small" color={VIOLET} />
+                    <Text style={[styles.submitText, { color: VIOLET }]}>
+                      Grading...
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Send
+                      size={15}
+                      color={typed.trim() ? "#0a0118" : FAINT}
+                      strokeWidth={2.6}
+                    />
+                    <Text
+                      style={[
+                        styles.submitText,
+                        { color: typed.trim() ? "#0a0118" : FAINT },
+                      ]}
+                    >
+                      Submit
+                    </Text>
+                  </>
+                )}
+              </View>
+            </Pressable>
+          ) : (
+            <View style={styles.reveal}>
+              <Text style={styles.revealLabel}>Answer</Text>
+              <Text style={styles.revealText}>{card.answer}</Text>
+            </View>
+          )}
+        </View>
+      ) : null}
+    </Animated.View>
   );
 }
 
@@ -376,10 +582,9 @@ export default function StudyScreen() {
 
   const [maps, setMaps] = useState<MapItem[]>([]);
   const [selectedMap, setSelectedMap] = useState<MapItem | null>(null);
-  const [flashcards, setFlashcards] = useState<Card[]>([]);
+  const [flashcards, setFlashcards] = useState<QuizCard[]>([]);
   const [screen, setScreen] = useState<Screen>("pick");
   const [cardIndex, setCardIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
   const [results, setResults] = useState<
     { flashcardId: string; isCorrect: boolean }[]
   >([]);
@@ -389,20 +594,16 @@ export default function StudyScreen() {
   const [startError, setStartError] = useState<string | null>(null);
   const [startingId, setStartingId] = useState<string | null>(null);
 
-  const flip = useSharedValue(0);
   const progress = useSharedValue(0);
 
   const loadMaps = useCallback(async () => {
     setMapsLoading(true);
     setMapsError(null);
-
     try {
       const data = await getMaps();
       setMaps(data?.maps ?? []);
     } catch (e) {
-      setMapsError(
-        e instanceof Error ? e.message : "Couldn't load your maps.",
-      );
+      setMapsError(e instanceof Error ? e.message : "Couldn't load your maps.");
     } finally {
       setMapsLoading(false);
     }
@@ -412,29 +613,9 @@ export default function StudyScreen() {
     loadMaps();
   }, [loadMaps]);
 
-  const frontStyle = useAnimatedStyle(() => {
-    const deg = interpolate(flip.value, [0, 1], [0, 180], Extrapolation.CLAMP);
-    return {
-      transform: [{ perspective: 1200 }, { rotateY: `${deg}deg` }],
-    };
-  });
-
-  const backStyle = useAnimatedStyle(() => {
-    const deg = interpolate(flip.value, [0, 1], [180, 360], Extrapolation.CLAMP);
-    return {
-      transform: [{ perspective: 1200 }, { rotateY: `${deg}deg` }],
-    };
-  });
-
   const progressStyle = useAnimatedStyle(() => ({
     width: `${progress.value * 100}%`,
   }));
-
-  const doFlip = () => {
-    const next = !flipped;
-    setFlipped(next);
-    flip.value = withSpring(next ? 1 : 0, { damping: 15, stiffness: 110 });
-  };
 
   const startStudy = async (map: MapItem) => {
     setSelectedMap(map);
@@ -443,7 +624,7 @@ export default function StudyScreen() {
 
     try {
       const existing = await getFlashcards(map.id);
-      let cards: Card[] = existing?.flashcards ?? [];
+      let cards: QuizCard[] = existing?.flashcards ?? [];
 
       if (cards.length === 0) {
         setScreen("generating");
@@ -454,7 +635,7 @@ export default function StudyScreen() {
       if (cards.length === 0) {
         setScreen("pick");
         setStartError(
-          "No flashcards could be generated from this map. It may not have enough content yet.",
+          "No questions could be generated from this map. It may not have enough content yet.",
         );
         return;
       }
@@ -462,8 +643,6 @@ export default function StudyScreen() {
       setFlashcards(cards);
       setCardIndex(0);
       setResults([]);
-      setFlipped(false);
-      flip.value = 0;
       progress.value = 0;
       setScreen("quiz");
     } catch (e) {
@@ -476,15 +655,12 @@ export default function StudyScreen() {
     }
   };
 
-  const answer = async (isCorrect: boolean) => {
+  const handleAnswered = async (isCorrect: boolean) => {
     const card = flashcards[cardIndex];
     if (!card) return;
 
     const next = results.concat({ flashcardId: card.id, isCorrect });
-
     setResults(next);
-    setFlipped(false);
-    flip.value = withTiming(0, { duration: 180 });
 
     progress.value = withTiming(next.length / flashcards.length, {
       duration: 400,
@@ -495,7 +671,6 @@ export default function StudyScreen() {
 
     if (finished) {
       const correct = next.filter((r) => r.isCorrect).length;
-
       try {
         if (selectedMap) {
           await saveSession({
@@ -508,10 +683,9 @@ export default function StudyScreen() {
       } catch {
         setStartError(null);
       }
-
-      setTimeout(() => setScreen("done"), 260);
+      setTimeout(() => setScreen("done"), 220);
     } else {
-      setTimeout(() => setCardIndex((i) => i + 1), 220);
+      setCardIndex((i) => i + 1);
     }
   };
 
@@ -521,8 +695,6 @@ export default function StudyScreen() {
     setFlashcards([]);
     setResults([]);
     setCardIndex(0);
-    setFlipped(false);
-    flip.value = 0;
     progress.value = 0;
   };
 
@@ -541,32 +713,24 @@ export default function StudyScreen() {
           <Animated.View entering={FadeInDown.duration(600)}>
             <Text style={styles.h1}>Study</Text>
             <Text style={styles.subline}>
-              Pick a map to review with AI-generated flashcards
+              Pick a map to review with AI-generated questions
             </Text>
           </Animated.View>
 
           {startError ? (
-            <Animated.View
-              entering={FadeIn.duration(300)}
-              style={styles.errorBox}
-            >
+            <Animated.View entering={FadeIn.duration(300)} style={styles.errorBox}>
               <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
               <Text style={styles.errorBody}>{startError}</Text>
             </Animated.View>
           ) : null}
 
           {mapsError ? (
-            <Animated.View
-              entering={FadeIn.duration(300)}
-              style={styles.errorBox}
-            >
+            <Animated.View entering={FadeIn.duration(300)} style={styles.errorBox}>
               <AlertCircle size={17} color="#fca5a5" strokeWidth={2} />
-
               <View style={styles.flex}>
                 <Text style={styles.errorTitle}>Couldn&apos;t load maps</Text>
                 <Text style={styles.errorBody}>{mapsError}</Text>
               </View>
-
               <Pressable onPress={loadMaps} hitSlop={8} style={styles.retry}>
                 <RotateCw size={15} color="#fca5a5" strokeWidth={2} />
               </Pressable>
@@ -590,9 +754,7 @@ export default function StudyScreen() {
                 return (
                   <Animated.View
                     key={map.id}
-                    entering={FadeInDown.delay(
-                      Math.min(i, 8) * 60,
-                    ).duration(520)}
+                    entering={FadeInDown.delay(Math.min(i, 8) * 60).duration(520)}
                   >
                     <PressCard
                       onPress={() => {
@@ -617,10 +779,7 @@ export default function StudyScreen() {
                       <View
                         style={[
                           styles.sparkBadge,
-                          {
-                            borderColor: `${accent}38`,
-                            backgroundColor: `${accent}1a`,
-                          },
+                          { borderColor: `${accent}38`, backgroundColor: `${accent}1a` },
                         ]}
                       >
                         <Sparkles size={14} color={accent} strokeWidth={2} />
@@ -632,10 +791,7 @@ export default function StudyScreen() {
             : null}
 
           {!mapsLoading && !mapsError && maps.length === 0 ? (
-            <Animated.View
-              entering={FadeIn.delay(120).duration(500)}
-              style={styles.empty}
-            >
+            <Animated.View entering={FadeIn.delay(120).duration(500)} style={styles.empty}>
               <View style={styles.emptyIcon}>
                 <LinearGradient
                   colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
@@ -645,11 +801,9 @@ export default function StudyScreen() {
                 />
                 <Sparkles size={22} color={VIOLET} strokeWidth={1.6} />
               </View>
-
               <Text style={styles.emptyTitle}>Nothing to study yet</Text>
               <Text style={styles.emptyBody}>
-                Create a knowledge map first, then come back to generate a quiz
-                from it.
+                Create a knowledge map first, then come back to generate a quiz from it.
               </Text>
             </Animated.View>
           ) : null}
@@ -689,11 +843,13 @@ export default function StudyScreen() {
       <View style={styles.root}>
         <AuthBackdrop tint="violet" />
 
-        <View
-          style={[
+        <ScrollView
+          contentContainerStyle={[
             styles.quizWrap,
             { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 },
           ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <View style={styles.quizHead}>
             <Pressable onPress={reset} hitSlop={10} style={styles.back}>
@@ -717,112 +873,17 @@ export default function StudyScreen() {
             </Text>
           </View>
 
-          <View style={styles.cardArea}>
-            <Animated.View
-              key={card.id}
-              entering={SlideInRight.duration(320).easing(
-                Easing.out(Easing.cubic),
-              )}
-              exiting={SlideOutLeft.duration(220)}
-              style={styles.flipWrap}
-            >
-              <Pressable onPress={doFlip} style={styles.flipPress}>
-                <Animated.View
-                  style={[styles.face, styles.faceFront, frontStyle]}
-                >
-                  <LinearGradient
-                    colors={["rgba(167,139,250,0.08)", "transparent"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 0.6, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-
-                  <ScrollView
-                    contentContainerStyle={styles.faceInner}
-                    showsVerticalScrollIndicator={false}
-                  >
-                    <Text style={[styles.faceKicker, { color: VIOLET }]}>
-                      QUESTION
-                    </Text>
-
-                    <Text style={styles.question}>{card.question}</Text>
-
-                    <View style={styles.tapHint}>
-                      <RotateCw size={11} color={FAINT} strokeWidth={2} />
-                      <Text style={styles.tapHintText}>Tap to flip</Text>
-                    </View>
-                  </ScrollView>
-                </Animated.View>
-
-                <Animated.View
-                  style={[styles.face, styles.faceBack, backStyle]}
-                >
-                  <LinearGradient
-                    colors={["rgba(34,211,238,0.1)", "transparent"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 0.6, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-
-                  <ScrollView
-                    contentContainerStyle={styles.faceInner}
-                    showsVerticalScrollIndicator={false}
-                  >
-                    <Text style={[styles.faceKicker, { color: CYAN }]}>
-                      ANSWER
-                    </Text>
-
-                    <Text style={styles.answerText}>{card.answer}</Text>
-                  </ScrollView>
-                </Animated.View>
-              </Pressable>
-            </Animated.View>
-
-            {flipped ? (
-              <Animated.View
-                entering={FadeInDown.duration(320).easing(
-                  Easing.out(Easing.cubic),
-                )}
-                style={styles.answerRow}
-              >
-                <Pressable
-                  onPress={() => answer(false)}
-                  style={[styles.ansBtn, styles.ansWrong]}
-                >
-                  <X size={17} color={RED} strokeWidth={2.6} />
-                  <Text style={[styles.ansText, { color: RED }]}>
-                    Still learning
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => answer(true)}
-                  style={[styles.ansBtn, styles.ansRight]}
-                >
-                  <Check size={17} color={GREEN} strokeWidth={2.6} />
-                  <Text style={[styles.ansText, { color: GREEN }]}>Got it</Text>
-                </Pressable>
-              </Animated.View>
-            ) : null}
-          </View>
-        </View>
+          <QuestionView key={card.id} card={card} onAnswered={handleAnswered} />
+        </ScrollView>
       </View>
     );
   }
 
   const correct = results.filter((r) => r.isCorrect).length;
-  const pct = results.length
-    ? Math.round((correct / results.length) * 100)
-    : 0;
-
+  const pct = results.length ? Math.round((correct / results.length) * 100) : 0;
   const tone = pct >= 80 ? GREEN : pct >= 50 ? AMBER : RED;
-
   const verdict =
-    pct >= 80
-      ? "Strong recall."
-      : pct >= 50
-        ? "Getting there."
-        : "Worth another pass.";
+    pct >= 80 ? "Strong recall." : pct >= 50 ? "Getting there." : "Worth another pass.";
 
   return (
     <View style={styles.root}>
@@ -835,40 +896,29 @@ export default function StudyScreen() {
           <ScoreRing pct={pct} tone={tone} />
         </Animated.View>
 
-        <Animated.View
-          entering={FadeInDown.delay(140).duration(600)}
-          style={styles.doneCopy}
-        >
+        <Animated.View entering={FadeInDown.delay(140).duration(600)} style={styles.doneCopy}>
           <View style={styles.doneTitleRow}>
             <Trophy size={17} color={tone} strokeWidth={2} />
             <Text style={styles.doneTitle}>{verdict}</Text>
           </View>
-
           <Text style={styles.doneMeta} numberOfLines={1}>
             {selectedMap ? selectedMap.title : "Quiz complete"}
           </Text>
         </Animated.View>
 
-        <Animated.View
-          entering={FadeInDown.delay(240).duration(600)}
-          style={styles.statRow}
-        >
+        <Animated.View entering={FadeInDown.delay(240).duration(600)} style={styles.statRow}>
           <View style={styles.statCell}>
             <Text style={[styles.statNum, { color: GREEN }]}>{correct}</Text>
             <Text style={styles.statLabel}>Correct</Text>
           </View>
-
           <View style={styles.statDivider} />
-
           <View style={styles.statCell}>
             <Text style={[styles.statNum, { color: RED }]}>
               {results.length - correct}
             </Text>
             <Text style={styles.statLabel}>Missed</Text>
           </View>
-
           <View style={styles.statDivider} />
-
           <View style={styles.statCell}>
             <Text style={[styles.statNum, { color: "#f4f0ff" }]}>
               {results.length}
@@ -878,10 +928,7 @@ export default function StudyScreen() {
         </Animated.View>
 
         {results.length ? (
-          <Animated.View
-            entering={FadeInDown.delay(320).duration(600)}
-            style={styles.pipRow}
-          >
+          <Animated.View entering={FadeInDown.delay(320).duration(600)} style={styles.pipRow}>
             {results.map((r, i) => (
               <View
                 key={i}
@@ -1056,12 +1103,7 @@ const styles = StyleSheet.create({
   genRing: { position: "absolute", width: 96, height: 96 },
   genSat: { position: "absolute", width: 8, height: 8, borderRadius: 999 },
   genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
-  genTitle: {
-    color: "#f4f0ff",
-    fontSize: 17,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
+  genTitle: { color: "#f4f0ff", fontSize: 17, fontWeight: "700", marginBottom: 8 },
   genBody: {
     color: MUTED,
     fontSize: 13,
@@ -1070,12 +1112,12 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
 
-  quizWrap: { flex: 1, paddingHorizontal: 20 },
+  quizWrap: { paddingHorizontal: 20, flexGrow: 1 },
   quizHead: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 26,
+    marginBottom: 30,
   },
   back: { padding: 2 },
   track: {
@@ -1089,82 +1131,105 @@ const styles = StyleSheet.create({
   counter: { color: "#fff", fontSize: 13, fontWeight: "700" },
   counterTotal: { color: FAINT, fontWeight: "600" },
 
-  cardArea: { flex: 1, alignItems: "center", justifyContent: "center" },
-  flipWrap: { width: "100%", height: 330 },
-  flipPress: { width: "100%", height: "100%" },
-  face: {
-    position: "absolute",
-    width: "100%",
-    height: "100%",
-    borderRadius: 22,
-    borderWidth: 1,
-    overflow: "hidden",
-    backfaceVisibility: "hidden",
-  },
-  faceFront: {
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderColor: BORDER,
-  },
-  faceBack: {
-    backgroundColor: "rgba(19,17,31,0.92)",
-    borderColor: "rgba(34,211,238,0.28)",
-  },
-  faceInner: {
-    flexGrow: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 26,
-  },
-  faceKicker: {
-    fontSize: 10,
+  qWrap: { flex: 1 },
+  qKicker: {
+    color: VIOLET,
+    fontSize: 10.5,
     fontWeight: "700",
     letterSpacing: 2,
-    marginBottom: 16,
+    marginBottom: 14,
   },
-  question: {
+  qText: {
     color: "#fff",
-    fontSize: 17,
-    textAlign: "center",
-    lineHeight: 26,
-    fontWeight: "500",
+    fontSize: 20,
+    fontWeight: "600",
+    lineHeight: 29,
+    marginBottom: 28,
   },
-  answerText: {
-    color: "#f4f0ff",
-    fontSize: 15.5,
-    textAlign: "center",
-    lineHeight: 25,
-  },
-  tapHint: {
+
+  optCol: { gap: 11 },
+  opt: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    marginTop: 22,
+    justifyContent: "space-between",
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 15,
+    paddingHorizontal: 18,
+    paddingVertical: 17,
   },
-  tapHintText: { color: FAINT, fontSize: 11.5 },
+  optRight: {
+    backgroundColor: "rgba(52,211,153,0.1)",
+    borderColor: "rgba(52,211,153,0.4)",
+  },
+  optWrong: {
+    backgroundColor: "rgba(248,113,113,0.1)",
+    borderColor: "rgba(248,113,113,0.4)",
+  },
+  optText: { color: "#f0ebff", fontSize: 15, fontWeight: "500", flex: 1 },
 
-  answerRow: { flexDirection: "row", gap: 12, marginTop: 24, width: "100%" },
-  ansBtn: {
-    flex: 1,
+  tfRow: { flexDirection: "row", gap: 12 },
+  tfBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: BORDER,
+    borderRadius: 16,
+    paddingVertical: 28,
+  },
+  tfText: { color: "#f0ebff", fontSize: 18, fontWeight: "700" },
+
+  typedWrap: { gap: 14 },
+  typedBox: {
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.2)",
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    minHeight: 88,
+  },
+  typedInput: {
+    color: "#fff",
+    fontSize: 15.5,
+    lineHeight: 23,
+    paddingVertical: 10,
+    minHeight: 76,
+    textAlignVertical: "top",
+  },
+  submitBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    height: 50,
     borderRadius: 14,
+    overflow: "hidden",
+  },
+  submitIdle: {
+    backgroundColor: "rgba(255,255,255,0.05)",
     borderWidth: 1,
-    paddingVertical: 15,
+    borderColor: "rgba(167,139,250,0.2)",
   },
-  ansWrong: {
-    backgroundColor: "rgba(248,113,113,0.09)",
-    borderColor: "rgba(248,113,113,0.28)",
-  },
-  ansRight: {
-    backgroundColor: "rgba(52,211,153,0.09)",
-    borderColor: "rgba(52,211,153,0.28)",
-  },
-  ansText: { fontWeight: "700", fontSize: 13 },
+  submitText: { fontSize: 14.5, fontWeight: "700" },
 
-  doneWrap: { flex: 1, alignItems: "center", paddingHorizontal: 28 },
-  ringHolder: { alignItems: "center", justifyContent: "center" },
+  reveal: {
+    backgroundColor: "rgba(52,211,153,0.06)",
+    borderWidth: 1,
+    borderColor: "rgba(52,211,153,0.2)",
+    borderRadius: 14,
+    padding: 16,
+  },
+  revealLabel: {
+    color: GREEN,
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    marginBottom: 6,
+  },
+  revealText: { color: "#f4f0ff", fontSize: 15, lineHeight: 22 },
 
   ringCenter: {
     position: "absolute",
@@ -1174,6 +1239,8 @@ const styles = StyleSheet.create({
   scorePct: { fontSize: 40, fontWeight: "800", letterSpacing: -1.5 },
   scoreSign: { fontSize: 18, fontWeight: "700", marginLeft: 1 },
 
+  doneWrap: { flex: 1, alignItems: "center", paddingHorizontal: 28 },
+  ringHolder: { alignItems: "center", justifyContent: "center" },
   doneCopy: { alignItems: "center", marginTop: 28 },
   doneTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   doneTitle: {
@@ -1225,11 +1292,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     maxWidth: 260,
   },
-  pip: {
-    width: 9,
-    height: 9,
-    borderRadius: 999,
-  },
+  pip: { width: 9, height: 9, borderRadius: 999 },
 
   doneActions: { alignItems: "center", width: "100%" },
   doneCta: {
@@ -1259,12 +1322,7 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     overflow: "hidden",
   },
-  emptyTitle: {
-    color: "#f4f0ff",
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
+  emptyTitle: { color: "#f4f0ff", fontSize: 16, fontWeight: "700", marginBottom: 6 },
   emptyBody: {
     color: MUTED,
     fontSize: 13,
