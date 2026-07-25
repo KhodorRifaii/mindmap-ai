@@ -11,6 +11,12 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-notifications",
+      "@react-native-firebase/app",
+      "@react-native-firebase/messaging",
+      [
+        "expo-build-properties",
+        { "ios": { "useFrameworks": "static" } }
+      ],
       [
         "expo-image-picker",
         {
@@ -24,14 +30,16 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#080C14"
       },
-      "package": "com.mindmapai.app"
+      "package": "com.mindmapai.app",
+      "googleServicesFile": "./google-services.json"
     },
     "ios": {
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Choose a profile photo."
       },
       "supportsTablet": true,
-      "bundleIdentifier": "com.mindmapai.app"
+      "bundleIdentifier": "com.mindmapai.app",
+      "googleServicesFile": "./GoogleService-Info.plist"
     }
   }
 }
