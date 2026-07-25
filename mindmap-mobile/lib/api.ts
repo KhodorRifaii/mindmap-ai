@@ -1,7 +1,8 @@
 import { supabase } from "./supabase";
 
 const BASE = process.env.EXPO_PUBLIC_APP_URL!;
-const TIMEOUT_MS = 15000;
+const DEFAULT_TIMEOUT_MS = 15000;
+const AI_TIMEOUT_MS = 60000;
 
 async function getHeaders(): Promise<Record<string, string>> {
   const {
@@ -39,6 +40,7 @@ function networkError(url: string, e: unknown, timeoutMs: number): Error {
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit,
+  timeoutMs: number = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
   assertBase();
 
@@ -46,7 +48,7 @@ export async function apiFetch<T>(
   const url = `${BASE}${path}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let res: Response;
 
@@ -57,7 +59,7 @@ export async function apiFetch<T>(
       headers: { ...headers, ...(options?.headers as Record<string, string>) },
     });
   } catch (e) {
-    throw networkError(url, e, TIMEOUT_MS);
+    throw networkError(url, e, timeoutMs);
   } finally {
     clearTimeout(timer);
   }
@@ -96,10 +98,14 @@ export const getFlashcards = (mapId: string) =>
   apiFetch<{ flashcards: any[] }>(`/api/flashcards?mapId=${mapId}`);
 
 export const generateQuiz = (mapId: string, count = 10) =>
-  apiFetch<{ flashcards: any[] }>("/api/ai/quiz", {
-    method: "POST",
-    body: JSON.stringify({ mapId, count }),
-  });
+  apiFetch<{ flashcards: any[] }>(
+    "/api/ai/quiz",
+    {
+      method: "POST",
+      body: JSON.stringify({ mapId, count }),
+    },
+    AI_TIMEOUT_MS,
+  );
 
 export const saveSession = (payload: any) =>
   apiFetch("/api/sessions", {
