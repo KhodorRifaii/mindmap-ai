@@ -94,16 +94,39 @@ export const getMaps = () => apiFetch<{ maps: any[] }>("/api/maps");
 
 export const getMap = (id: string) => apiFetch<{ map: any }>(`/api/maps/${id}`);
 
+// ── Quiz / flashcards ────────────────────────────────────────
+
+export type QuizCard = {
+  id: string;
+  type: "mcq" | "true_false" | "typed";
+  question: string;
+  answer: string;
+  options: string[];
+  acceptable?: string[];
+};
+
 export const getFlashcards = (mapId: string) =>
-  apiFetch<{ flashcards: any[] }>(`/api/flashcards?mapId=${mapId}`);
+  apiFetch<{ flashcards: QuizCard[] }>(`/api/flashcards?mapId=${mapId}`);
 
 export const generateQuiz = (mapId: string, count = 10) =>
-  apiFetch<{ flashcards: any[] }>(
+  apiFetch<{ flashcards: QuizCard[] }>(
     "/api/ai/quiz",
     {
       method: "POST",
       body: JSON.stringify({ mapId, count }),
     },
+    AI_TIMEOUT_MS,
+  );
+
+export const gradeAnswer = (payload: {
+  question: string;
+  userAnswer: string;
+  correctAnswer: string;
+  acceptable?: string[];
+}) =>
+  apiFetch<{ correct: boolean; method: string }>(
+    "/api/ai/grade",
+    { method: "POST", body: JSON.stringify(payload) },
     AI_TIMEOUT_MS,
   );
 
@@ -124,6 +147,8 @@ export type QuizHistoryRow = {
 
 export const getSessions = () =>
   apiFetch<{ sessions: QuizHistoryRow[] }>("/api/sessions");
+
+// ── Notifications ────────────────────────────────────────────
 
 export type AppNotification = {
   id: string;
@@ -147,7 +172,9 @@ export const markAllNotificationsRead = () =>
     method: "PATCH",
   });
 
-  export type ExploreMap = {
+// ── Explore ──────────────────────────────────────────────────
+
+export type ExploreMap = {
   id: string;
   title: string;
   description: string | null;
@@ -159,16 +186,16 @@ export const markAllNotificationsRead = () =>
   forks: number;
   isForkedByMe: boolean;
 };
- 
+
 export type ExploreResponse = {
   maps: ExploreMap[];
   total: number;
   page: number;
   totalPages: number;
 };
- 
+
 export type ExploreSort = "popular" | "recent" | "forks";
- 
+
 export const getExplore = (opts?: {
   q?: string;
   sort?: ExploreSort;
@@ -181,19 +208,20 @@ export const getExplore = (opts?: {
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return apiFetch<ExploreResponse>(`/api/explore${suffix}`);
 };
- 
+
 export const forkMap = (mapId: string) =>
   apiFetch<{ map: { id: string; title: string }; alreadyForked?: boolean }>(
     `/api/maps/${mapId}/fork`,
     { method: "POST" },
   );
- 
+
 export const rateMap = (mapId: string, value: number) =>
   apiFetch<{ avg: number; count: number }>(`/api/maps/${mapId}/rate`, {
     method: "POST",
     body: JSON.stringify({ value }),
   });
 
+// ── Analytics ────────────────────────────────────────────────
 
 export type AnalyticsOverview = {
   totalCards: number;
@@ -241,6 +269,7 @@ export type AnalyticsResponse = {
 
 export const getAnalytics = () => apiFetch<AnalyticsResponse>("/api/analytics");
 
+// ── Threads / tutor chat ─────────────────────────────────────
 
 export type ChatMessageRow = {
   id: string;
@@ -287,6 +316,7 @@ export const deleteThread = (threadId: string) =>
     method: "DELETE",
   });
 
+// ── Node explanation ─────────────────────────────────────────
 
 export type NodeExplanation = {
   overview: string;
@@ -350,6 +380,8 @@ export async function explainNode(payload: {
 
   return data as NodeExplanation;
 }
+
+// ── Streaming tutor chat ─────────────────────────────────────
 
 const STREAM_CONNECT_TIMEOUT_MS = 30000;
 const STREAM_TOTAL_TIMEOUT_MS = 180000;
