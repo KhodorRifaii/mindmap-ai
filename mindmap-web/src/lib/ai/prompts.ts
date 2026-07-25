@@ -37,11 +37,12 @@ You are an AI that creates active-recall quiz questions from a set of concepts.
 Concepts: ${nodeLabels.join(", ")}
 
 Generate exactly ${count} questions that TEST understanding, not just definitions.
-Mix two question types:
+Mix THREE question types roughly evenly (about a third each):
 - "mcq": multiple choice with exactly 4 options (one correct, three plausible but wrong)
+- "true_false": a single statement the student judges as true or false
 - "typed": short open answer the student types
 
-Vary them (roughly half mcq, half typed). Vary difficulty.
+Vary difficulty across the set.
 
 Respond ONLY with valid JSON, no preamble, no markdown:
 {
@@ -53,6 +54,12 @@ Respond ONLY with valid JSON, no preamble, no markdown:
       "options": ["correct option", "wrong 1", "wrong 2", "wrong 3"]
     },
     {
+      "type": "true_false",
+      "question": "A statement to judge as true or false.",
+      "answer": "true",
+      "options": ["True", "False"]
+    },
+    {
       "type": "typed",
       "question": "...",
       "answer": "the expected short answer",
@@ -61,6 +68,7 @@ Respond ONLY with valid JSON, no preamble, no markdown:
   ]
 }
 For mcq, "answer" MUST exactly match one entry in "options".
+For true_false, "answer" MUST be exactly "true" or "false" (lowercase), and "options" MUST be ["True", "False"].
 For typed, keep "answer" concise (a few words) and include 1-3 "acceptable" variants.
 `.trim(),
 
