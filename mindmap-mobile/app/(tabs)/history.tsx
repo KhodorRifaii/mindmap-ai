@@ -9,7 +9,14 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AlertCircle, RotateCw, History as HistoryIcon } from "lucide-react-native";
+import {
+  AlertCircle,
+  RotateCw,
+  History as HistoryIcon,
+  Trophy,
+  Clock,
+  Layers,
+} from "lucide-react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 
 import { getSessions, type QuizHistoryRow } from "@/lib/api";
@@ -30,6 +37,10 @@ function toneFor(pct: number): string {
   return pct >= 80 ? GREEN : pct >= 50 ? AMBER : RED;
 }
 
+function pctOf(row: QuizHistoryRow): number {
+  return row.total ? Math.round((row.score / row.total) * 100) : 0;
+}
+
 function relativeDate(iso: string): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
@@ -46,17 +57,29 @@ function relativeDate(iso: string): string {
 }
 
 function Row({ item, index }: { item: QuizHistoryRow; index: number }) {
-  const pct = item.total ? Math.round((item.score / item.total) * 100) : 0;
+  const pct = pctOf(item);
   const tone = toneFor(pct);
 
   return (
     <Animated.View
-      entering={FadeInDown.delay(Math.min(index, 10) * 45).duration(460)}
+      entering={FadeInDown.delay(Math.min(index, 10) * 55).duration(480)}
       style={styles.row}
     >
-      <View style={[styles.pctBadge, { borderColor: `${tone}44` }]}>
-        <Text style={[styles.pctText, { color: tone }]}>{pct}</Text>
-        <Text style={[styles.pctSign, { color: tone }]}>%</Text>
+      <LinearGradient
+        colors={[`${tone}0f`, "transparent"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+
+      <View
+        style={[
+          styles.badge,
+          { backgroundColor: `${tone}1a`, borderColor: `${tone}3a` },
+        ]}
+      >
+        <Text style={[styles.badgePct, { color: tone }]}>{pct}</Text>
+        <Text style={[styles.badgeSign, { color: tone }]}>%</Text>
       </View>
 
       <View style={styles.flex}>
@@ -66,6 +89,15 @@ function Row({ item, index }: { item: QuizHistoryRow; index: number }) {
         <Text style={styles.rowMeta}>
           {item.score}/{item.total} correct · {relativeDate(item.completedAt)}
         </Text>
+
+        <View style={styles.miniTrack}>
+          <View
+            style={[
+              styles.miniFill,
+              { width: `${pct}%`, backgroundColor: tone },
+            ]}
+          />
+        </View>
       </View>
     </Animated.View>
   );
@@ -104,15 +136,18 @@ export default function HistoryScreen() {
   };
 
   const total = sessions.length;
+
   const avg =
     total > 0
       ? Math.round(
-          sessions.reduce(
-            (sum, s) => sum + (s.total ? (s.score / s.total) * 100 : 0),
-            0,
-          ) / total,
+          sessions.reduce((sum, s) => sum + pctOf(s), 0) / total,
         )
       : 0;
+
+  const best =
+    total > 0 ? Math.max(...sessions.map((s) => pctOf(s))) : 0;
+
+  const latest = total > 0 ? relativeDate(sessions[0].completedAt) : "—";
 
   return (
     <View style={styles.root}>
@@ -138,22 +173,78 @@ export default function HistoryScreen() {
         </Animated.View>
 
         {!loading && !error && total > 0 ? (
-          <Animated.View
-            entering={FadeInDown.delay(80).duration(560)}
-            style={styles.summary}
-          >
-            <View style={styles.summaryCell}>
-              <Text style={styles.summaryNum}>{total}</Text>
-              <Text style={styles.summaryLabel}>Quizzes</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryCell}>
-              <Text style={[styles.summaryNum, { color: toneFor(avg) }]}>
-                {avg}%
-              </Text>
-              <Text style={styles.summaryLabel}>Avg score</Text>
-            </View>
-          </Animated.View>
+          <>
+            <Animated.View
+              entering={FadeInDown.delay(80).duration(560)}
+              style={styles.hero}
+            >
+              <LinearGradient
+                colors={["rgba(167,139,250,0.14)", "rgba(34,211,238,0.05)"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+
+              <View style={styles.heroMain}>
+                <Text style={styles.heroNum}>{avg}</Text>
+                <Text style={styles.heroPct}>%</Text>
+              </View>
+              <Text style={styles.heroLabel}>Average score</Text>
+
+              <View style={styles.heroBar}>
+                <View style={[styles.heroBarFill, { width: `${avg}%` }]}>
+                  <LinearGradient
+                    colors={[VIOLET, CYAN]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </View>
+              </View>
+            </Animated.View>
+
+            <Animated.View
+              entering={FadeInDown.delay(140).duration(560)}
+              style={styles.statStrip}
+            >
+              <View style={styles.statCell}>
+                <View style={styles.statIconRow}>
+                  <Layers size={13} color={VIOLET} strokeWidth={2.2} />
+                  <Text style={styles.statNum}>{total}</Text>
+                </View>
+                <Text style={styles.statLabel}>Attempts</Text>
+              </View>
+
+              <View style={styles.statDivider} />
+
+              <View style={styles.statCell}>
+                <View style={styles.statIconRow}>
+                  <Trophy size={13} color={toneFor(best)} strokeWidth={2.2} />
+                  <Text style={[styles.statNum, { color: toneFor(best) }]}>
+                    {best}%
+                  </Text>
+                </View>
+                <Text style={styles.statLabel}>Best</Text>
+              </View>
+
+              <View style={styles.statDivider} />
+
+              <View style={styles.statCell}>
+                <View style={styles.statIconRow}>
+                  <Clock size={13} color={CYAN} strokeWidth={2.2} />
+                  <Text style={styles.statNumSm}>{latest}</Text>
+                </View>
+                <Text style={styles.statLabel}>Latest</Text>
+              </View>
+            </Animated.View>
+
+            <Animated.Text
+              entering={FadeIn.delay(200).duration(500)}
+              style={styles.sectionLabel}
+            >
+              ALL QUIZZES
+            </Animated.Text>
+          </>
         ) : null}
 
         {error ? (
@@ -218,36 +309,91 @@ const styles = StyleSheet.create({
     letterSpacing: -0.9,
     marginBottom: 5,
   },
-  subline: { color: MUTED, fontSize: 13, marginBottom: 20 },
+  subline: { color: MUTED, fontSize: 13, marginBottom: 22 },
 
-  summary: {
+  hero: {
+    alignItems: "center",
+    backgroundColor: CARD,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.18)",
+    borderRadius: 22,
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    overflow: "hidden",
+  },
+  heroMain: { flexDirection: "row", alignItems: "baseline" },
+  heroNum: {
+    color: "#f4f0ff",
+    fontSize: 46,
+    fontWeight: "800",
+    letterSpacing: -2,
+  },
+  heroPct: {
+    color: MUTED,
+    fontSize: 20,
+    fontWeight: "700",
+    marginLeft: 2,
+  },
+  heroLabel: {
+    color: MUTED,
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.4,
+    marginTop: 4,
+    marginBottom: 16,
+  },
+  heroBar: {
+    width: "100%",
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    overflow: "hidden",
+  },
+  heroBarFill: { height: "100%", borderRadius: 999, overflow: "hidden" },
+
+  statStrip: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: CARD,
     borderWidth: 1,
     borderColor: BORDER,
-    borderRadius: 18,
-    paddingVertical: 18,
-    marginBottom: 18,
+    borderRadius: 16,
+    paddingVertical: 15,
+    marginTop: 12,
   },
-  summaryCell: { flex: 1, alignItems: "center" },
-  summaryNum: {
+  statCell: { flex: 1, alignItems: "center" },
+  statIconRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  statNum: {
     color: "#f4f0ff",
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: "800",
     letterSpacing: -0.5,
   },
-  summaryLabel: {
+  statNumSm: {
+    color: "#f4f0ff",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  statLabel: {
     color: MUTED,
-    fontSize: 11,
+    fontSize: 10.5,
     marginTop: 5,
     fontWeight: "600",
     letterSpacing: 0.3,
   },
-  summaryDivider: {
+  statDivider: {
     width: 1,
-    height: 34,
+    height: 30,
     backgroundColor: "rgba(255,255,255,0.07)",
+  },
+
+  sectionLabel: {
+    color: FAINT,
+    fontSize: 10.5,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+    marginTop: 26,
+    marginBottom: 12,
   },
 
   errorBox: {
@@ -271,7 +417,7 @@ const styles = StyleSheet.create({
   retry: { padding: 4 },
 
   skeleton: {
-    height: 66,
+    height: 78,
     borderRadius: 16,
     backgroundColor: CARD,
     borderWidth: 1,
@@ -289,22 +435,30 @@ const styles = StyleSheet.create({
     borderColor: BORDER,
     padding: 14,
     marginBottom: 10,
+    overflow: "hidden",
   },
-  pctBadge: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
+  badge: {
+    width: 54,
+    height: 54,
+    borderRadius: 15,
+    borderWidth: 1,
     flexDirection: "row",
     alignItems: "baseline",
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.02)",
   },
-  pctText: { fontSize: 18, fontWeight: "800", letterSpacing: -0.5 },
-  pctSign: { fontSize: 10, fontWeight: "700", marginLeft: 1 },
+  badgePct: { fontSize: 19, fontWeight: "800", letterSpacing: -0.5 },
+  badgeSign: { fontSize: 10, fontWeight: "700", marginLeft: 1 },
 
   rowTitle: { color: "#fff", fontSize: 14.5, fontWeight: "600" },
-  rowMeta: { color: MUTED, fontSize: 12, marginTop: 4 },
+  rowMeta: { color: MUTED, fontSize: 12, marginTop: 4, marginBottom: 9 },
+
+  miniTrack: {
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.06)",
+    overflow: "hidden",
+  },
+  miniFill: { height: "100%", borderRadius: 999 },
 
   empty: { alignItems: "center", marginTop: 60, paddingHorizontal: 20 },
   emptyIcon: {
