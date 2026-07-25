@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { anthropic, MODEL } from "@/lib/ai/client";
 
 function normalize(s: string): string {
@@ -12,12 +12,10 @@ function fuzzyMatch(userAns: string, correct: string, acceptable: string[]): boo
   const u = normalize(userAns);
   if (!u) return false;
   const targets = [correct, ...acceptable].map(normalize).filter(Boolean);
-
   for (const t of targets) {
     if (u === t) return true;
     if (t.length > 6 && (u.includes(t) || t.includes(u))) return true;
   }
-
   for (const t of targets) {
     const tWords = new Set(t.split(" ").filter((w) => w.length > 2));
     if (tWords.size === 0) continue;
@@ -32,8 +30,7 @@ function fuzzyMatch(userAns: string, correct: string, acceptable: string[]): boo
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { question, userAnswer, correctAnswer, acceptable = [] } = await request.json();
