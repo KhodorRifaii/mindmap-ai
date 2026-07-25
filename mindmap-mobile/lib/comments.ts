@@ -1,7 +1,21 @@
-import { apiFetch } from "@/lib/api";
+import {
+  collection,
+  doc,
+  query,
+  orderBy,
+  limit,
+  onSnapshot,
+  addDoc,
+  deleteDoc,
+  serverTimestamp,
+  type Unsubscribe,
+} from "firebase/firestore";
+
+import { db } from "@/lib/firebase";
+import { ensureFirebaseAuth } from "@/lib/firebaseAuth";
 
 const MAX_BODY = 2000;
-const POLL_MS = 4000;
+const PAGE_SIZE = 200;
 
 export type Comment = {
   id: string;
@@ -20,26 +34,22 @@ export type CommentAuthor = {
   avatarUrl?: string | null;
 };
 
-export type Unsubscribe = () => void;
-
-function mapRow(c: any, mapId: string): Comment {
-  return {
-    id: c.id,
-    mapId,
-    nodeId: c.nodeId ?? null,
-    userId: c.userId ?? c.user?.id ?? "",
-    authorName: c.user?.name ?? c.user?.email ?? "Unknown",
-    authorAvatar: c.user?.avatarUrl ?? null,
-    body: String(c.body ?? ""),
-    createdAt: c.createdAt ? new Date(c.createdAt) : null,
-  };
+function commentsCollection(mapId: string) {
+  return collection(db, "maps", mapId, "comments");
 }
 
-async function fetchComments(mapId: string): Promise<Comment[]> {
-  const { comments } = await apiFetch<{ comments: any[] }>(
-    `/api/comments?mapId=${encodeURIComponent(mapId)}`,
-  );
-  return (comments ?? []).map((c) => mapRow(c, mapId)).reverse();
+function toDate(value: unknown): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  const maybe = value as { toDate?: () => Date };
+  if (typeof maybe.toDate === "function") {
+    try {
+      return maybe.toDate();
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export function subscribeToComments(
@@ -47,25 +57,54 @@ export function subscribeToComments(
   onChange: (comments: Comment[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  let active = true;
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let unsub: Unsubscribe | null = null;
+  let cancelled = false;
 
-  const tick = async () => {
-    try {
-      const rows = await fetchComments(mapId);
-      if (active) onChange(rows);
-    } catch (err) {
-      if (active && onError) onError(err as Error);
-    } finally {
-      if (active) timer = setTimeout(tick, POLL_MS);
-    }
-  };
+  ensureFirebaseAuth()
+    .then((user) => {
+      if (cancelled) return;
+      if (!user) {
+        onError?.(new Error("Could not authenticate for comments."));
+        return;
+      }
 
-  tick();
+      const q = query(
+        commentsCollection(mapId),
+        orderBy("createdAt", "desc"),
+        limit(PAGE_SIZE),
+      );
+
+      unsub = onSnapshot(
+        q,
+        (snapshot) => {
+          if (cancelled) return;
+          const rows: Comment[] = snapshot.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: d.id,
+              mapId,
+              nodeId: data.nodeId ?? null,
+              userId: String(data.userId ?? ""),
+              authorName: String(data.authorName ?? "Unknown"),
+              authorAvatar: data.authorAvatar ?? null,
+              body: String(data.body ?? ""),
+              createdAt: toDate(data.createdAt),
+            };
+          });
+          onChange(rows);
+        },
+        (error) => {
+          if (!cancelled) onError?.(error);
+        },
+      );
+    })
+    .catch((err) => {
+      if (!cancelled) onError?.(err as Error);
+    });
 
   return () => {
-    active = false;
-    if (timer) clearTimeout(timer);
+    cancelled = true;
+    if (unsub) unsub();
   };
 }
 
@@ -79,13 +118,16 @@ export async function postComment(
   if (!trimmed) throw new Error("Write something before posting.");
   if (!author.id) throw new Error("You need to be signed in to comment.");
 
-  await apiFetch("/api/comments", {
-    method: "POST",
-    body: JSON.stringify({
-      mapId,
-      nodeId: nodeId ?? null,
-      body: trimmed.slice(0, MAX_BODY),
-    }),
+  const user = await ensureFirebaseAuth();
+  if (!user) throw new Error("Could not authenticate for comments.");
+
+  await addDoc(commentsCollection(mapId), {
+    userId: author.id,
+    authorName: author.name || "Unknown",
+    authorAvatar: author.avatarUrl ?? null,
+    body: trimmed.slice(0, MAX_BODY),
+    nodeId: nodeId ?? null,
+    createdAt: serverTimestamp(),
   });
 }
 
@@ -93,7 +135,10 @@ export async function deleteComment(
   mapId: string,
   commentId: string,
 ): Promise<void> {
-  await apiFetch(`/api/comments/${commentId}`, { method: "DELETE" });
+  const user = await ensureFirebaseAuth();
+  if (!user) throw new Error("Could not authenticate for comments.");
+
+  await deleteDoc(doc(db, "maps", mapId, "comments", commentId));
 }
 
 export function timeAgo(date: Date | null): string {
