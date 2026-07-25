@@ -78,8 +78,10 @@ function Row({ item, index }: { item: QuizHistoryRow; index: number }) {
           { backgroundColor: `${tone}1a`, borderColor: `${tone}3a` },
         ]}
       >
-        <Text style={[styles.badgePct, { color: tone }]}>{pct}</Text>
-        <Text style={[styles.badgeSign, { color: tone }]}>%</Text>
+        <View style={styles.badgeInner}>
+          <Text style={[styles.badgePct, { color: tone }]}>{pct}</Text>
+          <Text style={[styles.badgeSign, { color: tone }]}>%</Text>
+        </View>
       </View>
 
       <View style={styles.flex}>
@@ -442,9 +444,12 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: 15,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeInner: {
     flexDirection: "row",
     alignItems: "baseline",
-    justifyContent: "center",
   },
   badgePct: { fontSize: 19, fontWeight: "800", letterSpacing: -0.5 },
   badgeSign: { fontSize: 10, fontWeight: "700", marginLeft: 1 },
