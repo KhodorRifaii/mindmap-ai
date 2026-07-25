@@ -147,6 +147,54 @@ export const markAllNotificationsRead = () =>
     method: "PATCH",
   });
 
+  export type ExploreMap = {
+  id: string;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  forkOf: string | null;
+  ownerId: string;
+  owner: { id: string; name: string | null; avatarUrl: string | null } | null;
+  _count?: { nodes?: number; collaborators?: number };
+  forks: number;
+  isForkedByMe: boolean;
+};
+ 
+export type ExploreResponse = {
+  maps: ExploreMap[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+ 
+export type ExploreSort = "popular" | "recent" | "forks";
+ 
+export const getExplore = (opts?: {
+  q?: string;
+  sort?: ExploreSort;
+  page?: number;
+}) => {
+  const qs = new URLSearchParams();
+  if (opts?.q) qs.set("q", opts.q);
+  if (opts?.sort) qs.set("sort", opts.sort);
+  if (opts?.page) qs.set("page", String(opts.page));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiFetch<ExploreResponse>(`/api/explore${suffix}`);
+};
+ 
+export const forkMap = (mapId: string) =>
+  apiFetch<{ map: { id: string; title: string }; alreadyForked?: boolean }>(
+    `/api/maps/${mapId}/fork`,
+    { method: "POST" },
+  );
+ 
+export const rateMap = (mapId: string, value: number) =>
+  apiFetch<{ avg: number; count: number }>(`/api/maps/${mapId}/rate`, {
+    method: "POST",
+    body: JSON.stringify({ value }),
+  });
+
+
 export type AnalyticsOverview = {
   totalCards: number;
   totalMaps: number;
