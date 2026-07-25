@@ -22,6 +22,7 @@ import {
   Plus,
   SlidersHorizontal,
   Trash2,
+  Compass,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
@@ -369,18 +370,38 @@ export default function MapsScreen() {
       <AuthBackdrop tint="violet" />
 
       <View style={[styles.header, { paddingTop: insets.top + 24 }]}>
-        <Animated.View entering={FadeInDown.duration(600)}>
-          <Text style={styles.h1}>My Maps</Text>
+        <Animated.View
+          entering={FadeInDown.duration(600)}
+          style={styles.titleBar}
+        >
+          <View style={styles.flex}>
+            <Text style={styles.h1}>My Maps</Text>
 
-          <Text style={styles.subline}>
-            {maps.length} {maps.length === 1 ? "map" : "maps"}
-            {totalNodes > 0 && (
-              <Text style={styles.sublineFaint}>
-                {"  ·  "}
-                {totalNodes.toLocaleString()} nodes
-              </Text>
-            )}
-          </Text>
+            <Text style={styles.subline}>
+              {maps.length} {maps.length === 1 ? "map" : "maps"}
+              {totalNodes > 0 && (
+                <Text style={styles.sublineFaint}>
+                  {"  ·  "}
+                  {totalNodes.toLocaleString()} nodes
+                </Text>
+              )}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={() => router.push("/explore")}
+            style={styles.exploreBtn}
+            hitSlop={6}
+          >
+            <LinearGradient
+              colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.06)"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <Compass size={18} color={VIOLET} strokeWidth={2.2} />
+            <Text style={styles.exploreBtnText}>Explore</Text>
+          </Pressable>
         </Animated.View>
 
         <Animated.View
@@ -637,6 +658,27 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
 
   header: { paddingHorizontal: 20, paddingBottom: 16 },
+
+  titleBar: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+
+  exploreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 13,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.28)",
+    overflow: "hidden",
+    marginTop: 2,
+  },
+  exploreBtnText: { color: "#ddd6fe", fontSize: 13, fontWeight: "700" },
+
   h1: {
     color: "#f4f0ff",
     fontSize: 30,
