@@ -113,6 +113,18 @@ export const saveSession = (payload: any) =>
     body: JSON.stringify(payload),
   });
 
+export type QuizHistoryRow = {
+  id: string;
+  mapId: string;
+  mapTitle: string;
+  score: number;
+  total: number;
+  completedAt: string;
+};
+
+export const getSessions = () =>
+  apiFetch<{ sessions: QuizHistoryRow[] }>("/api/sessions");
+
 export type AppNotification = {
   id: string;
   type: string;
