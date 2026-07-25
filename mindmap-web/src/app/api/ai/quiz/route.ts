@@ -5,8 +5,16 @@ import { anthropic, MODEL, MAX_TOKENS } from "@/lib/ai/client";
 import { PROMPTS } from "@/lib/ai/prompts";
 import { parseAiJson } from "@/lib/utils";
 
+interface QuizItem {
+  type?: "mcq" | "true_false" | "typed";
+  question: string;
+  answer: string;
+  options?: string[];
+  acceptable?: string[];
+}
+
 interface QuizResponse {
-  flashcards: { question: string; answer: string }[];
+  flashcards: QuizItem[];
 }
 
 export async function POST(request: Request) {
@@ -38,11 +46,29 @@ export async function POST(request: Request) {
     if (!parsed) return NextResponse.json({ error: "AI parsing failed" }, { status: 500 });
 
     const flashcards = await prisma.$transaction(
-      parsed.flashcards.map((fc) =>
-        prisma.flashcard.create({
-          data: { mapId, question: fc.question, answer: fc.answer, aiGenerated: true },
-        })
-      )
+      parsed.flashcards.map((fc) => {
+        const type =
+          fc.type === "mcq" || fc.type === "true_false" ? fc.type : "typed";
+
+        const options =
+          type === "mcq"
+            ? fc.options ?? []
+            : type === "true_false"
+              ? ["True", "False"]
+              : [];
+
+        return prisma.flashcard.create({
+          data: {
+            mapId,
+            type,
+            question: fc.question,
+            answer: fc.answer,
+            options,
+            acceptable: type === "typed" ? fc.acceptable ?? [] : [],
+            aiGenerated: true,
+          },
+        });
+      }),
     );
 
     return NextResponse.json({ flashcards });
