@@ -115,8 +115,10 @@ model Flashcard {
   id          String   @id @default(uuid())
   mapId       String
   nodeId      String?
+  type        String   @default("written")
   question    String
   answer      String
+  options     String[] @default([])
   aiGenerated Boolean  @default(false)
   createdAt   DateTime @default(now())
 
