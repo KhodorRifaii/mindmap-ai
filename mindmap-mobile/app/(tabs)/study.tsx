@@ -7,6 +7,8 @@ import {
   StyleSheet,
   TextInput,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -373,6 +375,10 @@ function QuestionView({
   const [grading, setGrading] = useState(false);
   const [locked, setLocked] = useState(false);
 
+  const isMcq = card.type === "mcq" && (card.options?.length ?? 0) > 0;
+  const isTrueFalse = card.type === "true_false";
+  const isWritten = !isMcq && !isTrueFalse;
+
   const settle = (isCorrect: boolean) => {
     setVerdict(isCorrect ? "correct" : "wrong");
     setLocked(true);
@@ -412,12 +418,11 @@ function QuestionView({
     }
   };
 
-  const kicker =
-    card.type === "mcq"
-      ? "MULTIPLE CHOICE"
-      : card.type === "true_false"
-        ? "TRUE OR FALSE"
-        : "WRITTEN ANSWER";
+  const kicker = isMcq
+    ? "MULTIPLE CHOICE"
+    : isTrueFalse
+      ? "TRUE OR FALSE"
+      : "WRITTEN ANSWER";
 
   return (
     <Animated.View
@@ -428,7 +433,7 @@ function QuestionView({
       <Text style={styles.qKicker}>{kicker}</Text>
       <Text style={styles.qText}>{card.question}</Text>
 
-      {card.type === "mcq" ? (
+      {isMcq ? (
         <View style={styles.optCol}>
           {card.options.map((opt, i) => {
             const isPicked = picked === opt;
@@ -464,7 +469,7 @@ function QuestionView({
         </View>
       ) : null}
 
-      {card.type === "true_false" ? (
+      {isTrueFalse ? (
         <View style={styles.tfRow}>
           {(["true", "false"] as const).map((val) => {
             const isPicked = picked === val;
@@ -502,7 +507,7 @@ function QuestionView({
         </View>
       ) : null}
 
-      {card.type === "typed" ? (
+      {isWritten ? (
         <View style={styles.typedWrap}>
           <View
             style={[
@@ -515,10 +520,13 @@ function QuestionView({
               value={typed}
               onChangeText={setTyped}
               editable={!locked && !grading}
-              placeholder="Type your answer..."
+              placeholder="Type your answer here..."
               placeholderTextColor="rgba(196,181,253,0.35)"
               style={styles.typedInput}
               multiline
+              autoFocus
+              returnKeyType="done"
+              blurOnSubmit
               onSubmitEditing={submitTyped}
             />
           </View>
@@ -843,38 +851,44 @@ export default function StudyScreen() {
       <View style={styles.root}>
         <AuthBackdrop tint="violet" />
 
-        <ScrollView
-          contentContainerStyle={[
-            styles.quizWrap,
-            { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 },
-          ]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={20}
         >
-          <View style={styles.quizHead}>
-            <Pressable onPress={reset} hitSlop={10} style={styles.back}>
-              <ChevronLeft size={20} color={FAINT} strokeWidth={2.2} />
-            </Pressable>
+          <ScrollView
+            contentContainerStyle={[
+              styles.quizWrap,
+              { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 40 },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.quizHead}>
+              <Pressable onPress={reset} hitSlop={10} style={styles.back}>
+                <ChevronLeft size={20} color={FAINT} strokeWidth={2.2} />
+              </Pressable>
 
-            <View style={styles.track}>
-              <Animated.View style={[styles.trackFill, progressStyle]}>
-                <LinearGradient
-                  colors={[VIOLET, CYAN]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={StyleSheet.absoluteFill}
-                />
-              </Animated.View>
+              <View style={styles.track}>
+                <Animated.View style={[styles.trackFill, progressStyle]}>
+                  <LinearGradient
+                    colors={[VIOLET, CYAN]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                </Animated.View>
+              </View>
+
+              <Text style={styles.counter}>
+                {cardIndex + 1}
+                <Text style={styles.counterTotal}>/{total}</Text>
+              </Text>
             </View>
 
-            <Text style={styles.counter}>
-              {cardIndex + 1}
-              <Text style={styles.counterTotal}>/{total}</Text>
-            </Text>
-          </View>
-
-          <QuestionView key={card.id} card={card} onAnswered={handleAnswered} />
-        </ScrollView>
+            <QuestionView key={card.id} card={card} onAnswered={handleAnswered} />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </View>
     );
   }
@@ -1131,7 +1145,7 @@ const styles = StyleSheet.create({
   counter: { color: "#fff", fontSize: 13, fontWeight: "700" },
   counterTotal: { color: FAINT, fontWeight: "600" },
 
-  qWrap: { flex: 1 },
+  qWrap: {},
   qKicker: {
     color: VIOLET,
     fontSize: 10.5,
@@ -1185,18 +1199,18 @@ const styles = StyleSheet.create({
   typedBox: {
     backgroundColor: CARD,
     borderWidth: 1,
-    borderColor: "rgba(167,139,250,0.2)",
+    borderColor: "rgba(167,139,250,0.35)",
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 6,
-    minHeight: 88,
+    minHeight: 120,
   },
   typedInput: {
     color: "#fff",
     fontSize: 15.5,
     lineHeight: 23,
     paddingVertical: 10,
-    minHeight: 76,
+    minHeight: 108,
     textAlignVertical: "top",
   },
   submitBtn: {
