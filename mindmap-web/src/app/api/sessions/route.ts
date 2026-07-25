@@ -12,7 +12,6 @@ export async function GET(request: Request) {
     const rows = await prisma.quizSession.findMany({
       where: { userId: user.id },
       orderBy: { completedAt: "desc" },
-      take: 50,
       include: { map: { select: { title: true } } },
     });
 
