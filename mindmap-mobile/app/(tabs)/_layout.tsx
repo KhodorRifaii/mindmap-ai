@@ -1,5 +1,12 @@
 import { Tabs } from "expo-router";
-import { LayoutDashboard, Map, BookOpen, TrendingUp, Settings } from "lucide-react-native";
+import {
+  LayoutDashboard,
+  Map,
+  BookOpen,
+  TrendingUp,
+  History,
+  Settings,
+} from "lucide-react-native";
 
 const TAB_COLOR   = "#7c3aed";
 const INACT_COLOR = "#4b5563";
@@ -27,6 +34,7 @@ export default function TabLayout() {
       <Tabs.Screen name="maps"      options={{ title: "Maps",     tabBarIcon: ({ color }) => <Map             size={22} color={color} /> }} />
       <Tabs.Screen name="study"     options={{ title: "Study",    tabBarIcon: ({ color }) => <BookOpen        size={22} color={color} /> }} />
       <Tabs.Screen name="progress"  options={{ title: "Progress", tabBarIcon: ({ color }) => <TrendingUp      size={22} color={color} /> }} />
+      <Tabs.Screen name="history"   options={{ title: "History",  tabBarIcon: ({ color }) => <History         size={22} color={color} /> }} />
       <Tabs.Screen name="settings"  options={{ title: "Settings", tabBarIcon: ({ color }) => <Settings        size={22} color={color} /> }} />
     </Tabs>
   );
