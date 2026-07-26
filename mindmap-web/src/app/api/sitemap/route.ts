@@ -19,15 +19,13 @@ ${staticPages.map((p) => `  <url>
     <loc>${baseUrl}${p}</loc>
     <changefreq>weekly</changefreq>
     <priority>${p === "/" ? "1.0" : "0.7"}</priority>
-  </url>`).join("
-")}
+  </url>`).join("\n")}
 ${publicMaps.map((m) => `  <url>
     <loc>${baseUrl}/explore/${m.id}</loc>
     <lastmod>${m.updatedAt.toISOString().split("T")[0]}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
-  </url>`).join("
-")}
+  </url>`).join("\n")}
 </urlset>`;
 
   return new NextResponse(xml, {
