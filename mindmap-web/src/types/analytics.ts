@@ -25,12 +25,14 @@ export interface RecentSession {
 }
 
 export interface AnalyticsOverview {
-  totalMaps:      number;
-  totalNodes:     number;
-  totalFlashcards:number;
-  totalSessions:  number;
-  weekAvg:        number;
-  weekSessions:   number;
+  totalCards:    number;
+  totalMaps:     number;
+  totalNodes:    number;
+  totalSessions: number;
+  avgScore:      number;
+  streak:        number;
+  weekAvg:       number;
+  weekSessions:  number;
 }
 
 export interface AnalyticsData {
