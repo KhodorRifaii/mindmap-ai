@@ -96,7 +96,6 @@ export default function TutorScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const sendScale = useSharedValue(1);
 
-  // Fetch the map so we have title + node labels for streamChat.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -111,7 +110,6 @@ export default function TutorScreen() {
     };
   }, [id]);
 
-  // Load latest thread + its messages.
   useEffect(() => {
     let cancelled = false;
     (async () => {
