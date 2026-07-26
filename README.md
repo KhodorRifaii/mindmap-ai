@@ -31,6 +31,8 @@
 
 MindMap AI is a full-stack graduation project that turns passive studying into active, visual, AI-assisted learning. Students upload PDFs or Word documents (or paste notes) — Gemini extracts concepts and builds an interactive 3D knowledge graph. They can then study with an AI tutor, collaborate in real-time, take AI-generated active-recall quizzes with AI-graded answers, and track their progress over time.
 
+The repository is a monorepo containing two apps: the Next.js web app in `mindmap-web` and the React Native (Expo) mobile app in `mindmap-mobile`.
+
 ---
 
 ## Features
@@ -44,7 +46,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 
 ### 🤖 AI Features (Google AI Studio — Gemini)
 - **PDF/DOCX → Map generation** — upload a PDF or Word document, Gemini extracts concepts and auto-builds the graph
-- **AI Tutor** — streaming chat panel contextually aware of your map and selected node
+- **AI Tutor** — streaming chat contextually aware of your map and selected node
 - **Active recall quiz generation** — Gemini generates a mix of multiple-choice and short-answer (typed) questions from your map nodes
 - **AI answer grading** — typed answers are graded by Gemini for correctness/partial credit, not just exact string match
 - **Node summarizer** — one-click AI summary for any concept
@@ -60,8 +62,10 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 ### 📱 Mobile App (React Native + Expo)
 - Supabase auth with session persistence
 - Browse and search all your maps
+- Per-map screen with Concepts, Graph, People, and Notes tabs
+- Orbital and network graph views of your map
+- **Dedicated AI Tutor screen** — opened from a floating action button on the map screen, with streaming chat and multi-thread conversation history per map
 - 3D flip flashcard review with Reanimated
-- AI streaming chat per map
 - FCM push notifications — study reminders, collab invites, quiz nudges
 - Full offline flashcard mode
 
@@ -97,6 +101,8 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 | **Push Notifications** | Firebase Cloud Messaging (FCM) |
 | **In-session data** | Firestore |
 | **Mobile** | React Native (Expo) + NativeWind |
+| **Mobile animations** | React Native Reanimated + Gesture Handler |
+| **Mobile graphics** | react-native-svg + expo-linear-gradient |
 | **AI** | Google AI Studio — Gemini API (gemini-2.5-flash) |
 | **State management** | Zustand |
 | **Form validation** | React Hook Form + Zod |
@@ -161,7 +167,7 @@ MindMap AI is a full-stack graduation project that turns passive studying into a
 
 ```bash
 git clone https://github.com/your-username/mindmap-ai.git
-cd mindmap-ai
+cd mindmap-ai/mindmap-web
 ```
 
 ### 2. Install dependencies
@@ -244,92 +250,69 @@ Open [http://localhost:3000](http://localhost:3000)
 
 ```
 mindmap-ai/
-├── prisma/
-│   └── schema.prisma              # 11 tables — maps, nodes, edges, users...
-├── src/
-│   ├── app/
-│   │   ├── (auth)/                # Login, register pages
-│   │   │   ├── login/page.tsx
-│   │   │   └── register/page.tsx
-│   │   ├── (dashboard)/           # Protected app pages
-│   │   │   ├── dashboard/page.tsx # Stats + recent maps
-│   │   │   ├── maps/              # Map list + editor
-│   │   │   │   ├── page.tsx
-│   │   │   │   └── [id]/page.tsx  # 3D map editor
-│   │   │   ├── study/page.tsx     # Flashcard + quiz review
-│   │   │   ├── explore/           # Public map discovery
-│   │   │   ├── analytics/page.tsx # Progress charts
-│   │   │   └── settings/          # Profile, security, etc.
-│   │   ├── api/
-│   │   │   ├── maps/              # CRUD + fork + rate
-│   │   │   ├── nodes/             # Node creation
-│   │   │   ├── flashcards/        # Flashcard fetch
-│   │   │   ├── quiz-sessions/     # Save quiz results
-│   │   │   ├── upload/            # File upload → Supabase Storage
-│   │   │   ├── explore/           # Public map search
-│   │   │   ├── analytics/         # Progress stats
-│   │   │   ├── collaborators/     # Invite management
-│   │   │   ├── ai/
-│   │   │   │   ├── chat/          # Streaming Gemini tutor
-│   │   │   │   ├── generate-map/  # PDF/DOCX → map generation
-│   │   │   │   ├── quiz/          # Active-recall quiz generation
-│   │   │   │   ├── grade/         # AI grading of typed quiz answers
-│   │   │   │   └── summarize/     # Node summarizer
-│   │   │   └── user/
-│   │   │       ├── profile/       # GET + PATCH user
-│   │   │       ├── export/        # Data export as JSON
-│   │   │       └── delete/        # Account deletion
-│   │   └── auth/callback/         # Supabase OAuth callback
-│   ├── components/
-│   │   ├── ui/                    # shadcn/ui base components
-│   │   ├── map/                   # Three.js 3D components
-│   │   │   ├── MapCanvas.tsx      # Main 3D renderer
-│   │   │   ├── MapScene.tsx       # Scene + lighting setup
-│   │   │   ├── NodeInfoPanel.tsx  # Node detail slide-in
-│   │   │   ├── MapToolbar.tsx     # Floating toolbar
-│   │   │   ├── AddNodeModal.tsx   # Create node modal
-│   │   │   ├── CreateMapModal.tsx # Create map modal
-│   │   │   ├── MapCard.tsx        # Map grid card
-│   │   │   └── PdfUploadModal.tsx # PDF/DOCX upload + AI generate
-│   │   ├── ai/
-│   │   │   └── AiTutorPanel.tsx   # Streaming chat panel
-│   │   ├── flashcards/
-│   │   │   └── FlashcardDeck.tsx  # 3D flip card deck
-│   │   ├── collab/
-│   │   │   ├── CollabPresence.tsx # Online users bar
-│   │   │   ├── CollabCursor.tsx   # Remote user cursor
-│   │   │   └── InviteModal.tsx    # Invite collaborators
-│   │   ├── analytics/
-│   │   │   ├── ActivityChart.tsx  # Bar chart
-│   │   │   ├── MasteryHeatmap.tsx # Per-map donut rings
-│   │   │   ├── ScoreHistory.tsx   # Recent sessions
-│   │   │   └── WeeklyReport.tsx   # Weekly summary card
-│   │   ├── explore/
-│   │   │   ├── ExploreCard.tsx    # Public map card
-│   │   │   ├── ExploreFilters.tsx # Search + sort bar
-│   │   │   └── Pagination.tsx     # Page navigator
-│   │   └── shared/
-│   │       ├── Sidebar.tsx        # Left nav
-│   │       └── Navbar.tsx         # Top bar
-│   ├── hooks/
-│   │   ├── useAuth.ts             # Supabase auth actions
-│   │   ├── useMap.ts              # Map CRUD hook
-│   │   ├── useCollaboration.ts    # Firebase RTDB sync
-│   │   ├── usePresence.ts         # Firebase presence
-│   │   └── useAnalytics.ts        # Analytics data fetch
-│   ├── lib/
-│   │   ├── supabase/              # Browser + server clients
-│   │   ├── firebase/              # Client + admin + presence
-│   │   ├── prisma/                # Singleton client
-│   │   └── ai/                    # Gemini client + prompts
-│   ├── store/
-│   │   ├── mapStore.ts            # Active map + nodes state
-│   │   ├── authStore.ts           # Current user
-│   │   └── uiStore.ts             # Sidebar + theme
-│   └── types/
-│       ├── map.ts                 # Map, Node, Edge interfaces
-│       └── analytics.ts           # Analytics interfaces
-└── middleware.ts                  # Supabase auth session refresh
+├── mindmap-web/                   # Next.js web app (deployed to Vercel)
+│   ├── prisma/
+│   │   └── schema.prisma          # 11 tables — maps, nodes, edges, users...
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── (auth)/            # Login, register pages
+│   │   │   │   ├── login/page.tsx
+│   │   │   │   └── register/page.tsx
+│   │   │   ├── (dashboard)/       # Protected app pages
+│   │   │   │   ├── dashboard/page.tsx # Stats + recent maps
+│   │   │   │   ├── maps/          # Map list + editor
+│   │   │   │   │   ├── page.tsx
+│   │   │   │   │   └── [id]/page.tsx  # 3D map editor
+│   │   │   │   ├── study/page.tsx     # Flashcard + quiz review
+│   │   │   │   ├── explore/           # Public map discovery
+│   │   │   │   ├── analytics/page.tsx # Progress charts
+│   │   │   │   └── settings/          # Profile, security, etc.
+│   │   │   ├── api/
+│   │   │   │   ├── maps/          # CRUD + fork + rate
+│   │   │   │   ├── nodes/         # Node creation
+│   │   │   │   ├── flashcards/    # Flashcard fetch
+│   │   │   │   ├── quiz-sessions/ # Save quiz results
+│   │   │   │   ├── upload/        # File upload → Supabase Storage
+│   │   │   │   ├── explore/       # Public map search
+│   │   │   │   ├── analytics/     # Progress stats
+│   │   │   │   ├── collaborators/ # Invite management
+│   │   │   │   ├── ai/
+│   │   │   │   │   ├── chat/      # Streaming Gemini tutor
+│   │   │   │   │   ├── generate-map/  # PDF/DOCX → map generation
+│   │   │   │   │   ├── quiz/      # Active-recall quiz generation
+│   │   │   │   │   ├── grade/     # AI grading of typed quiz answers
+│   │   │   │   │   └── summarize/ # Node summarizer
+│   │   │   │   ├── sitemap/       # Auto-generated sitemap.xml
+│   │   │   │   └── user/
+│   │   │   │       ├── profile/   # GET + PATCH user
+│   │   │   │       ├── export/    # Data export as JSON
+│   │   │   │       └── delete/    # Account deletion
+│   │   │   └── auth/callback/     # Supabase OAuth callback
+│   │   ├── components/
+│   │   │   ├── ui/                # shadcn/ui base components
+│   │   │   ├── map/               # Three.js 3D components
+│   │   │   ├── ai/                # AiTutorPanel — streaming chat panel
+│   │   │   ├── flashcards/        # FlashcardDeck — 3D flip card deck
+│   │   │   ├── collab/            # Presence, cursors, invite modal
+│   │   │   ├── analytics/         # Charts, heatmap, weekly report
+│   │   │   ├── explore/           # Public map cards, filters
+│   │   │   └── shared/            # Sidebar, navbar
+│   │   ├── hooks/                 # useAuth, useMap, useCollaboration...
+│   │   ├── lib/                   # supabase, firebase, prisma, ai clients
+│   │   ├── store/                 # Zustand stores
+│   │   └── types/                 # map.ts, analytics.ts
+│   └── middleware.ts             # Supabase auth session refresh
+│
+└── mindmap-mobile/                # React Native (Expo) app
+    ├── assets/                    # icon.png, adaptive-icon.png, splash-icon.png
+    ├── google-services.json       # Firebase Android config (FCM)
+    └── app/
+        ├── _layout.tsx            # Root stack + notifications registration
+        ├── (tabs)/                # Home, maps, study, profile
+        └── map/
+            └── [id]/
+                ├── index.tsx      # Map screen — Concepts / Graph / People / Notes + Tutor FAB
+                └── tutor.tsx      # Full-screen AI Tutor chat for that map
 ```
 
 ---
@@ -367,50 +350,105 @@ mindmap-ai/
 
 ## Mobile App
 
-The React Native app is in `/mindmap-mobile` (separate Expo project).
+The React Native app lives in `/mindmap-mobile` (a separate Expo project) and uses Expo Router for file-based navigation.
 
-```bash
-cd mindmap-mobile
-npx expo start
-```
-
-**Features:**
+### Features
 - Email/password auth with Supabase session persistence
 - Browse and search all maps
-- Map detail — Concepts tab + AI Tutor streaming chat
+- Map detail screen with **Concepts**, **Graph**, **People**, and **Notes** tabs
+- Orbital and network graph views, with node focus + bond highlighting
+- **AI Tutor** on its own screen, launched from a floating action button on the map screen — streaming Gemini chat with per-map, multi-thread conversation history
 - 3D flip flashcard deck with Reanimated
 - Score tracking + session save
 - FCM push notifications
 
-**Setup:**
+### Mobile routes (Expo Router)
+
+```
+mindmap-mobile/
+└── app/
+    ├── _layout.tsx                # Root stack + notifications registration
+    ├── (tabs)/                    # Home, maps, study, profile
+    └── map/
+        └── [id]/
+            ├── index.tsx          # Map screen — Concepts / Graph / People / Notes + Tutor FAB
+            └── tutor.tsx          # Full-screen AI Tutor chat for that map
+```
+
+### Setup
 ```bash
+cd mindmap-mobile
 cp .env.example .env
 # Fill EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY,
 # EXPO_PUBLIC_FIREBASE_*, EXPO_PUBLIC_API_BASE_URL
-npx expo start
 ```
+
+Place your Firebase Android config at `mindmap-mobile/google-services.json`. Its
+`package_name` must match `expo.android.package` in `app.json` (currently
+`com.mazen.mindmap`), or the Android build fails with "No matching client found".
+
+### ⚠️ Development build required (not Expo Go)
+
+As of **Expo SDK 53**, Android push notifications were removed from Expo Go, so this app cannot run in Expo Go — it uses `expo-notifications` for FCM. Use a **development build** instead:
+
+```bash
+# One-time: install the EAS CLI and log in
+npm install -g eas-cli
+eas login
+
+# Build a development client (cloud build)
+eas build --profile development --platform android
+
+# Install the resulting APK on your device, then run the dev server
+npx expo start --dev-client
+```
+
+The development build behaves just like Expo Go (scan the QR, fast refresh on save) but includes the app's native modules. See the [development builds guide](https://docs.expo.dev/develop/development-builds/introduction/) for details.
 
 ---
 
 ## Deployment
 
-See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the full step-by-step guide.
+### Web app → Vercel
 
-**Quick summary:**
+The web app is deployed from the `mindmap-web` subfolder of the monorepo.
 
 ```bash
-# 1. Push schema to Supabase
+# Install and log in
+npm install -g vercel
+vercel login
+
+# Deploy from inside the web app folder
+cd mindmap-web
+vercel            # first run: links the project, preview deploy
+vercel --prod     # production deploy
+```
+
+Notes for a clean deploy:
+
+- **Root Directory** — if importing via the Vercel dashboard, set the project's Root Directory to `mindmap-web`. Running the CLI from inside `mindmap-web` handles this automatically.
+- **Environment variables** — add every variable from `.env.local` in the Vercel dashboard (Settings → Environment Variables). `NEXT_PUBLIC_*` values are baked in at build time, so they must be present before the build. Paste `FIREBASE_PRIVATE_KEY` exactly as it appears locally (matching the `\n` handling in your code).
+- **Prisma** — ensure `mindmap-web/package.json` has `"postinstall": "prisma generate"` so Vercel regenerates the Prisma client on install.
+- **Type checking** — run `npx tsc --noEmit` locally before pushing; Vercel fails the build on any type error.
+
+### Mobile app → EAS
+
+```bash
+cd mindmap-mobile
+eas build --platform all --profile production
+```
+
+### Other services
+
+```bash
+# Push schema to Supabase
 npx prisma db push
 
-# 2. Deploy Firebase rules
+# Deploy Firebase rules
 firebase deploy --only database,firestore:rules
-
-# 3. Deploy to Vercel
-vercel --prod
-
-# 4. Build mobile app
-cd mindmap-mobile && eas build --platform all --profile production
 ```
+
+See [`DEPLOYMENT.md`](./DEPLOYMENT.md) for the full step-by-step guide.
 
 ---
 
