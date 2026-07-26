@@ -34,7 +34,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#080C14"
       },
-      "package": "com.mindmapai.app",
+      "package": "com.mazen.mindmap",
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.RECORD_AUDIO"
@@ -45,7 +45,7 @@
         "NSPhotoLibraryUsageDescription": "Choose a profile photo."
       },
       "supportsTablet": true,
-      "bundleIdentifier": "com.mindmapai.app",
+      "bundleIdentifier": "com.mazen.mindmap",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "extra": {
