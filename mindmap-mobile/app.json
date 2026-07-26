@@ -31,7 +31,7 @@
     ],
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#080C14"
       },
       "package": "com.mindmapai.app",
