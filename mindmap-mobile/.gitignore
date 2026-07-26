@@ -41,10 +41,3 @@ yarn-error.*
 /android
 
 
-node_modules
-.next
-**/.next
-dist
-build
-*.log
-.expo
