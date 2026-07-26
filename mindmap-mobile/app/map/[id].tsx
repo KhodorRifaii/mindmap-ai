@@ -43,6 +43,7 @@ import Animated, {
 
 import { getMap } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
+import TutorIcon from "@/components/maps/TutorIcon";
 import ChatThreadsDrawer from "@/components/maps/ChatThreadsDrawer";
 import CommentsPanel from "@/components/maps/CommentsPanel";
 import NodeDetailSheet from "@/components/maps/NodeDetailSheet";
@@ -937,7 +938,7 @@ export default function MapDetailScreen() {
             end={{ x: 1, y: 1 }}
             style={StyleSheet.absoluteFill}
           />
-          <Sparkles size={22} color="#0a0118" strokeWidth={2.4} />
+          <TutorIcon size={26} color="#ffffff" strokeWidth={2} />
         </Pressable>
       ) : null}
     </View>
