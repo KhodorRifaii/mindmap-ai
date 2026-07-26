@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+
+node_modules
+.next
+**/.next
+dist
+build
+*.log
+.expo
