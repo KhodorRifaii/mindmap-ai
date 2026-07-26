@@ -4,12 +4,8 @@ import {
   Text,
   ScrollView,
   Pressable,
-  TextInput,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   useWindowDimensions,
-  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -26,21 +22,15 @@ import Svg, {
 import {
   Sparkles,
   ArrowLeft,
-  ArrowUp,
   BookOpen,
   AlertCircle,
   RotateCw,
-  Link2,
-  X,
-  Trash2,
-  PanelLeft,
 } from "lucide-react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   useDerivedValue,
   useAnimatedProps,
-  withSpring,
   withTiming,
   withRepeat,
   cancelAnimation,
@@ -48,20 +38,11 @@ import Animated, {
   Easing,
   FadeIn,
   FadeInDown,
-  SlideInDown,
   SharedValue,
 } from "react-native-reanimated";
 
-import {
-  getMap,
-  streamChat,
-  getThreads,
-  createThread,
-  getThreadMessages,
-  saveThreadMessage,
-} from "@/lib/api";
+import { getMap } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
-import MarkdownText from "@/components/MarkdownText";
 import ChatThreadsDrawer from "@/components/maps/ChatThreadsDrawer";
 import CommentsPanel from "@/components/maps/CommentsPanel";
 import NodeDetailSheet from "@/components/maps/NodeDetailSheet";
@@ -91,11 +72,6 @@ const NODE_COLORS = [
 
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-}
-
 type MapNode = {
   id: string;
   label: string;
@@ -124,7 +100,7 @@ type MapData = {
   collaborators?: Collaborator[];
 };
 
-type Tab = "nodes" | "graph" | "chat" | "people" | "comments";
+type Tab = "nodes" | "graph" | "people" | "comments";
 
 function colorFor(node: MapNode, index: number) {
   return node.color || NODE_COLORS[index % NODE_COLORS.length];
@@ -615,29 +591,6 @@ function RadialGraph({
   );
 }
 
-function TypingDots() {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, false);
-  }, []);
-  return (
-    <View style={styles.typing}>
-      {[0, 1, 2].map((i) => (
-        <TypingDot key={i} phase={i} t={t} />
-      ))}
-    </View>
-  );
-}
-
-function TypingDot({ phase, t }: { phase: number; t: SharedValue<number> }) {
-  const style = useAnimatedStyle(() => {
-    const shifted = (t.value + phase * 0.22) % 1;
-    const wave = Math.sin(shifted * Math.PI);
-    return { opacity: 0.35 + wave * 0.55, transform: [{ translateY: -wave * 3 }] };
-  });
-  return <Animated.View style={[styles.typingDot, style]} />;
-}
-
 function NodeCard({
   node,
   index,
@@ -723,16 +676,6 @@ export default function MapDetailScreen() {
   const [graphMode, setGraphMode] = useState<GraphMode>("orbital");
   const [selectedNode, setSelectedNode] = useState<MapNode | null>(null);
 
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
-  const [chatLoading, setChatLoading] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(true);
-  const [threadId, setThreadId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const scrollRef = useRef<ScrollView>(null);
-  const sendScale = useSharedValue(1);
-
   const loadMap = async () => {
     setLoading(true);
     setLoadError(null);
@@ -757,124 +700,6 @@ export default function MapDetailScreen() {
   useEffect(() => {
     loadMap();
   }, [id]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setHistoryLoading(true);
-      try {
-        const list = await getThreads(id);
-        const latest = list?.threads?.[0];
-
-        if (latest) {
-          if (cancelled) return;
-          setThreadId(latest.id);
-          const d = await getThreadMessages(latest.id);
-          if (!cancelled) {
-            setMessages(
-              (d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })),
-            );
-          }
-        } else if (!cancelled) {
-          setThreadId(null);
-          setMessages([]);
-        }
-      } catch {
-      } finally {
-        if (!cancelled) setHistoryLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-
-  const openThread = async (nextId: string) => {
-    setDrawerOpen(false);
-    if (nextId === threadId) return;
-    setThreadId(nextId);
-    setHistoryLoading(true);
-    setMessages([]);
-    try {
-      const d = await getThreadMessages(nextId);
-      setMessages((d?.messages ?? []).map((m) => ({ role: m.role, content: m.content })));
-    } catch {
-    } finally {
-      setHistoryLoading(false);
-    }
-  };
-
-  const startedThread = (newId: string) => {
-    setDrawerOpen(false);
-    setThreadId(newId);
-    setMessages([]);
-  };
-
-  const send = async () => {
-    const trimmed = input.trim();
-    if (!trimmed || chatLoading) return;
-
-    const userMsg: Message = { role: "user", content: trimmed };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    setChatLoading(true);
-
-    let activeThread = threadId;
-    if (!activeThread) {
-      try {
-        const created = await createThread(id);
-        activeThread = created.thread.id;
-        setThreadId(activeThread);
-      } catch {
-      }
-    }
-
-    let text = "";
-    const nodeLabels = (map?.nodes ?? []).map((n) => n.label);
-    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
-
-    if (activeThread) {
-      saveThreadMessage(activeThread, "user", trimmed).catch(() => {});
-    }
-
-    try {
-      await streamChat({
-        messages: [...messages, userMsg],
-        mapTitle: map?.title ?? "",
-        nodeLabels,
-        onChunk: (chunk) => {
-          text += chunk;
-          setMessages((prev) => {
-            const updated = [...prev];
-            updated[updated.length - 1] = { role: "assistant", content: text };
-            return updated;
-          });
-          scrollRef.current?.scrollToEnd({ animated: true });
-        },
-      });
-
-      if (text.trim() && activeThread) {
-        saveThreadMessage(activeThread, "assistant", text).catch(() => {});
-      }
-    } catch (e) {
-      const detail =
-        e instanceof Error && e.message ? e.message : "Try asking again.";
-      setMessages((prev) => {
-        const updated = [...prev];
-        updated[updated.length - 1] = {
-          role: "assistant",
-          content: `That response didn't come through. ${detail}`,
-        };
-        return updated;
-      });
-    } finally {
-      setChatLoading(false);
-    }
-  };
-
-  const sendAnim = useAnimatedStyle(() => ({ transform: [{ scale: sendScale.value }] }));
-  const canSend = !!input.trim() && !chatLoading;
 
   if (loading) {
     return (
@@ -919,18 +744,16 @@ export default function MapDetailScreen() {
       </View>
 
       <View style={styles.tabBar}>
-        {(["nodes", "graph", "chat", "people", "comments"] as const).map((t) => {
+        {(["nodes", "graph", "people", "comments"] as const).map((t) => {
           const active = tab === t;
           const label =
             t === "nodes"
               ? "Concepts"
               : t === "graph"
                 ? "Graph"
-                : t === "chat"
-                  ? "Tutor"
-                  : t === "people"
-                    ? "People"
-                    : "Notes";
+                : t === "people"
+                  ? "People"
+                  : "Notes";
           return (
             <Pressable
               key={t}
@@ -1086,15 +909,6 @@ export default function MapDetailScreen() {
         />
       ) : null}
 
-      <ChatThreadsDrawer
-        visible={drawerOpen}
-        mapId={id}
-        activeThreadId={threadId}
-        onClose={() => setDrawerOpen(false)}
-        onSelect={openThread}
-        onCreated={startedThread}
-      />
-
       {tab === "comments" ? (
         <CommentsPanel mapId={id} bottomInset={insets.bottom} />
       ) : null}
@@ -1111,125 +925,20 @@ export default function MapDetailScreen() {
         />
       ) : null}
 
-      {tab === "chat" ? (
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={insets.top + 90}
+      {tab !== "graph" && !selectedNode ? (
+        <Pressable
+          onPress={() => router.push(`/map/${id}/tutor`)}
+          style={[styles.fab, { bottom: insets.bottom + 20 }]}
+          hitSlop={8}
         >
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={styles.chatScroll}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.chatToolbar}>
-              <Pressable
-                onPress={() => setDrawerOpen(true)}
-                hitSlop={8}
-                style={styles.threadsBtn}
-              >
-                <PanelLeft size={13} color={VIOLET} strokeWidth={2} />
-                <Text style={styles.threadsBtnText}>Conversations</Text>
-              </Pressable>
-            </View>
-
-            {messages.length === 0 && !historyLoading ? (
-              <Animated.View entering={FadeIn.delay(80).duration(500)} style={styles.chatEmpty}>
-                <View style={styles.emptyIcon}>
-                  <LinearGradient
-                    colors={["rgba(167,139,250,0.16)", "rgba(34,211,238,0.04)"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                  <Sparkles size={22} color={VIOLET} strokeWidth={1.6} />
-                </View>
-                <Text style={styles.emptyTitle}>Ask your tutor</Text>
-                <Text style={styles.emptyBody}>
-                  Ask anything about {map?.title ?? "this map"} — its concepts, connections, or where to
-                  go deeper.
-                </Text>
-              </Animated.View>
-            ) : null}
-
-            {messages.map((msg, i) => {
-              const isUser = msg.role === "user";
-              const isLast = i === messages.length - 1;
-              const streaming = !isUser && isLast && chatLoading && !msg.content;
-              return (
-                <Animated.View
-                  key={i}
-                  entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))}
-                  style={[styles.bubbleRow, isUser ? styles.rowRight : styles.rowLeft]}
-                >
-                  {isUser ? (
-                    <View style={styles.userBubble}>
-                      <LinearGradient
-                        colors={[VIOLET, CYAN]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                      />
-                      <Text style={styles.userText}>{msg.content}</Text>
-                    </View>
-                  ) : (
-                    <View style={styles.aiBubble}>
-                      {streaming ? (
-                        <TypingDots />
-                      ) : (
-                        <MarkdownText color="#f4f0ff" size={14}>
-                          {msg.content}
-                        </MarkdownText>
-                      )}
-                    </View>
-                  )}
-                </Animated.View>
-              );
-            })}
-          </ScrollView>
-
-          <View style={[styles.composer, { paddingBottom: insets.bottom + 12 }]}>
-            <View style={styles.inputWrap}>
-              <TextInput
-                value={input}
-                onChangeText={setInput}
-                placeholder="Ask about a concept..."
-                placeholderTextColor="rgba(196,181,253,0.4)"
-                multiline
-                style={styles.input}
-              />
-            </View>
-            <Pressable
-              onPress={send}
-              disabled={!canSend}
-              onPressIn={() => {
-                if (canSend) sendScale.value = withSpring(0.9, { damping: 18, stiffness: 400 });
-              }}
-              onPressOut={() => {
-                sendScale.value = withSpring(1, { damping: 14, stiffness: 300 });
-              }}
-            >
-              <Animated.View
-                style={[styles.sendBtn, sendAnim, !canSend && styles.sendIdle]}
-              >
-                {canSend ? (
-                  <LinearGradient
-                    colors={[VIOLET, CYAN]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                ) : null}
-                <ArrowUp
-                  size={19}
-                  color={canSend ? "#0a0118" : "rgba(196,181,253,0.55)"}
-                  strokeWidth={2.8}
-                />
-              </Animated.View>
-            </Pressable>
-          </View>
-        </KeyboardAvoidingView>
+          <LinearGradient
+            colors={[VIOLET, CYAN]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <Sparkles size={22} color="#0a0118" strokeWidth={2.4} />
+        </Pressable>
       ) : null}
     </View>
   );
@@ -1445,104 +1154,20 @@ const styles = StyleSheet.create({
   genSat: { position: "absolute", width: 8, height: 8, borderRadius: 999 },
   genCore: { width: 40, height: 40, borderRadius: 999, overflow: "hidden" },
 
-  chatScroll: { paddingHorizontal: 20, paddingBottom: 20, gap: 10, flexGrow: 1 },
-  chatToolbar: { alignItems: "flex-start", marginBottom: 2 },
-  threadsBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 56,
+    height: 56,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(167,139,250,0.28)",
-    backgroundColor: "rgba(124,58,237,0.1)",
-  },
-  threadsBtnText: { color: VIOLET, fontSize: 11.5, fontWeight: "600" },
-  clearBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "rgba(248,113,113,0.2)",
-    backgroundColor: "rgba(248,113,113,0.06)",
-  },
-  clearBtnText: { color: "rgba(248,113,113,0.75)", fontSize: 11.5, fontWeight: "600" },
-  chatEmpty: { alignItems: "center", marginTop: 48, paddingHorizontal: 16 },
-  bubbleRow: { width: "100%" },
-  rowRight: { alignItems: "flex-end" },
-  rowLeft: { alignItems: "flex-start" },
-  userBubble: {
-    maxWidth: "82%",
-    borderRadius: 18,
-    borderBottomRightRadius: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    overflow: "hidden",
-  },
-  userText: { color: "#0a0118", fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  aiBubble: {
-    maxWidth: "86%",
-    borderRadius: 18,
-    borderBottomLeftRadius: 6,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    backgroundColor: CARD,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
-  aiText: { color: "#f4f0ff", fontSize: 14, lineHeight: 21 },
-  typing: { flexDirection: "row", gap: 5, paddingVertical: 4 },
-  typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: VIOLET },
-
-  composer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: BORDER,
-    backgroundColor: "rgba(8,8,12,0.9)",
-  },
-  inputWrap: {
-    flex: 1,
-    backgroundColor: "rgba(255,255,255,0.05)",
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(167,139,250,0.16)",
-  },
-  input: {
-    color: "#fff",
-    fontSize: 14,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    maxHeight: 110,
-    lineHeight: 20,
-    outlineWidth: 0,
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
     shadowColor: VIOLET,
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  sendIdle: {
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderWidth: 1,
-    borderColor: "rgba(167,139,250,0.22)",
-    shadowOpacity: 0,
-    elevation: 0,
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 10,
   },
 
   empty: { alignItems: "center", marginTop: 48, paddingHorizontal: 20 },
