@@ -21,6 +21,7 @@ model User {
   comments       Comment[]
   notifications  Notification[]
   chatThreads    ChatThread[]
+  ratings        MapRating[]
 
   @@map("users")
 }
@@ -49,6 +50,7 @@ model Map {
   documents      Document[]
   comments       Comment[]
   chatThreads    ChatThread[]
+  ratings        MapRating[]
 
   @@map("maps")
 }
@@ -244,4 +246,18 @@ model ChatMessage {
 
   @@index([threadId, createdAt])
   @@map("chat_messages")
+}
+
+model MapRating {
+  id        String   @id @default(uuid())
+  mapId     String   @map("map_id")
+  userId    String   @map("user_id")
+  value     Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  map  Map  @relation(fields: [mapId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([mapId, userId])
+  @@map("map_ratings")
 }
