@@ -44,6 +44,7 @@ export default function MapEditorPage() {
   const [inviteOpen,  setInviteOpen]  = useState(false);
   const [view,        setView]        = useState<"3d" | "orbital">("3d");
   const frameRef = useRef<HTMLDivElement>(null);
+  const glowRef  = useRef<HTMLDivElement>(null);
 
   const { setActiveMap, setNodes, setEdges, reset, nodes, edges, selectNode } = useMapStore();
 
@@ -66,25 +67,50 @@ export default function MapEditorPage() {
   useEffect(() => {
     if (loading || error || !frameRef.current) return;
     const ctx = gsap.context(() => {
-      gsap.fromTo(".editor-canvas", { opacity: 0 }, { opacity: 1, duration: .6, ease: "power2.out" });
-      gsap.fromTo(".editor-chrome", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: .5, stagger: .08, ease: "power3.out", delay: .15, clearProps: "opacity,transform" });
+      gsap.fromTo(".editor-canvas", { opacity: 0, scale: 1.015 }, { opacity: 1, scale: 1, duration: .8, ease: "power2.out" });
+      gsap.fromTo(".editor-chrome", { opacity: 0, y: 12, filter: "blur(6px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: .6, stagger: .08, ease: "power3.out", delay: .18, clearProps: "opacity,transform,filter" });
+      gsap.fromTo(".editor-vignette", { opacity: 0 }, { opacity: 1, duration: 1.2, ease: "power2.out" });
     }, frameRef);
     return () => ctx.revert();
   }, [loading, error]);
 
+  useEffect(() => {
+    const el = frameRef.current;
+    const glow = glowRef.current;
+    if (!el || !glow) return;
+    let raf = 0;
+    const onMove = (e: MouseEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect();
+        glow.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        glow.style.setProperty("--my", `${e.clientY - r.top}px`);
+      });
+    };
+    el.addEventListener("mousemove", onMove);
+    return () => { el.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
+  }, [loading, error]);
+
   if (loading) return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 14, background: "#040308", borderRadius: 18 }}>
-      <div style={{ position: "relative", width: 48, height: 48 }}>
-        <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "2px solid rgba(139,92,246,.15)" }} />
-        <Loader2 className="w-12 h-12 animate-spin" style={{ color: "rgba(167,139,250,.7)", position: "absolute", inset: 0 }} />
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 18, background: "radial-gradient(120% 120% at 50% 0%, #0a0618 0%, #040308 60%)", borderRadius: 18 }}>
+      <div style={{ position: "relative", width: 56, height: 56 }}>
+        <div style={{ position: "absolute", inset: 0, borderRadius: "50%", border: "1px solid rgba(139,92,246,.12)" }} />
+        <div style={{ position: "absolute", inset: -6, borderRadius: "50%", background: "conic-gradient(from 0deg, transparent, rgba(167,139,250,.5), transparent 60%)", animation: "editorSpin 1.4s linear infinite", maskImage: "radial-gradient(closest-side, transparent 66%, #000 68%)", WebkitMaskImage: "radial-gradient(closest-side, transparent 66%, #000 68%)" }} />
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ width: 8, height: 8, borderRadius: "50%", background: "linear-gradient(120deg,#a78bfa,#22d3ee)", boxShadow: "0 0 16px 2px rgba(167,139,250,.6)" }} />
+        </div>
       </div>
-      <span style={{ fontSize: ".75rem", color: "rgba(139,92,246,.45)", letterSpacing: ".05em" }}>Loading map…</span>
+      <span style={{ fontSize: ".72rem", color: "rgba(167,139,250,.5)", letterSpacing: ".18em", textTransform: "uppercase" }}>Loading map</span>
+      <style>{`@keyframes editorSpin{to{transform:rotate(360deg)}}`}</style>
     </div>
   );
 
   if (error) return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#040308", borderRadius: 18 }}>
-      <span style={{ fontSize: ".85rem", color: "rgba(248,113,113,.75)" }}>{error}</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center", justifyContent: "center", height: "100%", background: "radial-gradient(120% 120% at 50% 0%, #180810 0%, #040308 60%)", borderRadius: 18 }}>
+      <div style={{ width: 44, height: 44, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(248,113,113,.08)", border: "1px solid rgba(248,113,113,.2)" }}>
+        <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#f87171", boxShadow: "0 0 12px 2px rgba(248,113,113,.5)" }} />
+      </div>
+      <span style={{ fontSize: ".85rem", color: "rgba(248,113,113,.8)" }}>{error}</span>
     </div>
   );
 
@@ -97,11 +123,21 @@ export default function MapEditorPage() {
         height: "100%",
         overflow: "hidden",
         borderRadius: 18,
-        border: "1px solid rgba(139,92,246,0.2)",
+        border: "1px solid rgba(139,92,246,0.22)",
         background: "#040308",
-        boxShadow: "0 0 0 1px rgba(0,0,0,.5), 0 24px 70px -20px rgba(124,58,237,.3), inset 0 1px 0 rgba(255,255,255,.04)",
+        boxShadow: "0 0 0 1px rgba(0,0,0,.5), 0 32px 90px -28px rgba(124,58,237,.4), inset 0 1px 0 rgba(255,255,255,.05)",
       }}
     >
+      <div
+        ref={glowRef}
+        className="editor-vignette"
+        style={{
+          position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none", opacity: 0,
+          background: "radial-gradient(340px circle at var(--mx,50%) var(--my,30%), rgba(124,58,237,.1), transparent 70%)",
+          transition: "background .12s linear",
+        }}
+      />
+
       <div className="editor-canvas" style={{ position: "absolute", inset: 0 }}>
         {view === "3d" ? (
           <MapCanvas />
@@ -110,16 +146,19 @@ export default function MapEditorPage() {
         )}
       </div>
 
-      <div style={{ position: "absolute", top: 0, left: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.16), transparent 70%)" }} />
-      <div style={{ position: "absolute", bottom: 0, right: 0, width: 200, height: 200, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.1), transparent 70%)" }} />
+      <div className="editor-vignette" style={{ position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none", boxShadow: "inset 0 0 140px 20px rgba(4,3,8,.7)", borderRadius: 18 }} />
+      <div className="editor-vignette" style={{ position: "absolute", top: 0, left: 0, width: 240, height: 240, pointerEvents: "none", background: "radial-gradient(circle at top left, rgba(124,58,237,.2), transparent 70%)" }} />
+      <div className="editor-vignette" style={{ position: "absolute", bottom: 0, right: 0, width: 240, height: 240, pointerEvents: "none", background: "radial-gradient(circle at bottom right, rgba(34,211,238,.13), transparent 70%)" }} />
+      <div className="editor-vignette" style={{ position: "absolute", inset: 0, zIndex: 3, pointerEvents: "none", opacity: .04, mixBlendMode: "soft-light", backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
       <div
         className="editor-chrome"
         style={{
           position: "absolute", top: 16, right: 16, zIndex: 20,
           display: "inline-flex", alignItems: "center", gap: 4, padding: 4,
-          borderRadius: 12, background: "rgba(4,3,8,.82)", border: "1px solid rgba(139,92,246,.2)",
-          backdropFilter: "blur(16px)", boxShadow: "0 12px 32px -10px rgba(0,0,0,.6)",
+          borderRadius: 14, background: "rgba(6,4,12,.72)", border: "1px solid rgba(139,92,246,.24)",
+          backdropFilter: "blur(18px) saturate(140%)", WebkitBackdropFilter: "blur(18px) saturate(140%)",
+          boxShadow: "0 14px 38px -12px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06)",
         }}
       >
         <ViewBtn active={view === "3d"} onClick={() => setView("3d")} icon={Boxes} label="3D" />
@@ -154,12 +193,17 @@ function ViewBtn({ active, onClick, icon: Icon, label }: {
   return (
     <button
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-      style={active
-        ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118" }
-        : { background: "transparent", color: "rgba(196,181,253,.6)" }}
-      onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = "rgba(139,92,246,.14)"; }}
-      onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
+      className="inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-xs font-semibold"
+      style={{
+        position: "relative",
+        transition: "color .25s, background .25s, box-shadow .25s, transform .2s",
+        transform: "translateZ(0)",
+        ...(active
+          ? { background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", boxShadow: "0 6px 20px -6px rgba(167,139,250,.6), inset 0 1px 0 rgba(255,255,255,.4)" }
+          : { background: "transparent", color: "rgba(196,181,253,.6)" }),
+      }}
+      onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.16)"; e.currentTarget.style.color = "rgba(224,213,255,.9)"; } }}
+      onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.6)"; } }}
     >
       <Icon className="w-3.5 h-3.5" /> {label}
     </button>
