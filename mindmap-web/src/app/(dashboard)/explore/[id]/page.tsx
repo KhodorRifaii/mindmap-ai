@@ -108,7 +108,7 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     const eMat = new THREE.LineBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.12 });
     scene.add(new THREE.LineSegments(eGeo, eMat));
 
-    const pulseCount = reduce ? 0 : Math.min(10, edges.length);
+    const pulseCount = reduce ? 0 : Math.min(14, edges.length);
     const pulseGeo = new THREE.BufferGeometry();
     const pulsePos = new Float32Array(pulseCount * 3);
     pulseGeo.setAttribute("position", new THREE.BufferAttribute(pulsePos, 3));
@@ -121,7 +121,7 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     const pulsePoints = new THREE.Points(pulseGeo, pulseMat);
     if (pulseCount) scene.add(pulsePoints);
 
-    const DUST = 360;
+    const DUST = 420;
     const pPos = new Float32Array(DUST * 3);
     for (let i = 0; i < DUST; i++) {
       pPos[i * 3] = (rand() - 0.5) * 44;
@@ -133,6 +133,13 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xa78bfa, size: 0.045, transparent: true, opacity: 0.26 }));
     scene.add(dust);
 
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    const onPointer = (e: MouseEvent) => {
+      pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+      pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+    if (!reduce) window.addEventListener("mousemove", onPointer);
+
     const tmp = new THREE.Vector3();
     const clock = new THREE.Clock();
     let raf = 0;
@@ -141,8 +148,10 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
       raf = requestAnimationFrame(tick);
       const t = clock.getElapsedTime();
       angle += reduce ? 0.0002 : 0.0008;
-      scene.rotation.y = angle;
-      scene.rotation.x = Math.sin(angle * 0.3) * 0.06;
+      pointer.x += (pointer.tx - pointer.x) * 0.04;
+      pointer.y += (pointer.ty - pointer.y) * 0.04;
+      scene.rotation.y = angle + pointer.x * 0.18;
+      scene.rotation.x = Math.sin(angle * 0.3) * 0.06 + pointer.y * 0.12;
 
       for (let i = 0; i < N; i++) {
         nMeshes[i].scale.setScalar(nBase[i] * (1 + 0.13 * Math.sin(t * 0.8 + nPh[i])));
@@ -183,6 +192,7 @@ function usePublicMapBackground(canvasRef: React.RefObject<HTMLCanvasElement | n
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("mousemove", onPointer);
       ro.disconnect();
       gsap.killTweensOf("*");
       renderer.dispose();
@@ -198,17 +208,17 @@ const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
   borderRadius: 20,
   border: `1px solid ${border}`,
-  background: "linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025))",
-  backdropFilter: "blur(20px)",
-  WebkitBackdropFilter: "blur(20px)",
-  boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)",
+  background: "linear-gradient(180deg, rgba(255,255,255,.058), rgba(255,255,255,.022))",
+  backdropFilter: "blur(22px) saturate(140%)",
+  WebkitBackdropFilter: "blur(22px) saturate(140%)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,.08), 0 24px 60px -34px rgba(0,0,0,.95)",
   padding: "1.75rem",
   position: "relative",
   overflow: "hidden",
 };
 
 function DetailSkeleton() {
-  const shim: React.CSSProperties = { background: "linear-gradient(90deg,rgba(255,255,255,.03) 0%,rgba(167,139,250,.11) 50%,rgba(255,255,255,.03) 100%)", backgroundSize: "200% 100%", animation: "pmShim 1.5s ease-in-out infinite", borderRadius: 8 };
+  const shim: React.CSSProperties = { background: "linear-gradient(90deg,rgba(255,255,255,.03) 0%,rgba(167,139,250,.12) 50%,rgba(255,255,255,.03) 100%)", backgroundSize: "200% 100%", animation: "pmShim 1.5s ease-in-out infinite", borderRadius: 8 };
   return (
     <div className="relative min-h-full bg-[#040308] font-sans">
       <div style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", padding: "2rem 1.5rem 3.5rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -255,9 +265,9 @@ export default function PublicMapPage() {
 
   useEffect(() => {
     if (loading || !map) return;
-    gsap.fromTo(["#pm-back", "#pm-hero", "#pm-concepts-title"], { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out" });
-    gsap.fromTo("[data-concept]", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: .45, stagger: .04, ease: "power3.out", delay: .2 });
-    gsap.fromTo("#pm-cta", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: .6, ease: "power3.out", delay: .3 });
+    gsap.fromTo(["#pm-back", "#pm-hero", "#pm-concepts-title"], { opacity: 0, y: 18, filter: "blur(5px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: .7, stagger: .09, ease: "power3.out", clearProps: "filter" });
+    gsap.fromTo("[data-concept]", { opacity: 0, y: 16, scale: .98 }, { opacity: 1, y: 0, scale: 1, duration: .5, stagger: .045, ease: "power3.out", delay: .22 });
+    gsap.fromTo("#pm-cta", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: .7, ease: "power3.out", delay: .32 });
   }, [loading, map]);
 
   const handleFork = async () => {
@@ -291,13 +301,15 @@ export default function PublicMapPage() {
   if (loading) return <DetailSkeleton />;
 
   if (!map) return (
-    <div style={{ minHeight: "100%", background: "#040308", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, padding: "2rem" }}>
-      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 60, height: 60, borderRadius: 18, background: "rgba(139,92,246,.1)", border: `1px solid ${border}` }}>
-        <Globe className="w-6 h-6" style={{ color: "rgba(167,139,250,.4)" }} />
+    <div style={{ minHeight: "100%", background: "radial-gradient(120% 90% at 50% 0%, #0a0618 0%, #040308 55%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, padding: "2rem" }}>
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 64, height: 64, borderRadius: 20, background: "rgba(139,92,246,.1)", border: `1px solid ${border}`, boxShadow: "inset 0 1px 0 rgba(255,255,255,.06)" }}>
+        <Globe className="w-6 h-6" style={{ color: "rgba(167,139,250,.45)" }} />
       </div>
-      <span style={{ fontSize: ".9rem", color: "rgba(196,181,253,.5)" }}>This map couldn't be found or is no longer public.</span>
+      <span style={{ fontSize: ".9rem", color: "rgba(196,181,253,.5)", textAlign: "center", maxWidth: 320 }}>This map couldn't be found or is no longer public.</span>
       <button onClick={() => router.push("/explore")}
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".82rem", fontWeight: 600, color: "#a78bfa", background: "rgba(255,255,255,.04)", border: `1px solid rgba(139,92,246,.22)`, borderRadius: 10, padding: ".5rem 1rem", cursor: "pointer" }}>
+        style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".82rem", fontWeight: 600, color: "#a78bfa", background: "rgba(255,255,255,.04)", border: `1px solid rgba(139,92,246,.22)`, borderRadius: 12, padding: ".55rem 1.1rem", cursor: "pointer", transition: "background .2s, transform .2s" }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(139,92,246,.12)"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,.04)"; }}>
         <ArrowLeft className="w-3.5 h-3.5" /> Back to explore
       </button>
     </div>
@@ -310,14 +322,16 @@ export default function PublicMapPage() {
       onClick={handleFork}
       disabled={forking || forked}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 12, padding: ".6rem 1.1rem",
-        fontSize: ".82rem", fontWeight: 700, flexShrink: 0,
+        display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 12, padding: ".62rem 1.15rem",
+        fontSize: ".82rem", fontWeight: 700, flexShrink: 0, position: "relative", overflow: "hidden",
         cursor: (forking || forked) ? "default" : "pointer",
-        transition: "transform .2s, box-shadow .2s",
+        transition: "transform .2s, box-shadow .25s, filter .25s",
         ...(forked
-          ? { background: "rgba(74,222,128,.12)", color: "#4ade80", border: "1px solid rgba(74,222,128,.25)" }
-          : { background: gradient, color: "#0a0118", border: "none", opacity: forking ? .6 : 1, boxShadow: "0 0 28px -8px rgba(167,139,250,.6)" }),
+          ? { background: "rgba(74,222,128,.12)", color: "#4ade80", border: "1px solid rgba(74,222,128,.28)" }
+          : { background: gradient, color: "#0a0118", border: "none", opacity: forking ? .6 : 1, boxShadow: "0 8px 32px -8px rgba(167,139,250,.65), inset 0 1px 0 rgba(255,255,255,.4)" }),
       }}
+      onMouseEnter={(e) => { if (!forking && !forked) { e.currentTarget.style.transform = "translateY(-1px)"; e.currentTarget.style.filter = "brightness(1.08)"; } }}
+      onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.filter = "brightness(1)"; }}
     >
       {forking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <GitFork className="w-3.5 h-3.5" />}
       {label}
@@ -328,27 +342,30 @@ export default function PublicMapPage() {
     <div className="relative min-h-full bg-[#040308] font-sans">
       <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 z-0 h-full w-full" />
 
-      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 25%, transparent 0%, rgba(4,3,8,0.5) 68%, rgba(4,3,8,0.94) 100%)" }} />
-      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.94) 0%, rgba(4,3,8,0.4) 45%, transparent 70%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[1]" style={{ background: "radial-gradient(ellipse 85% 65% at 55% 22%, transparent 0%, rgba(4,3,8,0.5) 66%, rgba(4,3,8,0.95) 100%)" }} />
+      <div className="pointer-events-none absolute inset-0 z-[2]" style={{ background: "linear-gradient(to top, rgba(4,3,8,0.95) 0%, rgba(4,3,8,0.4) 45%, transparent 72%)" }} />
       <div className="pointer-events-none absolute inset-0 z-[3] opacity-[0.045] mix-blend-soft-light" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")" }} />
 
       <div className="pm-container" style={{ position: "relative", zIndex: 10, maxWidth: 896, margin: "0 auto", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
         <button id="pm-back" onClick={() => router.back()}
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: ".8rem", color: "rgba(196,181,253,.55)", background: "none", border: "none", cursor: "pointer", alignSelf: "flex-start", opacity: 0 }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: ".8rem", color: "rgba(196,181,253,.55)", background: "none", border: "none", cursor: "pointer", alignSelf: "flex-start", opacity: 0, transition: "color .2s, gap .2s" }}
+          onMouseEnter={(e) => { e.currentTarget.style.color = "rgba(224,213,255,.85)"; e.currentTarget.style.gap = "10px"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(196,181,253,.55)"; e.currentTarget.style.gap = "8px"; }}>
           <ArrowLeft className="w-4 h-4" /> Back to explore
         </button>
 
         <div id="pm-hero" style={{ ...cardStyle, opacity: 0 }}>
-          <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.06),rgba(34,211,238,.02))", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.08),rgba(34,211,238,.03))", pointerEvents: "none" }} />
+          <div style={{ position: "absolute", top: -60, right: -40, width: 220, height: 220, borderRadius: "50%", background: "radial-gradient(circle, rgba(124,58,237,.22), transparent 68%)", pointerEvents: "none", filter: "blur(6px)" }} />
           <div className="relative pm-hero-row" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                <Globe className="w-4 h-4" style={{ color: "rgba(167,139,250,.6)" }} />
-                <span style={{ fontSize: ".7rem", color: "rgba(196,181,253,.4)", textTransform: "uppercase", letterSpacing: ".06em" }}>Public map</span>
+              <div style={{ display: "inline-flex", alignItems: "center", gap: 8, marginBottom: 12, padding: ".28rem .6rem", borderRadius: 999, background: "rgba(139,92,246,.1)", border: "1px solid rgba(139,92,246,.2)" }}>
+                <Globe className="w-3.5 h-3.5" style={{ color: "rgba(167,139,250,.7)" }} />
+                <span style={{ fontSize: ".66rem", color: "rgba(196,181,253,.55)", textTransform: "uppercase", letterSpacing: ".12em", fontWeight: 600 }}>Public map</span>
               </div>
-              <h1 className={anton.className} style={{ fontSize: "clamp(1.6rem,3.5vw,2.6rem)", textTransform: "uppercase", letterSpacing: "-.01em", lineHeight: 1, color: "#f4f0ff", overflowWrap: "anywhere" }}>{map.title}</h1>
+              <h1 className={anton.className} style={{ fontSize: "clamp(1.6rem,3.5vw,2.6rem)", textTransform: "uppercase", letterSpacing: "-.01em", lineHeight: 1, color: "#f4f0ff", overflowWrap: "anywhere", textShadow: "0 0 40px rgba(167,139,250,.25)" }}>{map.title}</h1>
               {map.description && (
-                <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.5)", marginTop: 12, lineHeight: 1.6 }}>{map.description}</p>
+                <p style={{ fontSize: ".85rem", color: "rgba(196,181,253,.52)", marginTop: 12, lineHeight: 1.6 }}>{map.description}</p>
               )}
             </div>
             {forkBtn(forked ? "Forked! Redirecting…" : "Fork this map")}
@@ -363,16 +380,20 @@ export default function PublicMapPage() {
           <div className="relative" style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 16, paddingTop: 16, borderTop: `1px solid ${border}`, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {map.owner?.avatarUrl ? (
-                <img src={map.owner.avatarUrl} style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }} alt="" />
+                <img src={map.owner.avatarUrl} style={{ width: 26, height: 26, borderRadius: "50%", objectFit: "cover", border: "1px solid rgba(139,92,246,.3)" }} alt="" />
               ) : (
-                <div style={{ width: 24, height: 24, borderRadius: "50%", background: gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: ".6rem", fontWeight: 700, color: "#0a0118" }}>
+                <div style={{ width: 26, height: 26, borderRadius: "50%", background: gradient, display: "flex", alignItems: "center", justifyContent: "center", fontSize: ".6rem", fontWeight: 700, color: "#0a0118", boxShadow: "0 0 14px -2px rgba(167,139,250,.5)" }}>
                   {initials}
                 </div>
               )}
-              <span style={{ fontSize: ".78rem", color: "rgba(196,181,253,.55)" }}>{map.owner?.name ?? "Anonymous"}</span>
+              <span style={{ fontSize: ".78rem", color: "rgba(196,181,253,.58)" }}>{map.owner?.name ?? "Anonymous"}</span>
             </div>
-            <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)" }}>{map.nodes?.length ?? 0} nodes</span>
-            <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)" }}>{map.edges?.length ?? 0} connections</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".72rem", color: "rgba(196,181,253,.42)" }}>
+              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(167,139,250,.7)" }} />{map.nodes?.length ?? 0} nodes
+            </span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".72rem", color: "rgba(196,181,253,.42)" }}>
+              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "rgba(34,211,238,.7)" }} />{map.edges?.length ?? 0} connections
+            </span>
             {map.createdAt && <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginLeft: "auto" }}>Published {formatDate(new Date(map.createdAt))}</span>}
           </div>
         </div>
@@ -382,8 +403,10 @@ export default function PublicMapPage() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))", gap: 8 }}>
             {(map.nodes ?? []).map((node) => (
               <div key={node.id} data-concept
-                style={{ opacity: 0, borderRadius: 14, border: `1px solid ${border}`, background: "linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", padding: "0.9rem", display: "flex", alignItems: "flex-start", gap: 10 }}>
-                <div style={{ width: 8, height: 8, borderRadius: "50%", background: gradient, marginTop: 6, flexShrink: 0 }} />
+                onMouseEnter={(e) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.4)"; e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.background = "linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03))"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.background = "linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))"; }}
+                style={{ opacity: 0, borderRadius: 14, border: `1px solid ${border}`, background: "linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))", backdropFilter: "blur(16px)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)", padding: "0.9rem", display: "flex", alignItems: "flex-start", gap: 10, transition: "border-color .25s, transform .25s, background .25s" }}>
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: gradient, marginTop: 6, flexShrink: 0, boxShadow: "0 0 10px -1px rgba(167,139,250,.7)" }} />
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: ".82rem", fontWeight: 600, color: "#f0ebff" }}>{node.label}</p>
                   {node.summary && (
@@ -399,7 +422,8 @@ export default function PublicMapPage() {
 
         {(map.nodes ?? []).length > 0 && (
           <div id="pm-cta" style={{ ...cardStyle, opacity: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
-            <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.06),rgba(34,211,238,.02))", pointerEvents: "none" }} />
+            <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "linear-gradient(135deg,rgba(139,92,246,.08),rgba(34,211,238,.03))", pointerEvents: "none" }} />
+            <div style={{ position: "absolute", bottom: -50, left: -30, width: 180, height: 180, borderRadius: "50%", background: "radial-gradient(circle, rgba(34,211,238,.16), transparent 70%)", pointerEvents: "none" }} />
             <div className="relative">
               <p style={{ fontSize: ".85rem", fontWeight: 700, color: "#f0ebff" }}>Like this map?</p>
               <p style={{ fontSize: ".72rem", color: "rgba(196,181,253,.45)", marginTop: 2 }}>Fork it to your account and start building on top of it.</p>
