@@ -37,6 +37,10 @@ function networkError(url: string, e: unknown, timeoutMs: number): Error {
   );
 }
 
+export const getRating = (mapId: string) =>
+  apiFetch<RatingSummary>(`/api/maps/${mapId}/rate`);
+
+
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit,
@@ -187,6 +191,12 @@ export type ExploreMap = {
   isForkedByMe: boolean;
 };
 
+export type RatingSummary = {
+  average: number;
+  count: number;
+  mine: number | null;
+};
+
 export type ExploreResponse = {
   maps: ExploreMap[];
   total: number;
@@ -216,10 +226,11 @@ export const forkMap = (mapId: string) =>
   );
 
 export const rateMap = (mapId: string, value: number) =>
-  apiFetch<{ avg: number; count: number }>(`/api/maps/${mapId}/rate`, {
+  apiFetch<RatingSummary>(`/api/maps/${mapId}/rate`, {
     method: "POST",
     body: JSON.stringify({ value }),
   });
+
 
 // ── Analytics ────────────────────────────────────────────────
 
