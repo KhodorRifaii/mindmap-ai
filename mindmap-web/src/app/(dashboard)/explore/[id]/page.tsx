@@ -7,6 +7,7 @@ import { gsap } from "gsap";
 import * as THREE from "three";
 import { Loader2, GitFork, ArrowLeft, Globe, AlertCircle } from "lucide-react";
 import { formatDate } from "@/lib/utils";
+import MapRating from "@/components/map/MapRating";
 import type { PublicMap } from "@/types/explore";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
@@ -396,6 +397,12 @@ export default function PublicMapPage() {
             </span>
             {map.createdAt && <span style={{ fontSize: ".72rem", color: "rgba(196,181,253,.4)", marginLeft: "auto" }}>Published {formatDate(new Date(map.createdAt))}</span>}
           </div>
+
+          {map.id && (
+            <div className="relative" style={{ marginTop: 14, paddingTop: 14, borderTop: `1px solid ${border}` }}>
+              <MapRating mapId={map.id} />
+            </div>
+          )}
         </div>
 
         <div>
