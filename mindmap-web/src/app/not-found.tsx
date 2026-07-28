@@ -154,7 +154,6 @@ export default function NotFound() {
         group.rotation.y = t * 0.12 + pointer.x * 0.3;
         group.rotation.x = Math.sin(t * 0.2) * 0.08 + pointer.y * 0.2;
         stars.rotation.y = t * 0.02;
-        severedMat.dashOffset = -t * 0.6;
       }
       renderer.render(scene, camera);
     };
