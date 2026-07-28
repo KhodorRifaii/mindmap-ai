@@ -225,7 +225,11 @@ export default function MapsPage() {
           </div>
         )}
 
-        <CreateMapModal open={modalOpen} onClose={() => setModalOpen(false)} onCreate={createMap} />
+        <CreateMapModal
+          open={modalOpen}
+          onClose={() => setModalOpen(false)}
+          onCreate={async (data) => { await createMap(data); }}
+        />
       </div>
     </div>
   );
