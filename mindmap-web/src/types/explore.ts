@@ -18,3 +18,16 @@ export interface PublicMap {
   edges?: MapEdge[];
   createdAt: string;
 }
+
+export interface ExploreMap {
+  id: string;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  forkOf: string | null;
+  ownerId: string;
+  owner: PublicMapOwner | null;
+  _count?: { nodes?: number; collaborators?: number };
+  forks: number;
+  isForkedByMe: boolean;
+}
