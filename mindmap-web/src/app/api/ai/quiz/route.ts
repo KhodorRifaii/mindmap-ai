@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     });
     if (!map) return NextResponse.json({ error: "Map not found" }, { status: 404 });
 
-    const nodeLabels = map.nodes.map((n) => n.label);
+    const nodeLabels = map.nodes.map((n: { label: string }) => n.label);
     if (nodeLabels.length < 2) {
       return NextResponse.json({ error: "Need at least 2 nodes to generate a quiz" }, { status: 400 });
     }
