@@ -32,6 +32,7 @@ export interface KnowledgeMap {
   updatedAt:   string;
   nodes?:      MapNode[];
   edges?:      MapEdge[];
+  nodeCount?:  number;
 }
 
 export interface Flashcard {
