@@ -10,7 +10,7 @@ function resolveBase(request: Request, origin: string): string {
 
   const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
   const proto =
-    request.headers.get("x-forwarded-proto") ?? (isLocal ? "http" : "http");
+    request.headers.get("x-forwarded-proto") ?? (isLocal ? "http" : "https");
 
   return `${proto}://${host}`;
 }
