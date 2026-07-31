@@ -120,16 +120,16 @@ export default function WeeklyReport({ overview }: { overview: Overview }) {
             This week
           </div>
 
-          <div style={{ display: "flex", alignItems: "baseline", gap: ".5rem", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-.04em", lineHeight: 1 }}>
-              <span style={{ color: weekColor }}>{weekAvg}%</span>
+          <div style={{ display: "flex", flexDirection: "column", gap: ".15rem" }}>
+            <span style={{ fontSize: "1.9rem", fontWeight: 800, letterSpacing: "-.04em", lineHeight: 1, color: weekColor }}>
+              {weekAvg}%
             </span>
-            <span style={{ fontSize: ".82rem", color: "rgba(196,181,253,.5)", whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: ".78rem", color: "rgba(196,181,253,.5)" }}>
               average score
             </span>
           </div>
 
-          <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.42)", marginTop: ".4rem" }}>
+          <p style={{ fontSize: ".75rem", color: "rgba(196,181,253,.42)", marginTop: ".55rem" }}>
             {weekSessions} quiz session{weekSessions !== 1 ? "s" : ""} completed
           </p>
         </div>
