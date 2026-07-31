@@ -106,7 +106,7 @@ export default function WeeklyReport({ overview }: { overview: Overview }) {
           padding: "1.1rem 1.25rem",
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div
             style={{
               fontSize: ".68rem",
@@ -120,11 +120,11 @@ export default function WeeklyReport({ overview }: { overview: Overview }) {
             This week
           </div>
 
-          <div style={{ display: "flex", alignItems: "baseline", gap: ".5rem" }}>
-            <span style={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-.04em" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: ".5rem", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "1.7rem", fontWeight: 800, letterSpacing: "-.04em", lineHeight: 1 }}>
               <span style={{ color: weekColor }}>{weekAvg}%</span>
             </span>
-            <span style={{ fontSize: ".82rem", color: "rgba(196,181,253,.5)" }}>
+            <span style={{ fontSize: ".82rem", color: "rgba(196,181,253,.5)", whiteSpace: "nowrap" }}>
               average score
             </span>
           </div>
