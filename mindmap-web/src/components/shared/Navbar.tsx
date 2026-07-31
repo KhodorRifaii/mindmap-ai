@@ -41,7 +41,7 @@ function Avatar({ src, initials, size = 28 }: { src?: string | null; initials: s
   return (
     <div
       className="rounded-full flex items-center justify-center font-semibold"
-      style={{ width: size, height: size, background: "linear-gradient(120deg,#a78bfa,#22d3ee)", color: "#0a0118", fontSize: size * 0.4 }}
+      style={{ width: size, height: size, background: "linear-gradient(120deg, var(--user-accent, #a78bfa), #22d3ee)", color: "#0a0118", fontSize: size * 0.4 }}
     >
       {initials}
     </div>
@@ -145,8 +145,8 @@ export default function Navbar({ user }: { user: User }) {
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="flex items-center gap-2 rounded-full pl-1 pr-1 sm:pr-2 py-1 transition-all"
-              style={{ background: menuOpen ? "rgba(139,92,246,.12)" : "rgba(255,255,255,.03)", border: menuOpen ? "1px solid rgba(139,92,246,.3)" : "1px solid rgba(139,92,246,.12)" }}
-              onMouseEnter={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.24)"; }}
+              style={{ background: menuOpen ? "color-mix(in oklab, var(--user-accent, #a78bfa) 12%, transparent)" : "rgba(255,255,255,.03)", border: menuOpen ? "1px solid color-mix(in oklab, var(--user-accent, #a78bfa) 30%, transparent)" : "1px solid rgba(139,92,246,.12)" }}
+              onMouseEnter={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "color-mix(in oklab, var(--user-accent, #a78bfa) 24%, transparent)"; }}
               onMouseLeave={(e) => { if (!menuOpen) e.currentTarget.style.borderColor = "rgba(139,92,246,.12)"; }}
             >
               <Avatar src={avatarUrl} initials={initials} size={28} />
@@ -189,7 +189,7 @@ function MenuItem({ icon: Icon, label, onClick, danger = false }: {
       role="menuitem"
       className="w-full flex items-center gap-2.5 px-4 py-2 text-sm transition-colors"
       style={{ color: base, background: "transparent" }}
-      onMouseEnter={(e) => (e.currentTarget.style.background = danger ? "rgba(248,113,113,.1)" : "rgba(139,92,246,.1)")}
+      onMouseEnter={(e) => (e.currentTarget.style.background = danger ? "rgba(248,113,113,.1)" : "color-mix(in oklab, var(--user-accent, #a78bfa) 10%, transparent)")}
       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
     >
       <Icon className="w-4 h-4" /> {label}
