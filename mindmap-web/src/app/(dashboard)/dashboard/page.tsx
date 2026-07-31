@@ -11,7 +11,15 @@ import { formatDate } from "@/lib/utils";
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
 type MapItem = { id: string; title: string; nodeCount: number; updatedAt: string };
-type DashboardData = { name: string; mapCount: number; quizCount: number; maps: MapItem[] };
+type WeekDay = { label: string; studied: boolean };
+type DashboardData = {
+  name: string;
+  mapCount: number;
+  quizCount: number;
+  streak: number;
+  weekDays: WeekDay[];
+  maps: MapItem[];
+};
 
 function makeRng(seed: number) {
   let s = seed >>> 0;
@@ -358,12 +366,13 @@ function StatPill({ id, val, unit, label, tint, spark, footer, icon: Icon }: {
   );
 }
 
-function StreakDots({ active }: { active: number }) {
-  const days = ["M", "T", "W", "T", "F", "S", "S"];
+function StreakDots({ weekDays }: { weekDays: WeekDay[] }) {
+  const fallback: WeekDay[] = ["M", "T", "W", "T", "F", "S", "S"].map((label) => ({ label, studied: false }));
+  const days = weekDays && weekDays.length ? weekDays : fallback;
   return (
     <div style={{ display: "flex", gap: 5, marginTop: ".55rem" }}>
       {days.map((d, i) => {
-        const on = i >= days.length - active;
+        const on = d.studied;
         return (
           <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flex: 1 }}>
             <div style={{
@@ -372,7 +381,7 @@ function StreakDots({ active }: { active: number }) {
               border: on ? "none" : "1px solid rgba(139,92,246,.14)",
               boxShadow: on ? "0 0 12px rgba(52,211,153,.4)" : "none",
             }} />
-            <span style={{ fontSize: ".5rem", color: on ? "rgba(52,211,153,.8)" : "rgba(196,181,253,.3)", fontWeight: 600 }}>{d}</span>
+            <span style={{ fontSize: ".5rem", color: on ? "rgba(52,211,153,.8)" : "rgba(196,181,253,.3)", fontWeight: 600 }}>{d.label}</span>
           </div>
         );
       })}
@@ -452,7 +461,7 @@ export default function DashboardPage() {
         <div className="mb-4 grid grid-cols-3 gap-3">
           <StatPill id="db-sp0" icon={Map} val={String(data.mapCount)} label="Knowledge maps" tint="linear-gradient(120deg,#a78bfa,#22d3ee)" spark={[2, 3, 3, 5, 4, 6, data.mapCount || 6]} />
           <StatPill id="db-sp1" icon={Brain} val={String(data.quizCount)} label="Quizzes taken" tint="linear-gradient(120deg,#22d3ee,#38bdf8)" spark={[1, 2, 4, 3, 5, 5, data.quizCount || 7]} />
-          <StatPill id="db-sp2" icon={BookOpen} val="3" unit="days" label="Study streak" tint="linear-gradient(120deg,#34d399,#22d3ee)" footer={<StreakDots active={3} />} />
+          <StatPill id="db-sp2" icon={BookOpen} val={String(data.streak ?? 0)} unit={data.streak === 1 ? "day" : "days"} label="Study streak" tint="linear-gradient(120deg,#34d399,#22d3ee)" footer={<StreakDots weekDays={data.weekDays ?? []} />} />
         </div>
 
         <div id="db-c0" className="opacity-0" style={{ ...glassCard, transform: "translateY(16px)", marginBottom: "1rem" }}>
