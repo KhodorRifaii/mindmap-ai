@@ -213,12 +213,23 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
 
       <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 pb-14 pt-8">
         <div className="mb-7">
-          <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-violet-500/30 bg-violet-900/20 px-4 py-1.5 backdrop-blur-sm">
+          <div
+            className="mb-4 inline-flex w-fit items-center gap-2 rounded-full px-4 py-1.5 backdrop-blur-sm"
+            style={{
+              border: "1px solid color-mix(in oklab, var(--user-accent, #a78bfa) 30%, transparent)",
+              background: "color-mix(in oklab, var(--user-accent, #a78bfa) 14%, transparent)",
+            }}
+          >
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-60" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400" style={{ boxShadow: "0 0 8px rgba(34,211,238,0.9)" }} />
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-violet-300">Account &amp; preferences</span>
+            <span
+              className="text-[10px] font-semibold uppercase tracking-[0.18em]"
+              style={{ color: "var(--user-accent, #c4b5fd)" }}
+            >
+              Account &amp; preferences
+            </span>
           </div>
           <h1 className={`${anton.className} text-[clamp(2rem,5vw,3.6rem)] uppercase leading-[0.95] tracking-[-0.01em] text-[#f4f0ff]`}>
             Settings.
@@ -242,10 +253,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                     fontSize: ".82rem",
                     transition: "all .2s",
                     ...(active
-                      ? { background: "rgba(139,92,246,.18)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.28)" }
+                      ? { background: "color-mix(in oklab, var(--user-accent, #a78bfa) 18%, transparent)", color: "#f0ebff", fontWeight: 500, border: "1px solid color-mix(in oklab, var(--user-accent, #a78bfa) 28%, transparent)" }
                       : { color: "rgba(196,181,253,.42)", border: "1px solid transparent" }),
                   }}
-                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.06)"; e.currentTarget.style.color = "#a78bfa"; } }}
+                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "color-mix(in oklab, var(--user-accent, #a78bfa) 6%, transparent)"; e.currentTarget.style.color = "var(--user-accent, #a78bfa)"; } }}
                   onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.42)"; } }}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
