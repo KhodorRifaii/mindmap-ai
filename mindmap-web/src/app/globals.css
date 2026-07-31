@@ -166,3 +166,15 @@
     cursor: none !important;
   }
 }
+:root[data-density="compact"] {
+  font-size: 14px;
+  --radius: 0.5rem;
+}
+:root[data-density="default"] {
+  font-size: 16px;
+  --radius: 0.625rem;
+}
+:root[data-density="relaxed"] {
+  font-size: 18px;
+  --radius: 0.8rem;
+}
