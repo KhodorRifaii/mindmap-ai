@@ -8,6 +8,8 @@ import { navSections, isNavActive } from "@/lib/navSections";
 
 const anton = Anton({ weight: "400", subsets: ["latin"], display: "swap" });
 
+const ACCENT = "var(--user-accent, #a78bfa)";
+
 export default function Sidebar() {
   const pathname = usePathname();
 
@@ -34,7 +36,7 @@ export default function Sidebar() {
           className={anton.className}
           style={{ fontSize: "1rem", letterSpacing: "0.01em", textTransform: "uppercase", color: "#f0ebff" }}
         >
-          MINDMAP<span style={{ color: "#a78bfa" }}>·AI</span>
+          MINDMAP<span style={{ color: ACCENT }}>·AI</span>
         </span>
       </div>
 
@@ -56,16 +58,16 @@ export default function Sidebar() {
                   style={{
                     position: "relative",
                     ...(active
-                      ? { background: "rgba(139,92,246,.16)", color: "#f0ebff", fontWeight: 500, border: "1px solid rgba(139,92,246,.24)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05), 0 8px 20px -12px rgba(124,58,237,.6)" }
+                      ? { background: "color-mix(in oklab, var(--user-accent, #a78bfa) 16%, transparent)", color: "#f0ebff", fontWeight: 500, border: "1px solid color-mix(in oklab, var(--user-accent, #a78bfa) 24%, transparent)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.05), 0 8px 20px -12px rgba(124,58,237,.6)" }
                       : { color: "rgba(196,181,253,.45)", border: "1px solid transparent" }),
                   }}
-                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "rgba(139,92,246,.07)"; e.currentTarget.style.color = "#c4b5fd"; } }}
+                  onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = "color-mix(in oklab, var(--user-accent, #a78bfa) 7%, transparent)"; e.currentTarget.style.color = "#c4b5fd"; } }}
                   onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "rgba(196,181,253,.45)"; } }}
                 >
                   {active && (
-                    <span style={{ position: "absolute", left: -1, top: "50%", transform: "translateY(-50%)", width: 3, height: 18, borderRadius: 2, background: "linear-gradient(180deg,#a78bfa,#22d3ee)", boxShadow: "0 0 8px rgba(167,139,250,.6)" }} />
+                    <span style={{ position: "absolute", left: -1, top: "50%", transform: "translateY(-50%)", width: 3, height: 18, borderRadius: 2, background: `linear-gradient(180deg, ${ACCENT}, #22d3ee)`, boxShadow: "0 0 8px rgba(167,139,250,.6)" }} />
                   )}
-                  <Icon className="w-4 h-4 shrink-0" style={active ? { color: "#c4b5fd" } : undefined} />
+                  <Icon className="w-4 h-4 shrink-0" style={active ? { color: ACCENT } : undefined} />
                   {label}
                 </Link>
               );
