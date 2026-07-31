@@ -25,9 +25,10 @@ export async function GET(request: Request) {
     };
 
     const orderBy =
-      sort === "recent"  ? { createdAt: "desc" as const } :
-      sort === "forks"   ? { createdAt: "desc" as const } :
-                           { createdAt: "desc" as const };
+      sort === "recent" ? { createdAt: "desc" as const } :
+      sort === "nodes"  ? { nodes: { _count: "desc" as const } } :
+      sort === "forks"  ? { createdAt: "desc" as const } :
+                          { createdAt: "desc" as const };
 
     const [maps, total] = await Promise.all([
       prisma.map.findMany({
