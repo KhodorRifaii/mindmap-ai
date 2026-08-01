@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { gsap } from "gsap";
-import { Loader2, Shield } from "lucide-react";
+import { Loader2, Shield, Check, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const schema = z.object({
@@ -17,7 +17,6 @@ type FormValues = z.infer<typeof schema>;
 
 const border  = "rgba(139,92,246,.18)";
 const fieldBg = "rgba(255,255,255,.05)";
-const gradient = "linear-gradient(120deg,#a78bfa,#22d3ee)";
 const cardStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025))",
   border: `1px solid ${border}`, borderRadius: 20,
@@ -32,11 +31,11 @@ const fieldStyle: React.CSSProperties = {
 };
 const labelStyle: React.CSSProperties = { fontSize: ".8rem", fontWeight: 500, color: "rgba(196,181,253,.6)", display: "block", marginBottom: ".4rem" };
 const focus = {
-  onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = "rgba(139,92,246,.5)"; e.currentTarget.style.boxShadow = "0 0 0 3px rgba(139,92,246,.12)"; },
+  onFocus: (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = "var(--user-accent, #a78bfa)"; e.currentTarget.style.boxShadow = "0 0 0 3px color-mix(in oklab, var(--user-accent, #a78bfa) 18%, transparent)"; },
   onBlur:  (e: React.FocusEvent<HTMLInputElement>) => { e.currentTarget.style.borderColor = border; e.currentTarget.style.boxShadow = "none"; },
 };
 const cardHover = {
-  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "rgba(139,92,246,.4)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 24px 55px -28px rgba(124,58,237,.5)", duration: .25 }),
+  onMouseEnter: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: "var(--user-accent, #a78bfa)", boxShadow: "inset 0 1px 0 rgba(255,255,255,.1), 0 24px 55px -28px rgba(124,58,237,.5)", duration: .25 }),
   onMouseLeave: (e: React.MouseEvent<HTMLDivElement>) => gsap.to(e.currentTarget, { borderColor: border, boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 20px 50px -30px rgba(0,0,0,.9)", duration: .3 }),
 };
 
@@ -44,6 +43,7 @@ export default function SecuritySettingsPage() {
   const supabase = createClient();
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
     gsap.to(["#sec-0", "#sec-1"], { opacity: 1, y: 0, duration: .6, stagger: .08, ease: "power3.out", delay: .05 });
@@ -64,6 +64,13 @@ export default function SecuritySettingsPage() {
     setTimeout(() => setSaved(false), 3000);
   };
 
+  const handleSignOutAll = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    await supabase.auth.signOut({ scope: "global" });
+    setSigningOut(false);
+  };
+
   const fields = [
     { name: "current",  label: "Current password",     ph: "••••••••" },
     { name: "password", label: "New password",         ph: "Min. 8 characters" },
@@ -74,7 +81,7 @@ export default function SecuritySettingsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div id="sec-0" style={cardStyle} {...cardHover}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: ".85rem" }}>
-          <Shield className="w-4 h-4" style={{ color: "#a78bfa" }} />
+          <Shield className="w-4 h-4" style={{ color: "var(--user-accent, #a78bfa)" }} />
           <h2 style={{ fontSize: ".82rem", fontWeight: 700, color: "#f0ebff" }}>Change password</h2>
         </div>
         <form onSubmit={handleSubmit(onSubmit)} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -91,12 +98,37 @@ export default function SecuritySettingsPage() {
             <div style={{ borderRadius: 11, background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.2)", padding: ".6rem .8rem", fontSize: ".8rem", color: "#f87171" }}>{error}</div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button type="submit" disabled={isSubmitting}
-              style={{ display: "inline-flex", alignItems: "center", gap: 8, borderRadius: 11, padding: ".6rem 1.1rem", fontSize: ".82rem", fontWeight: 700, color: "#0a0118", background: gradient, border: "none", cursor: isSubmitting ? "default" : "pointer", opacity: isSubmitting ? .5 : 1, boxShadow: "0 0 24px -8px rgba(167,139,250,.6)" }}>
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              Update password
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="group relative isolate inline-flex items-center gap-2 overflow-hidden rounded-xl px-5 py-2.5 text-[0.82rem] font-bold tracking-[0.01em] text-[#05010f]
+                         bg-[linear-gradient(120deg,var(--user-accent,#a78bfa)_0%,#22d3ee_100%)]
+                         shadow-[0_1px_0_rgba(255,255,255,.5)_inset,0_-8px_20px_-10px_rgba(0,0,0,.45)_inset,0_10px_24px_-10px_rgba(124,58,237,.6),0_4px_10px_-4px_rgba(34,211,238,.5)]
+                         transition-[transform,box-shadow,filter,opacity] duration-200 ease-out
+                         hover:-translate-y-[1.5px] hover:saturate-[1.08] hover:brightness-105
+                         active:translate-y-0 active:scale-[0.985]
+                         disabled:opacity-55 disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:saturate-100 disabled:hover:brightness-100
+                         before:pointer-events-none before:absolute before:inset-0 before:z-[2] before:rounded-[inherit] before:p-px
+                         before:bg-[linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0)_55%)]
+                         before:[mask:linear-gradient(#000_0_0)_content-box,linear-gradient(#000_0_0)] before:[mask-composite:exclude]
+                         after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:z-[1] after:w-2/5
+                         after:-translate-x-[140%] after:skew-x-[-18deg]
+                         after:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent)]
+                         hover:after:animate-[pfSheen_.85s_cubic-bezier(.3,.7,.3,1)]"
+            >
+              <span className="relative z-[3] inline-flex items-center gap-2">
+                {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Update password
+              </span>
             </button>
-            {saved && <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: ".8rem", color: "#4ade80" }}>Password updated</span>}
+
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(74,222,128,.28)] bg-[rgba(74,222,128,.1)] px-3 py-1.5 text-[0.78rem] font-semibold text-[#4ade80] transition-[opacity,transform] duration-300 ease-out pointer-events-none"
+              style={{ opacity: saved ? 1 : 0, transform: saved ? "translateX(0)" : "translateX(-6px)" }}
+            >
+              <Check className="h-3.5 w-3.5 text-[#4ade80]" />
+              Password updated
+            </span>
           </div>
         </form>
       </div>
@@ -113,8 +145,17 @@ export default function SecuritySettingsPage() {
             <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ade80", display: "inline-block", boxShadow: "0 0 8px rgba(74,222,128,.8)" }} /> Active
           </span>
         </div>
-        <button onClick={async () => { await supabase.auth.signOut({ scope: "global" }); }}
-          style={{ marginTop: ".85rem", fontSize: ".72rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", padding: 0 }}>
+
+        <button
+          onClick={handleSignOutAll}
+          disabled={signingOut}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[rgba(248,113,113,.28)] bg-[rgba(248,113,113,.08)] px-4 py-2 text-[0.78rem] font-semibold text-[#f87171]
+                     transition-[background-color,border-color,transform] duration-200 ease-out
+                     hover:-translate-y-[1px] hover:border-[rgba(248,113,113,.5)] hover:bg-[rgba(248,113,113,.14)]
+                     active:translate-y-0 active:scale-[0.985]
+                     disabled:opacity-55 disabled:cursor-default disabled:hover:translate-y-0"
+        >
+          {signingOut ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogOut className="h-3.5 w-3.5" />}
           Sign out of all devices
         </button>
       </div>
