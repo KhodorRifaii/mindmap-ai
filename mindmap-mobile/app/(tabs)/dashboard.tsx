@@ -53,6 +53,7 @@ type MapItem = {
   title: string;
   _count?: { nodes?: number };
   updated_at?: string;
+  updatedAt?: string;
 };
 
 function formatRelative(iso: string | null): string {
@@ -323,8 +324,9 @@ export default function DashboardScreen() {
   const lastStudied = useMemo(() => {
     let latest: number | null = null;
     for (const m of maps) {
-      if (!m.updated_at) continue;
-      const t = new Date(m.updated_at).getTime();
+      const raw = m.updated_at ?? m.updatedAt;
+      if (!raw) continue;
+      const t = new Date(raw).getTime();
       if (Number.isFinite(t) && (latest === null || t > latest)) latest = t;
     }
     return latest === null ? null : new Date(latest).toISOString();
