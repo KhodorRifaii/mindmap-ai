@@ -178,3 +178,8 @@
   font-size: 18px;
   --radius: 0.8rem;
 }
+
+@keyframes pfSheen {
+  0%   { transform: translateX(-140%) skewX(-18deg); }
+  100% { transform: translateX(260%)  skewX(-18deg); }
+}
