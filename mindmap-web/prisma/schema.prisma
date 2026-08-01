@@ -12,6 +12,7 @@ model User {
   name       String?
   avatarUrl  String?
   provider   Provider @default(EMAIL)
+  notificationPrefs Json?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
