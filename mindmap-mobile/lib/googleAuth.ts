@@ -29,23 +29,32 @@ export async function signInWithGoogle() {
     throw new Error("Google sign-in did not complete.");
   }
 
-  const fragment = result.url.split("#")[1] ?? "";
-  const params = new URLSearchParams(fragment);
+  const { params, queryParams } = Linking.parse(result.url);
+  const merged = { ...queryParams, ...params } as Record<string, string | undefined>;
 
-  const access_token = params.get("access_token");
-  const refresh_token = params.get("refresh_token");
+  const code = merged.code;
+  if (!code) {
+    if (merged.error_description) throw new Error(merged.error_description);
 
-  if (!access_token || !refresh_token) {
-    const desc = params.get("error_description");
-    throw new Error(desc ?? "Google sign-in returned no session.");
+    const fragment = result.url.split("#")[1] ?? "";
+    const frag = new URLSearchParams(fragment);
+    const access_token = frag.get("access_token");
+    const refresh_token = frag.get("refresh_token");
+
+    if (access_token && refresh_token) {
+      const { error: sessErr } = await supabase.auth.setSession({
+        access_token,
+        refresh_token,
+      });
+      if (sessErr) throw sessErr;
+      return { cancelled: false as const };
+    }
+
+    throw new Error(frag.get("error_description") ?? "Google sign-in returned no session.");
   }
 
-  const { error: sessErr } = await supabase.auth.setSession({
-    access_token,
-    refresh_token,
-  });
-
-  if (sessErr) throw sessErr;
+  const { error: exchangeErr } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeErr) throw exchangeErr;
 
   return { cancelled: false as const };
 }
