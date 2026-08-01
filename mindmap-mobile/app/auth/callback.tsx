@@ -31,45 +31,58 @@ export default function AuthCallbackScreen() {
 
   useEffect(() => {
     let active = true;
+    let settled = false;
 
-    const settle = async () => {
+    const goDashboard = () => {
+      if (settled) return;
+      settled = true;
+      router.replace("/(tabs)/dashboard");
+    };
+
+    const goLogin = () => {
+      if (settled) return;
+      settled = true;
+      router.replace("/(auth)/login");
+    };
+
+    // Catch the session event if it lands while we're mounted.
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (session) goDashboard();
+    });
+
+    // Poll for the session — exchangeCodeForSession in googleAuth may have
+    // already fired (and been missed by the listener above), so getSession
+    // will return it within a moment. Retry a handful of times.
+    const poll = async (attempt: number) => {
+      if (!active || settled) return;
+
       const {
         data: { session },
       } = await supabase.auth.getSession();
 
-      if (!active) return;
+      if (!active || settled) return;
 
       if (session) {
-        router.replace("/(tabs)/dashboard");
+        goDashboard();
         return;
       }
 
-      const {
-        data: { subscription },
-      } = supabase.auth.onAuthStateChange((_event, next) => {
-        if (!active) return;
-        if (next) {
-          subscription.unsubscribe();
-          router.replace("/(tabs)/dashboard");
-        }
-      });
+      if (attempt >= 20) {
+        goLogin();
+        return;
+      }
 
-      const timeout = setTimeout(() => {
-        if (!active) return;
-        subscription.unsubscribe();
-        router.replace("/(auth)/login");
-      }, 8000);
-
-      return () => {
-        subscription.unsubscribe();
-        clearTimeout(timeout);
-      };
+      setTimeout(() => poll(attempt + 1), 250);
     };
 
-    settle();
+    poll(0);
 
     return () => {
       active = false;
+      subscription.unsubscribe();
     };
   }, []);
 
