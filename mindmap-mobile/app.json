@@ -28,16 +28,7 @@
           "photosPermission": "Choose a profile photo from your library."
         }
       ],
-      "expo-document-picker",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#08080c"
-        }
-      ]
+      "expo-document-picker"
     ],
     "android": {
       "adaptiveIcon": {
