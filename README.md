@@ -68,7 +68,7 @@ Grab the latest Android build from the **[Releases page](https://github.com/Maze
 
 **MindMap AI** turns passive studying into active, visual, AI-assisted learning.
 
-Students upload PDFs or Word documents — or paste raw notes — and **Gemini** extracts the concepts and builds an interactive **3D knowledge graph**. From there, they can study with an AI tutor, collaborate in real time, take AI-generated active-recall quizzes with AI-graded answers, and track their progress over time.
+Students upload PDFs or Word documents, paste a YouTube link, or drop in raw notes — and **Gemini** extracts the concepts and builds an interactive **3D knowledge graph**. From there, they can study with an AI tutor, collaborate in real time, take AI-generated active-recall quizzes with AI-graded answers, and track their progress over time.
 
 The repository is a **monorepo** with two apps:
 
@@ -96,7 +96,7 @@ The repository is a **monorepo** with two apps:
 <td width="50%" valign="top">
 
 ### 🤖 AI Features — *Gemini*
-- **PDF / DOCX → Map** — upload a document, Gemini auto-builds the graph
+- **PDF / DOCX / YouTube → Map** — upload a document or paste a YouTube link, Gemini auto-builds the graph
 - **AI Tutor** — streaming chat aware of your map & selected node
 - **Active-recall quizzes** — MCQ + short-answer, generated from your nodes
 - **AI answer grading** — typed answers graded for partial credit, not string-match
@@ -185,32 +185,13 @@ The repository is a **monorepo** with two apps:
 
 ## 🏗️ Architecture
 
-```
-┌─────────────────────────────────────────────────────┐
-│                   Client Layer                      │
-│   Next.js App (Web)        React Native (Mobile)    │
-│   Three.js + GSAP          Expo + Reanimated        │
-│   Framer Motion            Expo Router              │
-└───────────────┬─────────────────────┬───────────────┘
-                │                     │
-                ▼                     ▼
-┌─────────────────────────────────────────────────────┐
-│                  Next.js API Layer                  │
-│  /api/maps   /api/nodes   /api/ai/*   /api/explore  │
-│  /api/flashcards   /api/quiz-sessions /api/analytics│
-└──────┬──────────────┬──────────────┬────────────────┘
-       │              │              │
-       ▼              ▼              ▼
-┌──────────┐  ┌──────────────┐  ┌───────────────────┐
-│ Supabase │  │   Firebase   │  │  Google AI Studio │
-│          │  │              │  │      (Gemini)     │
-│ Postgres │  │ Realtime DB  │  │ Map generation    │
-│ Auth     │  │ Firestore    │  │ AI tutor chat     │
-│ Storage  │  │ Presence     │  │ Quiz generation   │
-│ pgvector │  │ FCM          │  │ Answer grading    │
-│          │  │              │  │ Node summarizer   │
-└──────────┘  └──────────────┘  └───────────────────┘
-```
+<div align="center">
+
+<img src="./docs/system-architecture.png" alt="MindMap AI — System Architecture" width="100%" />
+
+</div>
+
+The system is organized into four layers — a **client layer** (Next.js web + React Native mobile), a **Next.js API layer** exposing REST routes and server actions, a **services layer** spanning Supabase, Firebase, and Google AI Studio, with **Prisma** providing type-safe database access. Content enters as PDF, DOCX, or a YouTube link, and Gemini turns it into a knowledge graph.
 
 ### Data split — why Supabase *and* Firebase?
 
@@ -360,7 +341,7 @@ mindmap-ai/
     ├── components/                # maps · auth · settings…
     ├── store/                     # Zustand stores
     └── app/                       # Expo Router
-        ├── _layout.tsx            # root layout + auth guard + notifications
+        ├── _layout.tsx            # root layout + notifications
         ├── auth/callback.tsx      # Google OAuth redirect handler
         ├── (auth)/                # login · register · forgot-password
         ├── (tabs)/                # dashboard · maps · study · progress · settings
@@ -392,7 +373,7 @@ mindmap-ai/
 | `GET` | `/api/analytics` | Full progress stats |
 | `POST` | `/api/collaborators` | Invite collaborator by email |
 | `POST` | `/api/ai/chat` | Streaming Gemini tutor |
-| `POST` | `/api/ai/generate-map` | PDF/DOCX text → nodes + edges |
+| `POST` | `/api/ai/generate-map` | PDF/DOCX/YouTube → nodes + edges |
 | `POST` | `/api/ai/quiz` | Generate active-recall quiz |
 | `POST` | `/api/ai/grade` | AI-grade a typed quiz answer |
 | `POST` | `/api/ai/summarize` | Summarize a single node |
