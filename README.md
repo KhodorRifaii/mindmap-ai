@@ -9,7 +9,7 @@
 **AI-powered 3D knowledge mapping & collaborative study platform**
 
 [![Live](https://img.shields.io/badge/▲_Live-mindmap--ai.xyz-000000?style=for-the-badge)](https://mindmap-ai.xyz/)
-[![Android](https://img.shields.io/badge/Android-Dev_Build_(EAS)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://expo.dev/)
+[![Android](https://img.shields.io/badge/Android-Download_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Mazennaji/mindmap-ai/releases/latest)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](#license)
 
 <br />
@@ -25,7 +25,7 @@
 
 <br /><br />
 
-**[🌐 Live Demo](https://mindmap-ai.xyz/)** &nbsp;·&nbsp; [Features](#-features) &nbsp;·&nbsp; [Tech Stack](#-tech-stack) &nbsp;·&nbsp; [Architecture](#-architecture) &nbsp;·&nbsp; [Getting Started](#-getting-started) &nbsp;·&nbsp; [Structure](#-project-structure) &nbsp;·&nbsp; [API](#-api-routes) &nbsp;·&nbsp; [Deployment](#-deployment)
+**[🌐 Live Demo](https://mindmap-ai.xyz/)** &nbsp;·&nbsp; **[📱 Download APK](https://github.com/Mazennaji/mindmap-ai/releases/latest)** &nbsp;·&nbsp; [Features](#-features) &nbsp;·&nbsp; [Tech Stack](#-tech-stack) &nbsp;·&nbsp; [Architecture](#-architecture) &nbsp;·&nbsp; [Getting Started](#-getting-started) &nbsp;·&nbsp; [Structure](#-project-structure) &nbsp;·&nbsp; [API](#-api-routes) &nbsp;·&nbsp; [Deployment](#-deployment)
 
 </div>
 
@@ -38,9 +38,29 @@
 | | |
 |---|---|
 | **🌐 Web app** | **[mindmap-ai.xyz](https://mindmap-ai.xyz/)** — deployed on Vercel |
-| **📱 Mobile app** | Android development build via **EAS** (Expo SDK 54) |
+| **📱 Mobile app** | **[Download the Android APK →](https://github.com/Mazennaji/mindmap-ai/releases/latest)** — built with EAS (Expo SDK 54) |
 
 </div>
+
+---
+
+## 📥 Download the Android App
+
+<div align="center">
+
+[![Download APK](https://img.shields.io/badge/⬇_Download-Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Mazennaji/mindmap-ai/releases/latest)
+
+</div>
+
+Grab the latest Android build from the **[Releases page](https://github.com/Mazennaji/mindmap-ai/releases/latest)**.
+
+**To install:**
+
+1. Download the `.apk` from the latest release
+2. On your Android device, open it — you may be prompted to **allow installs from unknown sources** (Settings → Apps → Special access → Install unknown apps)
+3. Tap **Install**, then open **MindMap AI**
+
+> Requires **Android 6.0+**. The APK is an EAS-built package signed for direct install — no Play Store account needed.
 
 ---
 
@@ -53,7 +73,7 @@ Students upload PDFs or Word documents — or paste raw notes — and **Gemini**
 The repository is a **monorepo** with two apps:
 
 - **`mindmap-web`** — the Next.js 16 web app (deployed to Vercel at [mindmap-ai.xyz](https://mindmap-ai.xyz/))
-- **`mindmap-mobile`** — the React Native (Expo) mobile app (Android dev build via EAS)
+- **`mindmap-mobile`** — the React Native (Expo) mobile app (Android build via EAS)
 
 > Built as a senior graduation project — a full end-to-end product spanning 3D rendering, real-time collaboration, generative AI, and cross-platform delivery.
 
@@ -121,7 +141,7 @@ The repository is a **monorepo** with two apps:
 <td width="50%" valign="top">
 
 ### 📱 Mobile App — *React Native + Expo*
-- Supabase auth with session persistence
+- Supabase auth with session persistence + **Google OAuth**
 - Browse, search & open any map
 - **Concepts · Graph · People · Notes** tabs per map
 - Orbital + network graph views with node focus
@@ -336,12 +356,14 @@ mindmap-ai/
 └── mindmap-mobile/                # React Native (Expo) app → EAS
     ├── assets/                    # icons + splash
     ├── google-services.json       # Firebase Android config (FCM)
-    ├── lib/                       # api · supabase · firebase · comments…
+    ├── lib/                       # api · supabase · firebase · googleAuth · comments…
     ├── components/                # maps · auth · settings…
     ├── store/                     # Zustand stores
     └── app/                       # Expo Router
-        ├── _layout.tsx            # root stack + notifications
-        ├── (tabs)/                # home · maps · study · profile
+        ├── _layout.tsx            # root layout + auth guard + notifications
+        ├── auth/callback.tsx      # Google OAuth redirect handler
+        ├── (auth)/                # login · register · forgot-password
+        ├── (tabs)/                # dashboard · maps · study · progress · settings
         └── map/[id]/
             ├── index.tsx          # Concepts / Graph / People / Notes + Tutor FAB
             └── tutor.tsx          # full-screen AI Tutor chat
@@ -385,10 +407,12 @@ mindmap-ai/
 
 ## 📱 Mobile App
 
-The React Native app lives in **`/mindmap-mobile`** (a separate Expo project) using **Expo Router** for file-based navigation, and is distributed as an **Android development build via EAS**.
+The React Native app lives in **`/mindmap-mobile`** (a separate Expo project) using **Expo Router** for file-based navigation, and is distributed as an **Android build via EAS**.
+
+> 📥 **[Download the latest APK from Releases →](https://github.com/Mazennaji/mindmap-ai/releases/latest)**
 
 **Highlights**
-- Email/password + session persistence (Supabase)
+- Email/password + **Google OAuth** + session persistence (Supabase)
 - Browse & search all maps
 - Map detail: **Concepts · Graph · People · Notes**
 - Orbital + network graph views with node focus & bond highlighting
@@ -445,9 +469,11 @@ vercel --prod     # production deploy
 
 ```bash
 cd mindmap-mobile
-eas build --profile development --platform android   # dev client (current)
-eas build --profile production --platform all        # store builds
+eas build --profile development --platform android   # dev client
+eas build --profile production --platform android    # release APK → attach to a GitHub Release
 ```
+
+> After a production build finishes, download the `.apk` from the EAS dashboard and attach it to a **[GitHub Release](https://github.com/Mazennaji/mindmap-ai/releases)** so the download links above resolve.
 
 ### Other services
 
