@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -37,7 +37,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useAuthStore } from "@/store/authStore";
-import { getMaps } from "@/lib/api";
+import { getMaps, getAnalytics, type AnalyticsOverview } from "@/lib/api";
 import AuthBackdrop from "@/components/auth/AuthBackdrop";
 
 const BG = "#08080c";
@@ -54,6 +54,34 @@ type MapItem = {
   _count?: { nodes?: number };
   updated_at?: string;
 };
+
+function formatRelative(iso: string | null): string {
+  if (!iso) return "—";
+  const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "—";
+
+  const diffMs = Date.now() - then;
+  if (diffMs < 0) return "Just now";
+
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months}mo ago`;
+
+  const years = Math.floor(days / 365);
+  return `${years}y ago`;
+}
 
 function NodeGlyph({ count, color }: { count: number; color: string }) {
   const dots = Math.min(Math.max(count, 1), 9);
@@ -234,6 +262,7 @@ export default function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
 
   const [maps, setMaps] = useState<MapItem[]>([]);
+  const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -256,8 +285,22 @@ export default function DashboardScreen() {
     setError(null);
 
     try {
-      const d = await getMaps();
-      setMaps(d?.maps ?? []);
+      const [mapsRes, analyticsRes] = await Promise.allSettled([
+        getMaps(),
+        getAnalytics(),
+      ]);
+
+      if (mapsRes.status === "fulfilled") {
+        setMaps(mapsRes.value?.maps ?? []);
+      } else {
+        throw mapsRes.reason instanceof Error
+          ? mapsRes.reason
+          : new Error("Couldn't load your maps.");
+      }
+
+      setOverview(
+        analyticsRes.status === "fulfilled" ? analyticsRes.value.overview : null,
+      );
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Couldn't load your maps.",
@@ -276,6 +319,20 @@ export default function DashboardScreen() {
     (acc, m) => acc + (m._count?.nodes ?? 0),
     0,
   );
+
+  const lastStudied = useMemo(() => {
+    let latest: number | null = null;
+    for (const m of maps) {
+      if (!m.updated_at) continue;
+      const t = new Date(m.updated_at).getTime();
+      if (Number.isFinite(t) && (latest === null || t > latest)) latest = t;
+    }
+    return latest === null ? null : new Date(latest).toISOString();
+  }, [maps]);
+
+  const streakValue =
+    overview && overview.streak > 0 ? String(overview.streak) : "—";
+  const lastStudiedValue = formatRelative(lastStudied);
 
   const headerStyle = useAnimatedStyle(() => {
     const opacity = interpolate(
@@ -352,17 +409,17 @@ export default function DashboardScreen() {
             delay={170}
             accent={CYAN}
             icon={<BookOpen size={15} color={CYAN} strokeWidth={1.9} />}
-            value="—"
+            value={lastStudiedValue}
             label="Last studied"
-            soft
+            soft={lastStudiedValue === "—"}
           />
           <StatCard
             delay={260}
             accent={AMBER}
             icon={<Flame size={15} color={AMBER} strokeWidth={1.9} />}
-            value="—"
+            value={streakValue}
             label="Study streak"
-            soft
+            soft={streakValue === "—"}
           />
         </View>
 
