@@ -1,36 +1,32 @@
 import { useEffect } from "react";
-import { Slot, useRouter, useSegments, useRootNavigationState } from "expo-router";
+import { Slot, Redirect, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/store/authStore";
 import { registerForPushNotifications } from "@/lib/notifications";
 
-function useProtectedRoute() {
+function RootNavigator() {
   const { user, loading } = useAuthStore();
   const segments = useSegments();
-  const router = useRouter();
-  const navState = useRootNavigationState();
 
-  useEffect(() => {
-    if (loading) return;
-    if (!navState?.key) return;
+  const inAuthGroup = segments[0] === "(auth)";
+  const onCallback = segments[0] === "auth" && segments[1] === "callback";
 
-    const inAuthGroup = segments[0] === "(auth)";
-    const onCallback = segments[0] === "auth" && segments[1] === "callback";
+  // While auth state is resolving, or on the OAuth callback screen,
+  // render the current route and let it settle — no redirect.
+  if (loading || onCallback) {
+    return <Slot />;
+  }
 
-    if (onCallback) return;
+  if (!user && !inAuthGroup) {
+    return <Redirect href="/(auth)/login" />;
+  }
 
-    if (!user && !inAuthGroup) {
-      router.replace("/(auth)/login");
-    } else if (user && inAuthGroup) {
-      router.replace("/(tabs)/dashboard");
-    }
-  }, [user, loading, segments, navState?.key]);
-}
+  if (user && inAuthGroup) {
+    return <Redirect href="/(tabs)/dashboard" />;
+  }
 
-function RootNavigator() {
-  useProtectedRoute();
   return <Slot />;
 }
 
