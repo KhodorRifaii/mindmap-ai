@@ -11,20 +11,25 @@ function normalize(s: string): string {
 function fuzzyMatch(userAns: string, correct: string, acceptable: string[]): boolean | null {
   const u = normalize(userAns);
   if (!u) return false;
+
   const targets = [correct, ...acceptable].map(normalize).filter(Boolean);
+
   for (const t of targets) {
     if (u === t) return true;
-    if (t.length > 6 && (u.includes(t) || t.includes(u))) return true;
   }
+
   for (const t of targets) {
-    const tWords = new Set(t.split(" ").filter((w) => w.length > 2));
-    if (tWords.size === 0) continue;
-    const uWords = u.split(" ");
-    const hits = uWords.filter((w) => tWords.has(w)).length;
-    const ratio = hits / tWords.size;
-    if (ratio >= 0.8) return true;
-    if (ratio <= 0.2) return false;
+    const tWords = t.split(" ").filter((w) => w.length > 2);
+    if (tWords.length === 0) continue;
+
+    const uWordSet = new Set(u.split(" "));
+    const hits = tWords.filter((w) => uWordSet.has(w)).length;
+    const ratio = hits / tWords.length;
+
+    if (ratio >= 0.9) return true;
+    if (ratio === 0) return false;
   }
+
   return null;
 }
 
@@ -46,7 +51,13 @@ export async function POST(request: Request) {
     const response = await anthropic.messages.create({
       model: MODEL,
       max_tokens: 16,
-      system: "You grade quiz answers. Reply with ONLY the word CORRECT or INCORRECT. Accept answers that capture the same meaning even if worded differently. Be reasonably lenient on phrasing but strict on factual accuracy.",
+      system:
+        "You grade quiz answers. Reply with ONLY the word CORRECT or INCORRECT. " +
+        "Accept answers that fully capture the same meaning even if worded differently, " +
+        "and accept listed synonyms. " +
+        "Mark INCORRECT if the student's answer is an abbreviation, acronym, or initialism " +
+        "(e.g. \"LL\" or \"LLM\" for \"large language model\"), is incomplete, or omits the key term. " +
+        "The student must provide the full answer, not just initials or a fragment.",
       messages: [{
         role: "user",
         content: `Question: ${question}\nExpected answer: ${correctAnswer}\nStudent answer: ${userAnswer}\n\nIs the student's answer correct?`,

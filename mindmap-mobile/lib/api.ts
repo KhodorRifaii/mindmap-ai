@@ -98,8 +98,6 @@ export const getMaps = () => apiFetch<{ maps: any[] }>("/api/maps");
 
 export const getMap = (id: string) => apiFetch<{ map: any }>(`/api/maps/${id}`);
 
-// ── Quiz / flashcards ────────────────────────────────────────
-
 export type QuizCard = {
   id: string;
   type: "mcq" | "true_false" | "typed";
@@ -152,8 +150,6 @@ export type QuizHistoryRow = {
 export const getSessions = () =>
   apiFetch<{ sessions: QuizHistoryRow[] }>("/api/sessions");
 
-// ── Notifications ────────────────────────────────────────────
-
 export type AppNotification = {
   id: string;
   type: string;
@@ -175,8 +171,6 @@ export const markAllNotificationsRead = () =>
   apiFetch<{ success: boolean }>("/api/notifications", {
     method: "PATCH",
   });
-
-// ── Explore ──────────────────────────────────────────────────
 
 export type ExploreMap = {
   id: string;
@@ -231,9 +225,6 @@ export const rateMap = (mapId: string, value: number) =>
     body: JSON.stringify({ value }),
   });
 
-
-// ── Analytics ────────────────────────────────────────────────
-
 export type AnalyticsOverview = {
   totalCards: number;
   totalMaps: number;
@@ -280,8 +271,6 @@ export type AnalyticsResponse = {
 
 export const getAnalytics = () => apiFetch<AnalyticsResponse>("/api/analytics");
 
-// ── Threads / tutor chat ─────────────────────────────────────
-
 export type ChatMessageRow = {
   id: string;
   role: "user" | "assistant";
@@ -326,8 +315,6 @@ export const deleteThread = (threadId: string) =>
   apiFetch<{ success: boolean }>(`/api/threads/${threadId}`, {
     method: "DELETE",
   });
-
-// ── Node explanation ─────────────────────────────────────────
 
 export type NodeExplanation = {
   overview: string;
@@ -391,8 +378,6 @@ export async function explainNode(payload: {
 
   return data as NodeExplanation;
 }
-
-// ── Streaming tutor chat ─────────────────────────────────────
 
 const STREAM_CONNECT_TIMEOUT_MS = 30000;
 const STREAM_TOTAL_TIMEOUT_MS = 180000;
