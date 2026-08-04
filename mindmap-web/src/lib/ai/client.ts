@@ -13,9 +13,8 @@ function toText(content: string | Block[]): string {
   return content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
 }
 
-function buildPrompt(system: string | undefined, messages: Message[]): string {
-  const userText = messages.map((m) => toText(m.content)).join("\n\n");
-  return system ? `${system}\n\n---\n\n${userText}` : userText;
+function buildPrompt(messages: Message[]): string {
+  return messages.map((m) => toText(m.content)).join("\n\n");
 }
 
 export const anthropic = {
@@ -26,7 +25,7 @@ export const anthropic = {
       system?: string;
       messages: Message[];
     }): Promise<{ content: Block[] }> {
-      const prompt = buildPrompt(opts.system, opts.messages);
+      const prompt = buildPrompt(opts.messages);
 
       const result = await genAI.models.generateContent({
         model: opts.model,
@@ -34,6 +33,7 @@ export const anthropic = {
         config: {
           maxOutputTokens: opts.max_tokens,
           temperature: 0.7,
+          thinkingConfig: { thinkingBudget: 0 },
           ...(opts.system ? { systemInstruction: opts.system } : {}),
         },
       });
@@ -52,7 +52,7 @@ export const anthropic = {
       system?: string;
       messages: Message[];
     }): Promise<AsyncIterable<{ type: string; delta: { type: string; text: string } }>> {
-      const prompt = buildPrompt(opts.system, opts.messages);
+      const prompt = buildPrompt(opts.messages);
 
       const result = await genAI.models.generateContentStream({
         model: opts.model,
@@ -60,6 +60,7 @@ export const anthropic = {
         config: {
           maxOutputTokens: opts.max_tokens,
           temperature: 0.7,
+          thinkingConfig: { thinkingBudget: 0 },
           ...(opts.system ? { systemInstruction: opts.system } : {}),
         },
       });
