@@ -43,7 +43,7 @@ export default function PreviewLanding() {
 
       <main id="main">
         {/* Hero: copy left, the page-to-graph specimen right */}
-        <section className="mx-auto grid max-w-[1200px] gap-14 px-5 pb-24 pt-6 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-10 lg:pb-32 lg:pt-14">
+        <section className="mx-auto grid max-w-[1200px] gap-14 overflow-x-clip px-5 pb-24 pt-6 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-10 lg:pb-32 lg:pt-14">
           <div className="lg:col-span-5">
             <h1 className="font-rd-serif text-[clamp(3rem,8vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.03em] text-balance">
               Your reading, <span className="rd-swipe">mapped.</span>
@@ -160,7 +160,7 @@ export default function PreviewLanding() {
                       <span
                         key={n}
                         className="flex size-10 items-center justify-center rounded-full border-2 border-rd-paper text-sm font-bold"
-                        style={{ background: ["var(--rd-cobalt-tint)", "var(--rd-mark)", "var(--rd-sunk)"][i], color: "var(--rd-ink)" }}
+                        style={{ background: ["var(--rd-cobalt-tint)", "var(--rd-mark)", "var(--rd-sunk)"][i], color: i === 1 ? "var(--rd-on-mark)" : "var(--rd-ink)" }}
                       >
                         {n}
                       </span>

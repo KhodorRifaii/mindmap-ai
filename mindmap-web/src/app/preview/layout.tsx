@@ -9,7 +9,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+const THEME_SCRIPT = `try{var t=localStorage.getItem("rd-theme");if(t==="light"||t==="dark")document.currentScript.parentElement.dataset.theme=t}catch(e){}`;
+
 /** Redesign preview: static screens with mock data, no auth or API. */
 export default function PreviewLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`rd ${serif.variable} ${sans.variable} min-h-dvh antialiased`}>{children}</div>;
+  return (
+    // The inline script applies the saved theme before first paint, so a reload
+    // in dark mode never flashes light. It changes data-theme before hydration,
+    // hence suppressHydrationWarning on this one element.
+    <div className={`rd ${serif.variable} ${sans.variable} min-h-dvh antialiased`} suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      {children}
+    </div>
+  );
 }

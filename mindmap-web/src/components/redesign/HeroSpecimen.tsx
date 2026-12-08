@@ -104,15 +104,20 @@ export function HeroSpecimen() {
       if (links.length === 0) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // ~1.6s total: highlight, ink the links, concepts settle in.
-        // Starts once the headline's own highlight has swept (see .rd-swipe).
-        gsap
+        // CSS holds the start state until here (see .hs-root in globals.css), so
+        // the finished hero never flashes before the timeline. fromTo renders its
+        // start values at once; only then is the CSS gate released.
+        const tl = gsap
           .timeline({ delay: 0.45, defaults: { ease: "expo.out" } })
-          .from(".hs-mark", { backgroundSize: "0% 100%", duration: 0.5, stagger: 0.12, ease: "power2.inOut" })
-          .from(".hs-link", { strokeDashoffset: 1, duration: 0.7, stagger: 0.08 }, "-=0.15")
-          .from(".hs-link-dot", { scale: 0, transformOrigin: "50% 50%", duration: 0.3, stagger: 0.08 }, "<")
-          .from(".hs-node", { scale: 0.4, opacity: 0, transformOrigin: "50% 50%", duration: 0.55, stagger: 0.05, ease: "back.out(1.8)", clearProps: "opacity,scale,transform" }, "<0.25");
+          .fromTo(".hs-mark", { backgroundSize: "0% 100%" }, { backgroundSize: "100% 100%", duration: 0.5, stagger: 0.12, ease: "power2.inOut" })
+          .fromTo(".hs-link", { strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.7, stagger: 0.08 }, "-=0.15")
+          .fromTo(".hs-link-dot", { opacity: 0, scale: 0, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.3, stagger: 0.08 }, "<")
+          .fromTo(".hs-node", { opacity: 0, scale: 0.4, transformOrigin: "50% 50%" }, { opacity: 1, scale: 1, duration: 0.55, stagger: 0.05, ease: "back.out(1.8)" }, "<0.25");
+        root.current?.setAttribute("data-played", "");
+        return () => tl.kill();
       });
+      // Release the gate either way; under reduced motion the finished state shows as-is.
+      root.current?.setAttribute("data-played", "");
     },
     { scope: root, dependencies: [links.length] },
   );
@@ -123,7 +128,7 @@ export function HeroSpecimen() {
   const hover = (id: string) => ({ onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(null) });
 
   return (
-    <div ref={root} className="relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-12">
+    <div ref={root} className="hs-root relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-12">
       <div className="relative z-10">
       <span aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 rotate-[2.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
       <span aria-hidden="true" className="absolute inset-0 -translate-x-1 translate-y-1.5 -rotate-[1.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
@@ -133,7 +138,7 @@ export function HeroSpecimen() {
         style={{ boxShadow: "var(--rd-shadow-lift)" }}
       >
         <p className="text-sm text-rd-faint">BIO 201, Lecture 7.pdf, page 12</p>
-        <h2 className="mt-3 font-rd-serif text-[1.45rem] font-medium leading-snug text-rd-ink">Moving across the membrane</h2>
+        <p className="mt-3 font-rd-serif text-[1.45rem] font-medium leading-snug text-rd-ink">Moving across the membrane</p>
         <p className="mt-3 text-[1rem] leading-[1.7] text-rd-soft">
           Some molecules cannot cross the phospholipid bilayer on their own. In{" "}
           <span data-term="facilitated" {...hover("facilitated")} className={`rd-mark hs-mark transition-shadow ${hot === "facilitated" ? "shadow-[0_0_0_2px_var(--rd-cobalt)]" : ""}`}>facilitated diffusion</span> they pass through{" "}
@@ -175,6 +180,7 @@ export function HeroSpecimen() {
                 y={n.place === "above" ? n.y - 18 : n.place === "below" ? n.y + 28 : n.y + 5}
                 textAnchor={n.place === "end" ? (rtl ? "end" : "start") : "middle"}
                 fontSize="15"
+                className="hs-label"
                 fontWeight={"hub" in n ? 700 : 400}
                 fill="var(--rd-ink)"
                 stroke="var(--rd-sunk)"

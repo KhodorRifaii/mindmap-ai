@@ -55,6 +55,7 @@
   --color-rd-soft: var(--rd-soft);
   --color-rd-faint: var(--rd-faint);
   --color-rd-line: var(--rd-line);
+  --color-rd-field: var(--rd-field);
   --color-rd-cobalt: var(--rd-cobalt);
   --color-rd-cobalt-hover: var(--rd-cobalt-hover);
   --color-rd-on-cobalt: var(--rd-on-cobalt);
@@ -211,8 +212,9 @@
   --rd-sunk: #E9EDF3;
   --rd-ink: #12182B;
   --rd-soft: #4A5368;
-  --rd-faint: #6B7389;
+  --rd-faint: #5F677D;
   --rd-line: #D9DEE7;
+  --rd-field: #7E879C;
   --rd-cobalt: #2F4BE0;
   --rd-cobalt-hover: #2339B8;
   --rd-on-cobalt: #FFFFFF;
@@ -238,6 +240,7 @@
   --rd-soft: #A3ACC2;
   --rd-faint: #8790A8;
   --rd-line: #2A3247;
+  --rd-field: #646E87;
   --rd-cobalt: #8FA3FF;
   --rd-cobalt-hover: #B0BEFF;
   --rd-on-cobalt: #0F1421;
@@ -261,6 +264,7 @@
     --rd-soft: #A3ACC2;
     --rd-faint: #8790A8;
     --rd-line: #2A3247;
+    --rd-field: #646E87;
     --rd-cobalt: #8FA3FF;
     --rd-cobalt-hover: #B0BEFF;
     --rd-on-cobalt: #0F1421;
@@ -322,6 +326,11 @@
 .rd-pop { transform-box: fill-box; transform-origin: center; }
 .rd-skeleton { background: linear-gradient(90deg, var(--rd-sunk) 30%, var(--rd-line) 50%, var(--rd-sunk) 70%); background-size: 200% 100%; }
 @media (prefers-reduced-motion: no-preference) {
+  /* Hero start state, held until the GSAP timeline takes over (HeroSpecimen). */
+  .hs-root:not([data-played]) .hs-mark { background-size: 0% 100%; }
+  .hs-root:not([data-played]) .hs-link { stroke-dashoffset: 1; }
+  .hs-root:not([data-played]) .hs-link-dot,
+  .hs-root:not([data-played]) .hs-node { opacity: 0; }
   .rd-swipe { animation: rd-swipe 650ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both; }
   .rd-fill { animation: rd-fill 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   .rd-pop { animation: rd-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
@@ -331,6 +340,10 @@
   .rd-typing span:nth-child(3) { animation-delay: 0.3s; }
   .rd-lift { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
   .rd-lift:hover { transform: translateY(-2px); }
+}
+/* Hero graph labels: the figure is narrowest at 1024-1279, so the type steps up there. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .hs-label { font-size: 17px; }
 }
 .rd-canvas {
   background-color: var(--rd-sunk);

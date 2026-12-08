@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "./ThemeToggle";
 import { MasteryDot, MasteryTag, masteryColor } from "./Mastery";
-import { graphEdges, graphNodes, maps, nodeSummaries, presence, tutorThread, type GraphNode } from "./mock-data";
+import { graphEdges, graphNodes, maps, masteryLabel, nodeSummaries, presence, tutorThread, type GraphNode } from "./mock-data";
 
 type View = "3d" | "orbital";
 
@@ -59,7 +59,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
           <ul className="hidden -space-x-2 sm:flex" aria-label="People on this map">
             {presence.map((p) => (
               <li key={p.initials} title={`${p.name} is here`}>
-                <span className="flex size-9 items-center justify-center rounded-full border-2 border-rd-surface text-xs font-bold text-rd-ink" style={{ background: p.hue === "ok" ? "var(--rd-mark)" : "var(--rd-cobalt-tint)" }}>
+                <span className={`flex size-9 items-center justify-center rounded-full border-2 border-rd-surface text-xs font-bold ${p.hue === "ok" ? "text-rd-on-mark" : "text-rd-ink"}`} style={{ background: p.hue === "ok" ? "var(--rd-mark)" : "var(--rd-cobalt-tint)" }}>
                   <span aria-hidden="true">{p.initials}</span>
                   <span className="sr-only">{p.name}</span>
                 </span>
@@ -78,7 +78,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
           <Outline nodes={empty ? [] : graphNodes} selected={selected} onSelect={setSelected} />
         </aside>
 
-        <section aria-label="Map canvas" className="rd-canvas relative min-h-0 overflow-hidden">
+        <main id="main" aria-label="Map canvas" className="rd-canvas relative min-h-0 overflow-hidden">
           {state === "error" ? <ErrorCanvas /> : empty ? <EmptyCanvas /> : <Graph nodes={nodes} selected={selected} onSelect={setSelected} />}
           {empty ? null : (
             <>
@@ -89,7 +89,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
               <Toolbar />
             </>
           )}
-        </section>
+        </main>
 
         {/* Desktop: details and tutor side by side with the canvas */}
         <aside aria-label="Concept and tutor" className="hidden min-h-0 flex-col border-s border-rd-line bg-rd-surface lg:flex">
@@ -100,7 +100,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
         </aside>
 
         {/* Mobile: one bottom sheet with tabs */}
-        <div className="flex h-[46dvh] min-h-0 flex-col rounded-t-[18px] border-t border-rd-line bg-rd-surface lg:hidden" style={{ boxShadow: "0 -8px 24px -16px rgb(0 0 0 / 0.35)" }}>
+        <div role="region" aria-label="Concept, tutor and outline" className="flex h-[46dvh] min-h-0 flex-col rounded-t-[18px] border-t border-rd-line bg-rd-surface lg:hidden" style={{ boxShadow: "0 -8px 24px -16px rgb(0 0 0 / 0.35)" }}>
           <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 rounded-full bg-rd-line" />
           <Tabs defaultValue="concept" className="flex min-h-0 flex-1 flex-col">
             <TabsList className="mx-4 mt-2 grid h-11 grid-cols-3 rounded-full border-rd-line text-rd-soft [background:var(--rd-sunk)]">
@@ -165,7 +165,7 @@ function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: st
             role="button"
             tabIndex={0}
             aria-pressed={on}
-            aria-label={`${n.label}`}
+            aria-label={`${n.label}, ${masteryLabel[n.mastery]}`}
             onClick={() => onSelect(n.id)}
             onPointerEnter={() => setHover(n.id)}
             onPointerLeave={() => setHover(null)}
@@ -238,13 +238,14 @@ function Outline({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: 
         <input
           id={id}
           type="search"
+          dir="auto"
           name="concept-search"
           autoComplete="off"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="e.g. osmosis…"
           disabled={nodes.length === 0}
-          className="mt-2 h-11 w-full rounded-lg border border-rd-line bg-rd-paper px-3 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
+          className="mt-2 h-11 w-full rounded-lg border border-rd-field bg-rd-paper px-3 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
         />
       </div>
       {nodes.length === 0 ? (
@@ -263,6 +264,7 @@ function Outline({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: 
               >
                 <MasteryDot value={n.mastery} />
                 {n.label}
+                <span className="sr-only">, {masteryLabel[n.mastery]}</span>
               </button>
             </li>
           ))}
@@ -334,10 +336,10 @@ function Tutor({ empty }: { empty: boolean }) {
         ) : (
           thread.map((m, i) =>
             m.from === "you" ? (
-              <p key={i} className="ms-8 rounded-[14px] rounded-ee-[4px] bg-rd-cobalt-tint p-3 text-[0.95rem] leading-relaxed">{m.text}</p>
+              <p key={i} dir="auto" className="ms-8 rounded-[14px] rounded-ee-[4px] bg-rd-cobalt-tint p-3 text-[0.95rem] leading-relaxed">{m.text}</p>
             ) : (
               <div key={i} className="me-4 text-[0.95rem] leading-relaxed">
-                <p>{m.text}</p>
+                <p dir="auto">{m.text}</p>
                 <p className="mt-2 flex flex-wrap gap-1.5">
                   {m.cites?.map((c) => (
                     <span key={c} className="rounded-full border border-rd-line px-2.5 py-0.5 text-xs text-rd-soft">{c}</span>
@@ -363,12 +365,13 @@ function Tutor({ empty }: { empty: boolean }) {
           <input
             id={id}
             name="tutor-question"
+            dir="auto"
             autoComplete="off"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             disabled={empty}
             placeholder="Ask about this map…"
-            className="h-11 w-full rounded-full border border-rd-line bg-rd-paper px-4 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
+            className="h-11 w-full rounded-full border border-rd-field bg-rd-paper px-4 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
           />
         </div>
         <button type="submit" disabled={empty || thinking} aria-label="Send question" className="inline-flex size-11 items-center justify-center rounded-full bg-rd-cobalt text-rd-on-cobalt hover:bg-rd-cobalt-hover disabled:opacity-50">
