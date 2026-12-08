@@ -59,16 +59,16 @@ export function HeroSpecimen() {
       const stacked = centre.y > term.bottom + 48;
       let sx: number, sy: number, d: string;
       if (stacked) {
-        // Stacked (mobile): leave the page bottom in reading order, run down the
-        // figure's gutter, then turn into the node from the side. The first term
-        // takes the innermost lane so no two links cross.
-        const lane = TERMS.length - 1 - TERMS.indexOf(id);
+        // Stacked (phones): the page and the map form one card. Links leave the seam
+        // in reading order, run down the trailing gutter inside the map, then turn
+        // into their node. The first term takes the innermost lane, so no two cross.
+        const lane = TERMS.indexOf(id);
         const r = 12;
-        const edge = isRtl ? figBox.right - box.left : figBox.left - box.left;
-        const dir = isRtl ? -1 : 1;
-        sx = edge + dir * (8 + lane * 9);
+        const edge = (isRtl ? figBox.left : figBox.right) - box.left;
+        const inward = isRtl ? 1 : -1;
+        sx = edge + inward * (8 + (TERMS.length - 1 - lane) * 9);
         sy = page.bottom - box.top;
-        d = `M${sx},${sy} L${sx},${ny - r} Q${sx},${ny} ${sx + dir * r},${ny} L${nx},${ny}`;
+        d = `M${sx},${sy} L${sx},${ny - r} Q${sx},${ny} ${sx + inward * r},${ny} L${nx},${ny}`;
       } else {
         // Side by side: lines leave from the page edge so they never cross the text.
         sx = (isRtl ? page.left : page.right) - box.left;
@@ -128,14 +128,13 @@ export function HeroSpecimen() {
   const hover = (id: string) => ({ onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(null) });
 
   return (
-    <div ref={root} className="hs-root relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-12">
+    <div ref={root} className="hs-root relative grid items-center rounded-[14px] shadow-[var(--rd-shadow)] lg:rounded-none lg:shadow-none lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-12">
       <div className="relative z-10">
-      <span aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 rotate-[2.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
-      <span aria-hidden="true" className="absolute inset-0 -translate-x-1 translate-y-1.5 -rotate-[1.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
+      <span aria-hidden="true" className="absolute inset-0 hidden translate-x-3 translate-y-3 rotate-[2.5deg] lg:block rounded-[14px] border border-rd-line bg-rd-surface" />
+      <span aria-hidden="true" className="absolute inset-0 hidden -translate-x-1 translate-y-1.5 -rotate-[1.5deg] lg:block rounded-[14px] border border-rd-line bg-rd-surface" />
       <article
         aria-label="Sample lecture page with highlighted concepts"
-        className="relative rounded-[14px] bg-rd-surface p-6 sm:p-8"
-        style={{ boxShadow: "var(--rd-shadow-lift)" }}
+        className="relative rounded-t-[14px] border border-b-0 border-rd-line bg-rd-surface p-6 sm:p-8 lg:rounded-[14px] lg:border-0 lg:shadow-[var(--rd-shadow-lift)]"
       >
         <p className="text-sm text-rd-faint">BIO 201, Lecture 7.pdf, page 12</p>
         <p className="mt-3 font-rd-serif text-[1.45rem] font-medium leading-snug text-rd-ink">Moving across the membrane</p>
@@ -150,7 +149,7 @@ export function HeroSpecimen() {
       </article>
       </div>
 
-      <figure className="rd-canvas relative z-10 mx-auto w-full max-w-[460px] rounded-[16px] border border-rd-line p-3 sm:p-4">
+      <figure className="rd-canvas relative z-10 w-full rounded-b-[14px] border border-rd-line p-3 sm:p-4 lg:mx-auto lg:max-w-[460px] lg:rounded-[16px]">
         <svg viewBox="-12 0 344 262" direction="ltr" className="w-full overflow-visible" role="img" aria-labelledby="hs-cap">
           {EDGES.map(([a, b]) => (
             <line

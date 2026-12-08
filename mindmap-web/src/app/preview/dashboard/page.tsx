@@ -5,6 +5,7 @@ import { AppShell } from "@/components/redesign/AppShell";
 import { MiniGraph } from "@/components/redesign/MiniGraph";
 import { MasteryBar } from "@/components/redesign/Mastery";
 import { activity, dueForReview, maps, studentName, week } from "@/components/redesign/mock-data";
+import { ExampleTag } from "@/components/redesign/ExampleTag";
 
 export default async function PreviewDashboard({
   searchParams,
@@ -17,19 +18,31 @@ export default async function PreviewDashboard({
   const current = maps[0];
 
   return (
-    <AppShell active="/preview/dashboard">
+    <AppShell
+      active="/preview/dashboard"
+      mobileAction={
+        empty || loading ? undefined : (
+          <Button asChild variant="ink" className="h-12 w-full rounded-full text-base">
+            <Link href="/quiz/history">Start review · {dueForReview.length} concepts</Link>
+          </Button>
+        )
+      }
+    >
       <div className="mx-auto max-w-[1180px] px-5 py-8 sm:px-8 lg:py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-rd-serif text-[clamp(2rem,4vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.02em]">
-              {empty ? `Welcome, ${studentName}` : `Welcome back, ${studentName}`}
-            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="font-rd-serif text-[clamp(2rem,4vw,2.75rem)] font-medium leading-[1.1] tracking-[-0.02em]">
+                {empty ? `Welcome, ${studentName}` : `Welcome back, ${studentName}`}
+              </h1>
+              <ExampleTag />
+            </div>
             <p className="mt-2 text-rd-soft">
               {empty ? "Add a lecture, a chapter or a video to build your first map." : loading ? "Loading your maps…" : `${dueForReview.length} concepts are due for review today.`}
             </p>
           </div>
           {empty ? null : (
-            <Button asChild variant="ink" size="lg" className="hidden h-11 rounded-full px-5 sm:inline-flex">
+            <Button asChild variant="paper" size="lg" className="hidden h-11 rounded-full px-5 sm:inline-flex">
               <a href="#new-map"><Plus aria-hidden="true" />New map</a>
             </Button>
           )}
@@ -40,44 +53,36 @@ export default async function PreviewDashboard({
         ) : empty ? (
           <EmptyDashboard />
         ) : (
-          <div className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_auto_auto_auto_1fr] xl:gap-x-10">
-              {/* Continue where you left off */}
-              <section aria-labelledby="continue-h" className="min-w-0 xl:col-start-1 xl:row-start-1 rounded-[16px] bg-rd-surface p-5 sm:p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
-                <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_260px] sm:items-center">
+          <div className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-12">
+            <div className="min-w-0 space-y-12">
+              {/* The one thing to do next comes first */}
+              <section aria-labelledby="next-h" className="rounded-[16px] bg-rd-surface p-5 sm:p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-sm text-rd-faint">Continue where you left off</p>
-                    <h2 id="continue-h" className="mt-1 font-rd-serif text-[1.6rem] font-medium leading-tight">{current.title}</h2>
-                    <p className="mt-1 text-sm text-rd-soft">{current.source} · {current.concepts} concepts · edited {current.updated}</p>
-                    <div className="mt-4 max-w-sm"><MasteryBar value={current.mastery} label={`${current.title} mastery`} delay={100} /></div>
-                    <div className="mt-5 flex flex-wrap gap-3">
-                      <Button asChild variant="ink" className="rd-lift h-11 rounded-full px-5"><Link href="/preview/map">Open map</Link></Button>
-                      <Button asChild variant="paper" className="h-11 rounded-full px-5"><Link href="/quiz/history">Quiz me on it</Link></Button>
-                    </div>
+                    <h2 id="next-h" className="font-rd-serif text-[1.6rem] font-medium leading-tight text-balance">Next up: review {dueForReview.length} concepts</h2>
+                    <p className="mt-1 text-sm text-rd-soft">About 6 minutes, picked from your last quizzes and what you haven&apos;t seen lately.</p>
                   </div>
-                  <MiniGraph seed={current.id} mastery={current.mastery} className="rd-canvas hidden w-full rounded-[12px] border border-rd-line p-2 sm:block" />
+                  <Button asChild variant="ink" className="rd-lift hidden h-11 rounded-full px-5 sm:inline-flex">
+                    <Link href="/quiz/history">Start review</Link>
+                  </Button>
                 </div>
-              </section>
-
-              <section aria-labelledby="due-h" className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-                <h2 id="due-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Due for review</h2>
-                <ul className="-mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-5 pb-2 sm:mx-0 sm:block sm:space-y-3 sm:overflow-visible sm:px-0 sm:pb-0">
-                  {dueForReview.map((d) => (
-                    <li key={d.concept} className="flex w-[78%] shrink-0 snap-start flex-col justify-between gap-4 rounded-[14px] border border-rd-line bg-rd-surface p-4 sm:w-auto sm:flex-row sm:items-start sm:gap-3 sm:rounded-none sm:border-x-0 sm:border-t-0 sm:bg-transparent sm:p-0 sm:pb-3">
-                      <span className="min-w-0">
+                <ol className="mt-5 divide-y divide-rd-line border-t border-rd-line">
+                  {dueForReview.map((d, i) => (
+                    <li key={d.concept} className="flex items-center gap-3 py-3 sm:gap-4">
+                      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-rd-field text-sm font-bold tabular-nums text-rd-soft">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
                         <span className="rd-mark font-bold">{d.concept}</span>
-                        <span className="mt-1 block text-sm text-rd-soft">{d.map}</span>
-                        <span className="block text-sm text-rd-faint">{d.reason}</span>
+                        <span className="mt-0.5 block text-sm text-rd-soft">{d.map} · {d.reason}</span>
                       </span>
-                      <Button asChild variant="paper" size="sm" className="h-11 shrink-0 self-start rounded-full px-4 sm:h-9 sm:px-3">
+                      <Button asChild variant="paper" size="sm" className="hidden h-9 shrink-0 rounded-full px-3 sm:inline-flex">
                         <Link href="/quiz/history" aria-label={`Quiz me on ${d.concept}`}>Quiz me</Link>
                       </Button>
                     </li>
                   ))}
-                </ul>
+                </ol>
               </section>
 
-              {/* All maps */}
-              <section aria-labelledby="maps-h" className="min-w-0 xl:col-start-1 xl:row-span-4 xl:row-start-2">
+              <section aria-labelledby="maps-h" className="min-w-0">
                 <div className="flex items-baseline justify-between">
                   <h2 id="maps-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Your maps</h2>
                   <span className="text-sm text-rd-faint">{maps.length} maps</span>
@@ -101,39 +106,52 @@ export default async function PreviewDashboard({
                   ))}
                 </ul>
               </section>
+            </div>
 
+            {/* Secondary: quieter type, nothing here competes with "Next up" */}
+            <div className="min-w-0 space-y-8 xl:border-s xl:border-rd-line xl:ps-8">
+              <section aria-labelledby="continue-h">
+                <h2 id="continue-h" className="text-sm font-bold text-rd-soft">Continue where you left off</h2>
+                <p className="mt-2 font-bold leading-snug">{current.title}</p>
+                <p className="text-sm text-rd-faint">{current.source} · edited {current.updated}</p>
+                <div className="mt-3"><MasteryBar value={current.mastery} label={`${current.title} mastery`} delay={100} /></div>
+                <Button asChild variant="paper" className="mt-3 h-11 rounded-full px-4 xl:h-9">
+                  <Link href="/preview/map">Open map</Link>
+                </Button>
+              </section>
 
-              <AddSource />
-
-              <section aria-labelledby="week-h" className="xl:col-start-2 xl:row-start-4">
-                <h2 id="week-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">This week</h2>
-                <p className="mt-1 text-sm text-rd-soft">2 h 45 min studied on 5 of 7 days</p>
-                <ol className="mt-4 grid h-28 grid-cols-7 items-end gap-2" aria-label="Minutes studied per day">
+              <section aria-labelledby="week-h">
+                <h2 id="week-h" className="text-sm font-bold text-rd-soft">This week</h2>
+                <p className="mt-2 text-sm text-rd-ink">2 h 45 min on 5 of 7 days</p>
+                <ol className="mt-3 grid h-16 grid-cols-7 items-end gap-1.5" aria-label="Minutes studied per day">
                   {week.map((d) => (
-                    <li key={d.day} className="flex h-full flex-col items-center justify-end gap-1.5">
+                    <li key={d.day} className="flex h-full flex-col items-center justify-end gap-1">
                       <span className="sr-only">{d.day}: {d.minutes} minutes</span>
                       <span
                         aria-hidden="true"
-                        className="w-full rounded-t-[4px]"
-                        style={{ height: `${Math.max(4, (d.minutes / 50) * 100)}%`, background: d.minutes ? "var(--rd-cobalt)" : "var(--rd-line)" }}
+                        className="w-full rounded-t-[3px]"
+                        style={{ height: `${Math.max(6, (d.minutes / 50) * 100)}%`, background: d.minutes ? "var(--rd-cobalt)" : "var(--rd-line)", opacity: d.minutes ? 0.75 : 1 }}
                       />
-                      <span aria-hidden="true" className="text-xs text-rd-faint">{d.day}</span>
+                      <span aria-hidden="true" className="text-[0.7rem] text-rd-faint">{d.day.slice(0, 1)}</span>
                     </li>
                   ))}
                 </ol>
               </section>
 
-              <section aria-labelledby="act-h" className="xl:col-start-2 xl:row-start-5">
-                <h2 id="act-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Recent activity</h2>
-                <ul className="mt-3 space-y-3 text-[0.95rem]">
-                  {activity.map((a) => (
+              <section aria-labelledby="act-h">
+                <h2 id="act-h" className="text-sm font-bold text-rd-soft">Recent activity</h2>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {activity.slice(0, 2).map((a) => (
                     <li key={a.what} className="leading-snug">
                       <span className="font-bold">{a.who}</span> <span className="text-rd-soft">{a.what}</span>
-                      <span className="block text-sm text-rd-faint">{a.when}</span>
+                      <span className="block text-rd-faint">{a.when}</span>
                     </li>
                   ))}
                 </ul>
               </section>
+
+              <AddSource />
+            </div>
           </div>
         )}
       </div>
@@ -144,13 +162,13 @@ export default async function PreviewDashboard({
 function AddSource({ variant = "compact" }: { variant?: "compact" | "first-run" }) {
   const large = variant === "first-run";
   return (
-    <section id="new-map" aria-labelledby="add-h" className="scroll-mt-20 rounded-[16px] border-2 xl:col-start-2 xl:row-start-3 border-dashed border-rd-line p-5 focus-within:border-rd-cobalt">
-      <h2 id="add-h" className={large ? "font-rd-serif text-[1.6rem] font-medium" : "text-[1.05rem] font-bold"}>
+    <section id="new-map" aria-labelledby="add-h" className={`scroll-mt-20 rounded-[16px] border-2 border-dashed border-rd-line focus-within:border-rd-cobalt ${large ? "p-5" : "p-4"}`}>
+      <h2 id="add-h" className={large ? "font-rd-serif text-[1.6rem] font-medium" : "text-sm font-bold text-rd-soft"}>
         {large ? "Start with something you're reading" : "Start a new map"}
       </h2>
       <p className="mt-1 text-sm text-rd-soft">A PDF, a Word file, a YouTube lecture or your own notes.</p>
       <div className={`mt-4 grid gap-2 ${large ? "sm:grid-cols-3" : ""}`}>
-        <label className="relative flex h-11 items-center gap-2 rounded-full bg-rd-cobalt px-4 text-sm font-bold text-rd-on-cobalt hover:bg-rd-cobalt-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rd-cobalt">
+        <label className={`relative flex h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ${large ? "bg-rd-cobalt text-rd-on-cobalt hover:bg-rd-cobalt-hover" : "border border-rd-field bg-rd-surface text-rd-ink hover:bg-rd-sunk"} has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rd-cobalt`}>
           <FileUp className="size-[18px]" aria-hidden="true" />
           Upload a file
           <input type="file" accept=".pdf,.doc,.docx" className="sr-only" />

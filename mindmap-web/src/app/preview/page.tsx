@@ -6,6 +6,8 @@ import { ThemeToggle } from "@/components/redesign/ThemeToggle";
 import { HeroSpecimen } from "@/components/redesign/HeroSpecimen";
 import { MasteryBar, MasteryDot } from "@/components/redesign/Mastery";
 import { MiniGraph } from "@/components/redesign/MiniGraph";
+import { ExampleTag } from "@/components/redesign/ExampleTag";
+import { MobileMenu } from "@/components/redesign/MobileMenu";
 
 const steps = [
   {
@@ -14,7 +16,7 @@ const steps = [
   },
   {
     title: "Get a map of the ideas",
-    body: "Gemini pulls out the concepts and how they connect. Walk through them in 3D or the orbital view, and edit anything it got wrong.",
+    body: "MindMap AI pulls out the concepts and how they connect. Walk through them in 3D or the orbital view, and edit anything it got wrong.",
   },
   {
     title: "Study the gaps",
@@ -36,8 +38,9 @@ export default function PreviewLanding() {
         <nav aria-label="Main" className="flex items-center gap-1 sm:gap-2">
           <a href="#how" className="hidden rounded-md px-3 py-2 text-rd-soft hover:text-rd-ink md:inline-block">How it works</a>
           <a href="#features" className="hidden rounded-md px-3 py-2 text-rd-soft hover:text-rd-ink md:inline-block">Features</a>
-          <Link href="/login" className="rounded-md px-3 py-2 text-rd-soft hover:text-rd-ink">Log in</Link>
+          <Link href="/login" className="hidden rounded-md px-3 py-2 text-rd-soft hover:text-rd-ink md:inline-block">Log in</Link>
           <ThemeToggle />
+          <MobileMenu />
         </nav>
       </header>
 
@@ -124,6 +127,7 @@ export default function PreviewLanding() {
                 What a map lets you do
               </h2>
               <p className="mt-4 max-w-[30ch] leading-[1.65] text-rd-soft">Every feature works on the same map, so what you ask, quiz and share stays connected.</p>
+              <p className="mt-4 flex items-center gap-2 text-sm text-rd-faint"><ExampleTag />Names and scores below are samples.</p>
               </div>
             </div>
             <div className="divide-y divide-rd-line border-y border-rd-line lg:col-span-8">

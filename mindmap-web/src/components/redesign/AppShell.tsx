@@ -16,7 +16,7 @@ const nav = [
 
 const mobileNav = [nav[0], nav[1], nav[2], nav[5]];
 
-export function AppShell({ active, children }: { active: string; children: React.ReactNode }) {
+export function AppShell({ active, mobileAction, children }: { active: string; mobileAction?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
       <aside className="hidden border-e border-rd-line bg-rd-surface lg:block">
@@ -58,9 +58,12 @@ export function AppShell({ active, children }: { active: string; children: React
           <ThemeToggle />
         </header>
         <main id="main" className="flex-1">{children}</main>
+        {/* Phones: the screen's primary action sits right above the tab bar, within thumb reach. */}
+        <div className="sticky bottom-0 z-30 lg:hidden">
+        {mobileAction ? <section aria-label="Next step" className="border-t border-rd-line bg-rd-paper/95 px-4 py-3 backdrop-blur">{mobileAction}</section> : null}
         <nav
           aria-label="App"
-          className="sticky bottom-0 z-30 grid grid-cols-5 border-t border-rd-line bg-rd-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="grid grid-cols-5 border-t border-rd-line bg-rd-surface pb-[env(safe-area-inset-bottom)]"
         >
           {mobileNav.slice(0, 2).map((item) => <MobileItem key={item.href} {...item} active={active} />)}
           <Link href="/preview/dashboard#new-map" className="flex flex-col items-center justify-center gap-0.5 py-2 text-xs font-bold text-rd-ink">
@@ -69,6 +72,7 @@ export function AppShell({ active, children }: { active: string; children: React
           </Link>
           {mobileNav.slice(2).map((item) => <MobileItem key={item.href} {...item} active={active} />)}
         </nav>
+        </div>
       </div>
     </div>
   );

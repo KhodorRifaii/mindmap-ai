@@ -6,6 +6,7 @@ import { ArrowLeft, FileUp, ListChecks, Plus, Send, UserPlus, MonitorPlay } from
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ThemeToggle } from "./ThemeToggle";
+import { ExampleTag } from "./ExampleTag";
 import { MasteryDot, MasteryTag, masteryColor } from "./Mastery";
 import { graphEdges, graphNodes, maps, masteryLabel, nodeSummaries, presence, tutorThread, type GraphNode } from "./mock-data";
 
@@ -42,6 +43,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
           <h1 className="truncate font-rd-serif text-[1.15rem] font-medium leading-tight sm:text-[1.3rem]">{state === "error" ? MAP.title : empty ? "Untitled map" : MAP.title}</h1>
           <p className="truncate text-xs text-rd-faint sm:text-sm">{state === "error" ? "Lecture 7.pdf could not be read" : empty ? "No sources yet" : `${MAP.source} · ${MAP.concepts} concepts`}</p>
         </div>
+        {empty ? null : <ExampleTag className="hidden xl:inline-flex" />}
         <div role="group" aria-label="Map view" className="hidden rounded-full border border-rd-line p-1 md:flex">
           {(["3d", "orbital"] as const).map((v) => (
             <button
@@ -83,7 +85,7 @@ export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
           {empty ? null : (
             <>
               <p className="absolute start-3 top-3 rounded-md bg-rd-surface/90 px-2 py-1 text-xs text-rd-faint">
-                {view === "3d" ? "Static preview of the 3D scene" : "Orbital view"}
+                {view === "3d" ? "Static preview of the 3D scene" : "Orbital view"} · example data
               </p>
               <Legend />
               <Toolbar />
