@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { BookOpenCheck, FileText, MessageSquareQuote, Users, MonitorPlay } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/redesign/Logo";
 import { ThemeToggle } from "@/components/redesign/ThemeToggle";
-import { HeroSpecimen } from "@/components/redesign/HeroSpecimen";
+import { HeroErasure } from "@/components/redesign/HeroErasure";
 import { MasteryBar, MasteryDot } from "@/components/redesign/Mastery";
 import { MiniGraph } from "@/components/redesign/MiniGraph";
 import { ExampleTag } from "@/components/redesign/ExampleTag";
@@ -45,33 +44,11 @@ export default function PreviewLanding() {
       </header>
 
       <main id="main">
-        {/* Hero: copy left, the page-to-graph specimen right */}
-        <section className="mx-auto grid max-w-[1200px] gap-14 overflow-x-clip px-5 pb-24 pt-6 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-10 lg:pb-32 lg:pt-14">
-          <div className="lg:col-span-5">
-            <h1 className="font-rd-serif text-[clamp(3rem,8vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.03em] text-balance">
-              Your reading, <span className="rd-swipe">mapped.</span>
-            </h1>
-            <p className="mt-6 max-w-[34rem] text-[1.125rem] leading-[1.65] text-rd-soft">
-              Upload a lecture PDF, a Word file or a YouTube talk. MindMap AI finds the concepts, links them into a map
-              you can explore, and quizzes you on the parts you haven&apos;t learned yet.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Button asChild variant="ink" size="lg" className="rd-lift h-12 w-full rounded-full px-7 text-base shadow-[var(--rd-cta-shadow)] sm:w-auto">
-                <Link href="/register">Map your first PDF</Link>
-              </Button>
-              <a href="#how" className="text-rd-ink underline decoration-rd-line decoration-2 underline-offset-[6px] hover:decoration-rd-cobalt">
-                See how it works
-              </a>
-            </div>
-            <p className="mt-6 text-sm text-rd-faint">On the web and on Android.</p>
-          </div>
-          <div className="lg:col-span-7">
-            <HeroSpecimen />
-          </div>
-        </section>
+        {/* Hero: a demo lecture page that turns into its own concept map ("Erasure") */}
+        <HeroErasure />
 
         {/* How it works: a real sequence, so it is numbered */}
-        <section id="how" aria-labelledby="how-h" className="border-y border-rd-line bg-rd-surface">
+        <section id="how" aria-labelledby="how-h" className="scroll-mt-20 border-y border-rd-line bg-rd-surface">
           <div className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-24">
             <h2 id="how-h" className="max-w-[20ch] font-rd-serif text-[clamp(2rem,4.5vw,3rem)] font-medium leading-[1.1] tracking-[-0.02em]">
               From a file to a study plan in three steps

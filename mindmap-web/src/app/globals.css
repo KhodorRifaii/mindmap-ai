@@ -326,11 +326,6 @@
 .rd-pop { transform-box: fill-box; transform-origin: center; }
 .rd-skeleton { background: linear-gradient(90deg, var(--rd-sunk) 30%, var(--rd-line) 50%, var(--rd-sunk) 70%); background-size: 200% 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  /* Hero start state, held until the GSAP timeline takes over (HeroSpecimen). */
-  .hs-root:not([data-played]) .hs-mark { background-size: 0% 100%; }
-  .hs-root:not([data-played]) .hs-link { stroke-dashoffset: 1; }
-  .hs-root:not([data-played]) .hs-link-dot,
-  .hs-root:not([data-played]) .hs-node { opacity: 0; }
   .rd-swipe { animation: rd-swipe 650ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both; }
   .rd-fill { animation: rd-fill 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   .rd-pop { animation: rd-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
@@ -341,9 +336,52 @@
   .rd-lift { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
   .rd-lift:hover { transform: translateY(-2px); }
 }
-/* Hero graph labels: the figure is narrowest at 1024-1279, so the type steps up there. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .hs-label { font-size: 17px; }
+/* Landing hero, "Erasure" (HeroErasure.tsx). This is the finished frame: it is also what
+   no-JS and reduced-motion visitors see. Bars use the ink token, so the light edition is black
+   marker on white paper and the dark edition is white correction tape on a dark sheet. */
+.er-story { --er-from: left; }
+[dir="rtl"] .er-story { --er-from: right; }
+.er-text { font-size: 16.5px; line-height: 1.6; }
+@media (max-width: 359px) { .er-text { font-size: 15.5px; } }
+@media (min-width: 1024px) { .er-text { font-size: 21px; line-height: 1.7; } }
+.er-w { position: relative; }
+.er-bar {
+  position: absolute; inset: -0.06em -0.04em; z-index: 1;
+  background: var(--rd-ink); border-radius: 2px;
+  transform-origin: var(--er-from) center;
+}
+.er-kp { position: relative; white-space: nowrap; padding-inline-start: var(--er-pad, 0); }
+.er-mark {
+  position: absolute; inset-block: -0.06em; inset-inline: -0.1em -0.04em; z-index: 3;
+  background: var(--rd-mark); border-radius: 2px;
+  transform-origin: var(--er-from) center;
+}
+.er-kt { position: relative; z-index: 4; color: var(--rd-on-mark); }
+.er-disc { position: absolute; top: 50%; inset-inline-start: -0.04em; translate: 0 -50%; z-index: 5; }
+.er-lines { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.er-case { fill: none; stroke: var(--rd-surface); stroke-width: 7; stroke-linecap: round; }
+.er-core { fill: none; stroke: var(--rd-cobalt); stroke-width: 2; stroke-linecap: round; }
+.er-core.is-on { stroke-width: 2.5; }
+.er-case.is-dim { stroke-width: 5; }
+.er-core.is-dim { stroke-width: 1; stroke-dasharray: 4 3; }
+/* Selecting a phrase shows its whole sentence again: nothing was removed, only set aside. */
+.er-text[data-lift="0"] .er-w[data-s="0"] > .er-bar,
+.er-text[data-lift="1"] .er-w[data-s="1"] > .er-bar,
+.er-text[data-lift="2"] .er-w[data-s="2"] > .er-bar,
+.er-text[data-lift="3"] .er-w[data-s="3"] > .er-bar,
+.er-text[data-lift="4"] .er-w[data-s="4"] > .er-bar { transform: scaleX(0); }
+.er-hit { position: absolute; z-index: 6; border-radius: 6px; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .er-hit:hover:not([aria-pressed="true"]) { outline: 1px solid var(--rd-cobalt); outline-offset: 2px; } }
+.er-hit:focus-visible { outline: 2px solid var(--rd-cobalt); outline-offset: 2px; }
+.er-hit[aria-pressed="true"] { outline: 2px solid var(--rd-cobalt); outline-offset: 2px; }
+.er-hit[aria-pressed="true"]:focus-visible { outline-width: 3px; }
+.er-step { display: none; }
+.er-step[aria-current] { display: list-item; list-style: none; font-weight: 700; color: var(--rd-ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (min-width: 1024px) {
+  .er-steps { list-style: decimal; padding-inline-start: 1.25rem; }
+  .er-steps .er-step, .er-steps .er-step[aria-current] { display: list-item; list-style: inherit; }
+  .er-step + .er-step { margin-block-start: 0.4rem; }
+  .er-step-n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .rd-canvas {
   background-color: var(--rd-sunk);

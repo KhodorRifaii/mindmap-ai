@@ -17,10 +17,10 @@ export function MasteryTag({ value }: { value: Mastery }) {
   );
 }
 
-export function MasteryDot({ value }: { value: Mastery }) {
+export function MasteryDot({ value, size = 10 }: { value: Mastery; size?: number }) {
   const c = masteryColor[value];
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="shrink-0">
+    <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" className="shrink-0">
       {value === "new" ? (
         <circle cx="5" cy="5" r="4" fill="none" stroke={c} strokeWidth="1.5" />
       ) : value === "learning" ? (
