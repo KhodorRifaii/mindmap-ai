@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/redesign/Logo";
 import { ThemeToggle } from "@/components/redesign/ThemeToggle";
 import { HeroSpecimen } from "@/components/redesign/HeroSpecimen";
-import { MasteryDot } from "@/components/redesign/Mastery";
+import { MasteryBar, MasteryDot } from "@/components/redesign/Mastery";
+import { MiniGraph } from "@/components/redesign/MiniGraph";
 
 const steps = [
   {
@@ -42,17 +43,17 @@ export default function PreviewLanding() {
 
       <main id="main">
         {/* Hero: copy left, the page-to-graph specimen right */}
-        <section className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-20 pt-8 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:pb-28 lg:pt-16">
-          <div className="lg:col-span-5 lg:pt-6">
-            <h1 className="font-rd-serif text-[clamp(2.6rem,7vw,4.6rem)] font-medium leading-[1.02] tracking-[-0.025em] text-balance">
-              Your reading, mapped.
+        <section className="mx-auto grid max-w-[1200px] gap-14 px-5 pb-24 pt-6 sm:px-8 lg:grid-cols-12 lg:items-center lg:gap-10 lg:pb-32 lg:pt-14">
+          <div className="lg:col-span-5">
+            <h1 className="font-rd-serif text-[clamp(3rem,8vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.03em] text-balance">
+              Your reading, <span className="rd-swipe">mapped.</span>
             </h1>
             <p className="mt-6 max-w-[34rem] text-[1.125rem] leading-[1.65] text-rd-soft">
               Upload a lecture PDF, a Word file or a YouTube talk. MindMap AI finds the concepts, links them into a map
               you can explore, and quizzes you on the parts you haven&apos;t learned yet.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Button asChild variant="ink" size="lg" className="h-12 rounded-full px-7 text-base">
+              <Button asChild variant="ink" size="lg" className="rd-lift h-12 w-full rounded-full px-7 text-base shadow-[var(--rd-cta-shadow)] sm:w-auto">
                 <Link href="/register">Map your first PDF</Link>
               </Button>
               <a href="#how" className="text-rd-ink underline decoration-rd-line decoration-2 underline-offset-[6px] hover:decoration-rd-cobalt">
@@ -82,6 +83,25 @@ export default function PreviewLanding() {
                   <div className="md:mt-6">
                     <h3 className="text-[1.15rem] font-bold leading-snug">{s.title}</h3>
                     <p className="mt-2 max-w-[34ch] leading-[1.65] text-rd-soft">{s.body}</p>
+                    <div aria-hidden="true" className="mt-6 flex h-32 max-w-[300px] items-center rounded-[14px] border border-rd-line bg-rd-paper p-4">
+                      {i === 0 ? (
+                        <div className="relative h-full w-full">
+                          {["Lecture 7.pdf", "Chapter 14.docx", "Week 9 notes"].map((f, k) => (
+                            <span key={f} className="absolute flex items-center gap-2 rounded-lg border border-rd-line bg-rd-surface px-3 py-2 text-sm" style={{ top: k * 28, insetInlineStart: k * 18, boxShadow: "var(--rd-shadow)" }}>
+                              <FileText className="size-4 text-rd-cobalt" />{f}
+                            </span>
+                          ))}
+                        </div>
+                      ) : i === 1 ? (
+                        <MiniGraph seed="lecture-7" mastery={35} className="h-full w-full" />
+                      ) : (
+                        <div className="w-full space-y-3 text-sm text-rd-soft">
+                          <p className="flex items-center justify-between"><span className="flex items-center gap-2"><MasteryDot value="mastered" />Diffusion</span>Mastered</p>
+                          <p className="flex items-center justify-between"><span className="flex items-center gap-2"><MasteryDot value="review" />Osmosis</span>Review</p>
+                          <MasteryBar value={72} label="Map mastery" />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </li>
               ))}
@@ -175,7 +195,7 @@ export default function PreviewLanding() {
             </div>
             <Link
               href="/register"
-              className="inline-flex h-12 items-center rounded-full bg-rd-mark px-7 font-bold text-rd-on-mark transition-transform hover:-translate-y-0.5 focus-visible:outline-rd-mark"
+              className="rd-lift inline-flex h-12 w-full items-center justify-center rounded-full bg-rd-mark px-7 font-bold text-rd-on-mark active:translate-y-px focus-visible:outline-rd-mark sm:w-auto"
             >
               Map your first PDF
             </Link>

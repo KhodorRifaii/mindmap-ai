@@ -6,16 +6,18 @@ import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(useGSAP);
 
+// Node order top-to-bottom follows the order the terms appear on the page,
+// so the inked links never cross each other on their way in.
 const NODES = [
-  { id: "facilitated", label: "Facilitated diffusion", x: 92, y: 66 },
-  { id: "gradient", label: "Concentration gradient", x: 232, y: 44 },
-  { id: "passive", label: "Passive transport", x: 160, y: 136, hub: true },
-  { id: "channel", label: "Channel proteins", x: 70, y: 206 },
-  { id: "atp", label: "ATP", x: 252, y: 206 },
+  { id: "facilitated", label: "Facilitated diffusion", x: 96, y: 46, place: "above" },
+  { id: "channel", label: "Channel proteins", x: 244, y: 86, place: "above" },
+  { id: "passive", label: "Passive transport", x: 156, y: 144, hub: true, place: "end" },
+  { id: "gradient", label: "Concentration gradient", x: 100, y: 202, place: "above" },
+  { id: "atp", label: "ATP", x: 244, y: 226, place: "below" },
 ] as const;
 
 const EDGES: [string, string][] = [
-  ["passive", "facilitated"], ["passive", "gradient"], ["facilitated", "channel"], ["passive", "atp"], ["gradient", "atp"],
+  ["passive", "facilitated"], ["passive", "channel"], ["passive", "gradient"], ["passive", "atp"], ["facilitated", "channel"],
 ];
 
 const TERMS = ["facilitated", "channel", "gradient", "atp"] as const;
@@ -30,26 +32,49 @@ type Link = { id: string; d: string; x: number; y: number };
 export function HeroSpecimen() {
   const root = useRef<HTMLDivElement>(null);
   const [links, setLinks] = useState<Link[]>([]);
-  const played = useRef(false);
+  const [hot, setHot] = useState<string | null>(null);
+  // In RTL the page sits on the right, so the graph is mirrored to keep links short and uncrossed.
+  const [rtl, setRtl] = useState(false);
 
   const measure = useCallback(() => {
     const box = root.current?.getBoundingClientRect();
     const page = root.current?.querySelector("article")?.getBoundingClientRect();
     if (!box || !page || !root.current) return;
+    const isRtl = getComputedStyle(root.current).direction === "rtl";
+    setRtl(isRtl);
+    // Node centres come from the SVG's own coordinates, so a node that is
+    // mid-animation (scaled by GSAP) still yields its resting position.
+    const fig = root.current.querySelector("figure");
+    const ctm = fig?.querySelector("svg")?.getScreenCTM();
+    if (!fig || !ctm) return;
+    const figBox = fig.getBoundingClientRect();
     const next: Link[] = [];
     for (const id of TERMS) {
       const term = root.current.querySelector(`[data-term="${id}"]`)?.getBoundingClientRect();
-      const node = root.current.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
-      if (!term || !node) continue;
-      const nx = node.left + node.width / 2 - box.left;
-      const ny = node.top + node.height / 2 - box.top;
-      const stacked = node.top > term.bottom + 40;
-      // Lines leave from the page edge so they never cross the text.
-      const sx = stacked ? term.left + term.width / 2 - box.left : page.right - box.left;
-      const sy = stacked ? term.bottom - box.top : term.top + term.height / 2 - box.top;
-      const d = stacked
-        ? `M${sx},${sy} C${sx},${(sy + ny) / 2} ${nx},${(sy + ny) / 2} ${nx},${ny}`
-        : `M${sx},${sy} C${(sx + nx) / 2},${sy} ${(sx + nx) / 2},${ny} ${nx},${ny}`;
+      const circle = root.current.querySelector<SVGCircleElement>(`[data-node="${id}"]`);
+      if (!term || !circle) continue;
+      const centre = new DOMPoint(circle.cx.baseVal.value, circle.cy.baseVal.value).matrixTransform(ctm);
+      const nx = centre.x - box.left;
+      const ny = centre.y - box.top;
+      const stacked = centre.y > term.bottom + 48;
+      let sx: number, sy: number, d: string;
+      if (stacked) {
+        // Stacked (mobile): leave the page bottom in reading order, run down the
+        // figure's gutter, then turn into the node from the side. The first term
+        // takes the innermost lane so no two links cross.
+        const lane = TERMS.length - 1 - TERMS.indexOf(id);
+        const r = 12;
+        const edge = isRtl ? figBox.right - box.left : figBox.left - box.left;
+        const dir = isRtl ? -1 : 1;
+        sx = edge + dir * (8 + lane * 9);
+        sy = page.bottom - box.top;
+        d = `M${sx},${sy} L${sx},${ny - r} Q${sx},${ny} ${sx + dir * r},${ny} L${nx},${ny}`;
+      } else {
+        // Side by side: lines leave from the page edge so they never cross the text.
+        sx = (isRtl ? page.left : page.right) - box.left;
+        sy = term.top + term.height / 2 - box.top;
+        d = `M${sx},${sy} C${(sx + nx) / 2},${sy} ${(sx + nx) / 2},${ny} ${nx},${ny}`;
+      }
       next.push({ id, d, x: sx, y: sy });
     }
     setLinks(next);
@@ -59,49 +84,69 @@ export function HeroSpecimen() {
     measure();
     const ro = new ResizeObserver(() => measure());
     if (root.current) ro.observe(root.current);
+    // A language switch can flip dir without any resize.
+    const mo = new MutationObserver(() => measure());
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["dir"] });
     document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
   }, [measure]);
+
+  // Mirroring moves the nodes, so measure again once they have re-rendered.
+  useEffect(() => {
+    measure();
+  }, [rtl, measure]);
 
   useGSAP(
     () => {
-      if (played.current || links.length === 0) return;
-      played.current = true;
+      if (links.length === 0) return;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
+        // ~1.6s total: highlight, ink the links, concepts settle in.
+        // Starts once the headline's own highlight has swept (see .rd-swipe).
         gsap
-          .timeline({ defaults: { ease: "expo.out" } })
-          .from(".hs-mark", { backgroundSize: "0% 100%", duration: 0.7, stagger: 0.18, ease: "power2.inOut" })
-          .from(".hs-link", { strokeDashoffset: 1, duration: 0.9, stagger: 0.12 }, "-=0.2")
-          .from(".hs-node", { scale: 0.4, opacity: 0, transformOrigin: "50% 50%", duration: 0.6, stagger: 0.06 }, "-=0.7");
+          .timeline({ delay: 0.45, defaults: { ease: "expo.out" } })
+          .from(".hs-mark", { backgroundSize: "0% 100%", duration: 0.5, stagger: 0.12, ease: "power2.inOut" })
+          .from(".hs-link", { strokeDashoffset: 1, duration: 0.7, stagger: 0.08 }, "-=0.15")
+          .from(".hs-link-dot", { scale: 0, transformOrigin: "50% 50%", duration: 0.3, stagger: 0.08 }, "<")
+          .from(".hs-node", { scale: 0.4, opacity: 0, transformOrigin: "50% 50%", duration: 0.55, stagger: 0.05, ease: "back.out(1.8)", clearProps: "opacity,scale,transform" }, "<0.25");
       });
     },
     { scope: root, dependencies: [links.length] },
   );
 
-  const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+  const nodes = NODES.map((n) => ({ ...n, x: rtl ? 320 - n.x : n.x }));
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  // Pointing at a term or a node lights up the same concept on both sides.
+  const hover = (id: string) => ({ onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(null) });
 
   return (
-    <div ref={root} className="relative grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
+    <div ref={root} className="relative grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-12">
+      <div className="relative z-10">
+      <span aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 rotate-[2.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
+      <span aria-hidden="true" className="absolute inset-0 -translate-x-1 translate-y-1.5 -rotate-[1.5deg] rounded-[14px] border border-rd-line bg-rd-surface" />
       <article
         aria-label="Sample lecture page with highlighted concepts"
-        className="relative z-10 rounded-[14px] bg-rd-surface p-6 sm:p-8"
-        style={{ boxShadow: "var(--rd-shadow)" }}
+        className="relative rounded-[14px] bg-rd-surface p-6 sm:p-8"
+        style={{ boxShadow: "var(--rd-shadow-lift)" }}
       >
         <p className="text-sm text-rd-faint">BIO 201, Lecture 7.pdf, page 12</p>
         <h2 className="mt-3 font-rd-serif text-[1.45rem] font-medium leading-snug text-rd-ink">Moving across the membrane</h2>
         <p className="mt-3 text-[1rem] leading-[1.7] text-rd-soft">
           Some molecules cannot cross the phospholipid bilayer on their own. In{" "}
-          <span data-term="facilitated" className="rd-mark hs-mark">facilitated diffusion</span> they pass through{" "}
-          <span data-term="channel" className="rd-mark hs-mark">channel proteins</span>, still moving down their{" "}
-          <span data-term="gradient" className="rd-mark hs-mark">concentration gradient</span>, so the cell spends no{" "}
-          <span data-term="atp" className="rd-mark hs-mark">ATP</span>. Pumping against the gradient is a different
+          <span data-term="facilitated" {...hover("facilitated")} className={`rd-mark hs-mark transition-shadow ${hot === "facilitated" ? "shadow-[0_0_0_2px_var(--rd-cobalt)]" : ""}`}>facilitated diffusion</span> they pass through{" "}
+          <span data-term="channel" {...hover("channel")} className={`rd-mark hs-mark transition-shadow ${hot === "channel" ? "shadow-[0_0_0_2px_var(--rd-cobalt)]" : ""}`}>channel proteins</span>, still moving down their{" "}
+          <span data-term="gradient" {...hover("gradient")} className={`rd-mark hs-mark transition-shadow ${hot === "gradient" ? "shadow-[0_0_0_2px_var(--rd-cobalt)]" : ""}`}>concentration gradient</span>, so the cell spends no{" "}
+          <span data-term="atp" {...hover("atp")} className={`rd-mark hs-mark transition-shadow ${hot === "atp" ? "shadow-[0_0_0_2px_var(--rd-cobalt)]" : ""}`}>ATP</span>. Pumping against the gradient is a different
           story: that is active transport.
         </p>
       </article>
+      </div>
 
-      <figure className="relative z-10 mx-auto w-full max-w-[420px]">
-        <svg viewBox="-10 0 340 250" className="w-full overflow-visible" role="img" aria-labelledby="hs-cap">
+      <figure className="rd-canvas relative z-10 mx-auto w-full max-w-[460px] rounded-[16px] border border-rd-line p-3 sm:p-4">
+        <svg viewBox="-12 0 344 262" direction="ltr" className="w-full overflow-visible" role="img" aria-labelledby="hs-cap">
           {EDGES.map(([a, b]) => (
             <line
               key={a + b}
@@ -113,27 +158,34 @@ export function HeroSpecimen() {
               strokeWidth="1.5"
             />
           ))}
-          {NODES.map((n) => (
-            <g key={n.id} className="hs-node">
+          {nodes.map((n) => (
+            <g key={n.id} className="hs-node" {...hover(n.id)}>
+            <g opacity={hot && hot !== n.id && hot !== "passive" && n.id !== "passive" ? 0.45 : 1} style={{ transition: "opacity 200ms ease" }}>
               <circle
                 data-node={n.id}
                 cx={n.x}
                 cy={n.y}
                 r={"hub" in n ? 13 : 9}
-                fill={"hub" in n ? "var(--rd-ink)" : "var(--rd-surface)"}
+                fill={"hub" in n ? "var(--rd-ink)" : hot === n.id ? "var(--rd-mark)" : "var(--rd-surface)"}
                 stroke="var(--rd-ink)"
                 strokeWidth="2"
               />
               <text
-                x={n.x}
-                y={n.y + ("hub" in n ? 30 : 25)}
-                textAnchor="middle"
-                fontSize="14"
+                x={n.place === "end" ? n.x + (rtl ? -22 : 22) : n.x}
+                y={n.place === "above" ? n.y - 18 : n.place === "below" ? n.y + 28 : n.y + 5}
+                textAnchor={n.place === "end" ? (rtl ? "end" : "start") : "middle"}
+                fontSize="15"
+                fontWeight={"hub" in n ? 700 : 400}
                 fill="var(--rd-ink)"
+                stroke="var(--rd-sunk)"
+                strokeWidth="5"
+                strokeLinejoin="round"
+                paintOrder="stroke"
                 style={{ fontFamily: "var(--font-rd-sans)" }}
               >
                 {n.label}
               </text>
+            </g>
             </g>
           ))}
         </svg>
@@ -142,18 +194,20 @@ export function HeroSpecimen() {
         </figcaption>
       </figure>
 
-      <svg className="pointer-events-none absolute inset-0 z-20 hidden h-full w-full overflow-visible sm:block" aria-hidden="true">
+      <svg className="pointer-events-none absolute inset-0 z-20 h-full w-full overflow-visible" aria-hidden="true">
         {links.map((l) => (
           <path
             key={l.id}
             className="hs-link"
             d={l.d}
+            opacity={hot && hot !== l.id ? 0.25 : 1}
+            style={{ transition: "opacity 200ms ease" }}
             pathLength={1}
             strokeDasharray="1"
             strokeDashoffset="0"
             fill="none"
             stroke="var(--rd-cobalt)"
-            strokeWidth="1.5"
+            strokeWidth={hot === l.id ? 2.5 : 1.5}
             strokeLinecap="round"
           />
         ))}
