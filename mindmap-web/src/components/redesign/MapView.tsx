@@ -26,7 +26,8 @@ function orbitalLayout(nodes: GraphNode[]): GraphNode[] {
   ];
 }
 
-export function MapView({ empty }: { empty: boolean }) {
+export function MapView({ state }: { state: "ready" | "empty" | "error" }) {
+  const empty = state !== "ready";
   const [view, setView] = useState<View>("3d");
   const [selected, setSelected] = useState<string>("facilitated");
   const nodes = useMemo(() => (empty ? [] : view === "orbital" ? orbitalLayout(graphNodes) : graphNodes), [empty, view]);
@@ -38,8 +39,8 @@ export function MapView({ empty }: { empty: boolean }) {
           <ArrowLeft className="size-5 rtl:rotate-180" aria-hidden="true" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-rd-serif text-[1.15rem] font-medium leading-tight sm:text-[1.3rem]">{empty ? "Untitled map" : MAP.title}</h1>
-          <p className="truncate text-xs text-rd-faint sm:text-sm">{empty ? "No sources yet" : `${MAP.source} · ${MAP.concepts} concepts`}</p>
+          <h1 className="truncate font-rd-serif text-[1.15rem] font-medium leading-tight sm:text-[1.3rem]">{state === "error" ? MAP.title : empty ? "Untitled map" : MAP.title}</h1>
+          <p className="truncate text-xs text-rd-faint sm:text-sm">{state === "error" ? "Lecture 7.pdf could not be read" : empty ? "No sources yet" : `${MAP.source} · ${MAP.concepts} concepts`}</p>
         </div>
         <div role="group" aria-label="Map view" className="hidden rounded-full border border-rd-line p-1 md:flex">
           {(["3d", "orbital"] as const).map((v) => (
@@ -77,8 +78,8 @@ export function MapView({ empty }: { empty: boolean }) {
           <Outline nodes={empty ? [] : graphNodes} selected={selected} onSelect={setSelected} />
         </aside>
 
-        <section aria-label="Map canvas" className="relative min-h-0 overflow-hidden" style={{ backgroundImage: "radial-gradient(var(--rd-line) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
-          {empty ? <EmptyCanvas /> : <Graph nodes={nodes} selected={selected} onSelect={setSelected} />}
+        <section aria-label="Map canvas" className="rd-canvas relative min-h-0 overflow-hidden">
+          {state === "error" ? <ErrorCanvas /> : empty ? <EmptyCanvas /> : <Graph nodes={nodes} selected={selected} onSelect={setSelected} />}
           {empty ? null : (
             <>
               <p className="absolute start-3 top-3 rounded-md bg-rd-surface/90 px-2 py-1 text-xs text-rd-faint">
@@ -132,10 +133,16 @@ export function MapView({ empty }: { empty: boolean }) {
 function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: string; onSelect: (id: string) => void }) {
   const pos = new Map(nodes.map((n) => [n.id, n]));
   const pan = useRef<HTMLDivElement>(null);
+  const [hover, setHover] = useState<string | null>(null);
+  const focus = hover ?? selected;
+  const near = new Set([focus, ...graphEdges.filter(([a, b]) => a === focus || b === focus).map(([a, b]) => (a === focus ? b : a))]);
   // On small screens the map is wider than the canvas: start centred, pan to explore.
+  const selX = pos.get(selected)?.x ?? 400;
   useEffect(() => {
     const el = pan.current;
-    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    if (el && el.scrollWidth > el.clientWidth) el.scrollLeft = ((selX + 20) / 840) * el.scrollWidth - el.clientWidth / 2;
+    // Only on first paint: afterwards the student pans freely.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <div ref={pan} className="absolute inset-0 overflow-auto overscroll-contain pb-16">
@@ -143,8 +150,11 @@ function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: st
       {graphEdges.map(([a, b]) => {
         const A = pos.get(a)!;
         const B = pos.get(b)!;
-        const hot = a === selected || b === selected;
-        return <line key={a + b} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={hot ? "var(--rd-cobalt)" : "var(--rd-line)"} strokeWidth={hot ? 2.5 : 1.5} />;
+        const hot = a === focus || b === focus;
+        return (
+          <line key={a + b} x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={hot ? "var(--rd-cobalt)" : "var(--rd-line)"} strokeWidth={hot ? 2.5 : 1.5}
+            style={{ transition: "stroke 200ms ease, stroke-width 200ms ease" }} />
+        );
       })}
       {nodes.map((n) => {
         const r = n.r ?? 16;
@@ -157,17 +167,23 @@ function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: st
             aria-pressed={on}
             aria-label={`${n.label}`}
             onClick={() => onSelect(n.id)}
+            onPointerEnter={() => setHover(n.id)}
+            onPointerLeave={() => setHover(null)}
+            onFocus={() => setHover(n.id)}
+            onBlur={() => setHover(null)}
+            opacity={near.has(n.id) ? 1 : hover ? 0.35 : 0.7}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 onSelect(n.id);
               }
             }}
-            className="cursor-pointer outline-none [&:focus-visible>circle.ring]:stroke-rd-cobalt"
+            className="cursor-pointer outline-none [&:focus-visible>circle.ring]:stroke-rd-cobalt [&:hover>circle.body]:fill-rd-cobalt-tint"
+            style={{ transition: "opacity 200ms ease" }}
           >
-            {on ? <circle cx={n.x} cy={n.y} r={r + 12} fill="var(--rd-mark)" opacity="0.9" /> : null}
+            {on ? <circle key={`halo-${n.id}`} className="rd-pop" cx={n.x} cy={n.y} r={r + 12} fill="var(--rd-mark)" opacity="0.9" /> : null}
             <circle className="ring" cx={n.x} cy={n.y} r={r + 5} fill="none" stroke="transparent" strokeWidth="3" />
-            <circle cx={n.x} cy={n.y} r={r} fill="var(--rd-surface)" stroke={masteryColor[n.mastery]} strokeWidth="3" />
+            <circle className="body" cx={n.x} cy={n.y} r={r} fill="var(--rd-surface)" stroke={masteryColor[n.mastery]} strokeWidth="3" style={{ transition: "fill 150ms ease" }} />
             {n.mastery === "mastered" ? <circle cx={n.x} cy={n.y} r={r * 0.45} fill={masteryColor[n.mastery]} /> : null}
             <text x={n.x} y={n.y + r + 20} textAnchor="middle" fontSize="16" fontWeight={on ? 700 : 400} fill="var(--rd-ink)" style={{ fontFamily: "var(--font-rd-sans)", paintOrder: "stroke", stroke: "var(--rd-paper)", strokeWidth: 4 }}>
               {n.label}
@@ -283,16 +299,40 @@ function ConceptDetails({ id, onSelect }: { id: string | null; onSelect: (id: st
   );
 }
 
+type Msg = { from: "you" | "tutor"; text: string; cites?: string[] };
+
 function Tutor({ empty }: { empty: boolean }) {
   const id = useId();
+  const [thread, setThread] = useState<Msg[]>(tutorThread);
+  const [draft, setDraft] = useState("");
+  const [thinking, setThinking] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+
+  function ask(e: React.FormEvent) {
+    e.preventDefault();
+    const q = draft.trim();
+    if (!q || thinking) return;
+    setThread((t) => [...t, { from: "you", text: q }]);
+    setDraft("");
+    setThinking(true);
+    // Preview only: a canned answer stands in for the real tutor call.
+    window.setTimeout(() => {
+      setThread((t) => [...t, { from: "tutor", text: "In the preview the tutor can't read your file yet. In the app it answers from this map and cites the concepts it used.", cites: ["Cell membrane"] }]);
+      setThinking(false);
+    }, 1200);
+  }
+  // Keep the newest message (or the typing indicator) in view as the thread grows.
+  useEffect(() => {
+    if (thread.length > tutorThread.length || thinking) end.current?.scrollIntoView({ block: "end" });
+  }, [thread.length, thinking]);
   return (
     <section aria-label="AI tutor" className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 lg:p-5">
+      <div aria-live="polite" aria-relevant="additions text" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 lg:p-5">
         <h2 className="text-sm font-bold">Tutor</h2>
         {empty ? (
           <p className="text-sm leading-relaxed text-rd-soft">Add a source first. The tutor answers from the concepts in this map.</p>
         ) : (
-          tutorThread.map((m, i) =>
+          thread.map((m, i) =>
             m.from === "you" ? (
               <p key={i} className="ms-8 rounded-[14px] rounded-ee-[4px] bg-rd-cobalt-tint p-3 text-[0.95rem] leading-relaxed">{m.text}</p>
             ) : (
@@ -307,24 +347,52 @@ function Tutor({ empty }: { empty: boolean }) {
             ),
           )
         )}
+        <div className="text-sm text-rd-faint">
+          {thinking ? (
+            <span className="inline-flex items-center gap-2">
+              <span className="rd-typing inline-flex gap-1" aria-hidden="true"><span className="size-1.5 rounded-full bg-current" /><span className="size-1.5 rounded-full bg-current" /><span className="size-1.5 rounded-full bg-current" /></span>
+              Tutor is reading your map…
+            </span>
+          ) : null}
+        </div>
+        <div ref={end} />
       </div>
-      <form className="flex items-end gap-2 border-t border-rd-line p-3" onSubmit={(e) => e.preventDefault()}>
+      <form className="flex items-end gap-2 border-t border-rd-line p-3" onSubmit={ask}>
         <div className="flex-1">
           <label htmlFor={id} className="sr-only">Ask the tutor about this map</label>
           <input
             id={id}
             name="tutor-question"
             autoComplete="off"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
             disabled={empty}
             placeholder="Ask about this map…"
             className="h-11 w-full rounded-full border border-rd-line bg-rd-paper px-4 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
           />
         </div>
-        <button type="submit" disabled={empty} aria-label="Send question" className="inline-flex size-11 items-center justify-center rounded-full bg-rd-cobalt text-rd-on-cobalt hover:bg-rd-cobalt-hover disabled:opacity-50">
+        <button type="submit" disabled={empty || thinking} aria-label="Send question" className="inline-flex size-11 items-center justify-center rounded-full bg-rd-cobalt text-rd-on-cobalt hover:bg-rd-cobalt-hover disabled:opacity-50">
           <Send className="size-[18px] rtl:-scale-x-100" aria-hidden="true" />
         </button>
       </form>
     </section>
+  );
+}
+
+function ErrorCanvas() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center p-6">
+      <div role="alert" className="max-w-sm rounded-[16px] border border-rd-err/40 bg-rd-surface p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
+        <h2 className="font-rd-serif text-[1.5rem] font-medium leading-tight">We couldn&apos;t read Lecture 7.pdf</h2>
+        <p className="mt-2 leading-relaxed text-rd-soft">
+          The file looks like scanned images, so there is no text to pull concepts from. Upload a PDF with selectable text, or paste the notes instead.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button variant="ink" className="h-11 rounded-full px-5"><FileUp aria-hidden="true" />Upload another file</Button>
+          <Button variant="paper" className="h-11 rounded-full px-5">Paste notes</Button>
+        </div>
+      </div>
+    </div>
   );
 }
 

@@ -35,7 +35,7 @@ export function MasteryDot({ value }: { value: Mastery }) {
   );
 }
 
-export function MasteryBar({ value, label }: { value: number; label: string }) {
+export function MasteryBar({ value, label, delay = 0 }: { value: number; label: string; delay?: number }) {
   const tone = value >= 70 ? "var(--rd-ok)" : value >= 40 ? "var(--rd-cobalt)" : "var(--rd-warn)";
   return (
     <div className="flex items-center gap-2">
@@ -47,7 +47,9 @@ export function MasteryBar({ value, label }: { value: number; label: string }) {
         aria-valuenow={value}
         className="h-1.5 w-full min-w-16 overflow-hidden rounded-full bg-rd-sunk"
       >
-        <div className="h-full rounded-full" style={{ width: `${value}%`, background: tone }} />
+        <div className="h-full rounded-full" style={{ width: `${value}%` }}>
+          <div className="rd-fill h-full rounded-full" style={{ background: tone, animationDelay: `${delay}ms` }} />
+        </div>
       </div>
       <span className="w-10 text-end text-sm tabular-nums text-rd-soft">{value}%</span>
     </div>

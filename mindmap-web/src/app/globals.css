@@ -223,6 +223,8 @@
   --rd-warn: #B4540A;
   --rd-err: #C2362B;
   --rd-shadow: 0 1px 2px rgb(18 24 43 / 0.06), 0 8px 24px -12px rgb(18 24 43 / 0.18);
+  --rd-shadow-lift: 0 1px 1px rgb(18 24 43 / 0.04), 0 12px 32px -12px rgb(18 24 43 / 0.28), 0 30px 60px -30px rgb(47 75 224 / 0.25);
+  --rd-cta-shadow: 0 8px 20px -8px rgb(47 75 224 / 0.55);
   color-scheme: light;
   background: var(--rd-paper);
   color: var(--rd-ink);
@@ -246,6 +248,8 @@
   --rd-warn: #F0A35E;
   --rd-err: #FF8A7E;
   --rd-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+  --rd-shadow-lift: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -16px rgb(0 0 0 / 0.7), 0 30px 60px -30px rgb(143 163 255 / 0.18);
+  --rd-cta-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -267,6 +271,8 @@
     --rd-warn: #F0A35E;
     --rd-err: #FF8A7E;
     --rd-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+    --rd-shadow-lift: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -16px rgb(0 0 0 / 0.7), 0 30px 60px -30px rgb(143 163 255 / 0.18);
+    --rd-cta-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7);
     color-scheme: dark;
   }
 }
@@ -287,4 +293,47 @@
   padding-inline: 0.15em;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+/* Redesign preview motion: only when the user has not asked for less. */
+@keyframes rd-swipe { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes rd-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rd-pop { from { transform: scale(0.55); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rd-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes rd-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+.rd-fill { transform-origin: left center; }
+/* Headline highlight: a marker stroke behind one word. Its own box covers the
+   whole glyph height, because the word turns dark ink on the yellow in both themes. */
+.rd-swipe {
+  display: inline-block;
+  line-height: 1.04;
+  margin-block-start: 0.08em;
+  background-image: linear-gradient(var(--rd-mark), var(--rd-mark));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-position: left center;
+  color: var(--rd-on-mark);
+  padding-inline: 0.08em;
+  margin-inline: -0.04em;
+  border-radius: 0.06em 0.14em 0.08em 0.18em;
+}
+[dir="rtl"] .rd-swipe { background-position: right center; }
+[dir="rtl"] .rd-fill { transform-origin: right center; }
+.rd-pop { transform-box: fill-box; transform-origin: center; }
+.rd-skeleton { background: linear-gradient(90deg, var(--rd-sunk) 30%, var(--rd-line) 50%, var(--rd-sunk) 70%); background-size: 200% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .rd-swipe { animation: rd-swipe 650ms cubic-bezier(0.65, 0, 0.35, 1) 150ms both; }
+  .rd-fill { animation: rd-fill 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .rd-pop { animation: rd-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .rd-skeleton { animation: rd-shimmer 1.4s linear infinite; }
+  .rd-typing span { animation: rd-dot 1.2s infinite; }
+  .rd-typing span:nth-child(2) { animation-delay: 0.15s; }
+  .rd-typing span:nth-child(3) { animation-delay: 0.3s; }
+  .rd-lift { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .rd-lift:hover { transform: translateY(-2px); }
+}
+.rd-canvas {
+  background-color: var(--rd-sunk);
+  background-image: radial-gradient(var(--rd-line) 1px, transparent 1px);
+  background-size: 20px 20px;
 }

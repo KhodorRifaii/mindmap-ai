@@ -6,5 +6,5 @@ export default async function PreviewMap({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { state } = await searchParams;
-  return <MapView empty={state === "empty"} />;
+  return <MapView state={state === "empty" ? "empty" : state === "error" ? "error" : "ready"} />;
 }
