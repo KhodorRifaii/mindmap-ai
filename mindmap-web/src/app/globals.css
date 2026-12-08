@@ -46,6 +46,26 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Redesign preview ("Highlight, then connect"): values live in .rd below */
+  --color-rd-paper: var(--rd-paper);
+  --color-rd-surface: var(--rd-surface);
+  --color-rd-sunk: var(--rd-sunk);
+  --color-rd-ink: var(--rd-ink);
+  --color-rd-soft: var(--rd-soft);
+  --color-rd-faint: var(--rd-faint);
+  --color-rd-line: var(--rd-line);
+  --color-rd-cobalt: var(--rd-cobalt);
+  --color-rd-cobalt-hover: var(--rd-cobalt-hover);
+  --color-rd-on-cobalt: var(--rd-on-cobalt);
+  --color-rd-cobalt-tint: var(--rd-cobalt-tint);
+  --color-rd-mark: var(--rd-mark);
+  --color-rd-on-mark: var(--rd-on-mark);
+  --color-rd-ok: var(--rd-ok);
+  --color-rd-warn: var(--rd-warn);
+  --color-rd-err: var(--rd-err);
+  --font-rd-serif: var(--font-rd-serif);
+  --font-rd-sans: var(--font-rd-sans);
 }
 
 :root {
@@ -182,4 +202,89 @@
 @keyframes pfSheen {
   0%   { transform: translateX(-140%) skewX(-18deg); }
   100% { transform: translateX(260%)  skewX(-18deg); }
+}
+
+/* ── Redesign preview tokens (scoped to .rd so the live app is untouched) ── */
+.rd {
+  --rd-paper: #F3F5F8;
+  --rd-surface: #FFFFFF;
+  --rd-sunk: #E9EDF3;
+  --rd-ink: #12182B;
+  --rd-soft: #4A5368;
+  --rd-faint: #6B7389;
+  --rd-line: #D9DEE7;
+  --rd-cobalt: #2F4BE0;
+  --rd-cobalt-hover: #2339B8;
+  --rd-on-cobalt: #FFFFFF;
+  --rd-cobalt-tint: #E6EAFD;
+  --rd-mark: #FFE45C;
+  --rd-on-mark: #12182B;
+  --rd-ok: #1E7F55;
+  --rd-warn: #B4540A;
+  --rd-err: #C2362B;
+  --rd-shadow: 0 1px 2px rgb(18 24 43 / 0.06), 0 8px 24px -12px rgb(18 24 43 / 0.18);
+  color-scheme: light;
+  background: var(--rd-paper);
+  color: var(--rd-ink);
+  font-family: var(--font-rd-sans), system-ui, sans-serif;
+}
+.rd[data-theme="dark"] {
+  --rd-paper: #0F1421;
+  --rd-surface: #171D2D;
+  --rd-sunk: #121827;
+  --rd-ink: #E8ECF5;
+  --rd-soft: #A3ACC2;
+  --rd-faint: #8790A8;
+  --rd-line: #2A3247;
+  --rd-cobalt: #8FA3FF;
+  --rd-cobalt-hover: #B0BEFF;
+  --rd-on-cobalt: #0F1421;
+  --rd-cobalt-tint: #222B4A;
+  --rd-mark: #F5D547;
+  --rd-on-mark: #12182B;
+  --rd-ok: #4FC48D;
+  --rd-warn: #F0A35E;
+  --rd-err: #FF8A7E;
+  --rd-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  .rd:not([data-theme="light"]) {
+    --rd-paper: #0F1421;
+    --rd-surface: #171D2D;
+    --rd-sunk: #121827;
+    --rd-ink: #E8ECF5;
+    --rd-soft: #A3ACC2;
+    --rd-faint: #8790A8;
+    --rd-line: #2A3247;
+    --rd-cobalt: #8FA3FF;
+    --rd-cobalt-hover: #B0BEFF;
+    --rd-on-cobalt: #0F1421;
+    --rd-cobalt-tint: #222B4A;
+    --rd-mark: #F5D547;
+    --rd-on-mark: #12182B;
+    --rd-ok: #4FC48D;
+    --rd-warn: #F0A35E;
+    --rd-err: #FF8A7E;
+    --rd-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+}
+.rd ::selection { background: var(--rd-mark); color: var(--rd-on-mark); }
+.rd :focus-visible { outline: 2px solid var(--rd-cobalt); outline-offset: 2px; }
+.rd { caret-color: var(--rd-cobalt); }
+/* The preview uses the native cursor (the global custom cursor hides it). */
+@media (pointer: fine) {
+  .rd, .rd * { cursor: auto !important; }
+  .rd a, .rd button, .rd [role="tab"], .rd label { cursor: pointer !important; }
+}
+.rd-mark {
+  background-image: linear-gradient(transparent 12%, var(--rd-mark) 12%, var(--rd-mark) 88%, transparent 88%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--rd-on-mark);
+  border-radius: 2px;
+  padding-inline: 0.15em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
