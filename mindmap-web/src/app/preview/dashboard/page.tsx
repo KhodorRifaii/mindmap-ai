@@ -37,10 +37,9 @@ export default async function PreviewDashboard({
         {empty ? (
           <EmptyDashboard />
         ) : (
-          <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="min-w-0 space-y-10">
+          <div className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[auto_auto_auto_auto_1fr] xl:gap-x-10">
               {/* Continue where you left off */}
-              <section aria-labelledby="continue-h" className="rounded-[16px] bg-rd-surface p-5 sm:p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
+              <section aria-labelledby="continue-h" className="min-w-0 xl:col-start-1 xl:row-start-1 rounded-[16px] bg-rd-surface p-5 sm:p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
                 <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-center">
                   <div className="min-w-0">
                     <p className="text-sm text-rd-faint">Continue where you left off</p>
@@ -56,36 +55,8 @@ export default async function PreviewDashboard({
                 </div>
               </section>
 
-              {/* All maps */}
-              <section aria-labelledby="maps-h">
-                <div className="flex items-baseline justify-between">
-                  <h2 id="maps-h" className="font-rd-serif text-[1.5rem] font-medium">Your maps</h2>
-                  <span className="text-sm text-rd-faint">{maps.length} maps</span>
-                </div>
-                <ul className="mt-4 divide-y divide-rd-line border-y border-rd-line">
-                  {maps.map((m) => (
-                    <li key={m.id}>
-                      <Link
-                        href="/preview/map"
-                        className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-4 transition-colors hover:bg-rd-surface md:grid-cols-[88px_minmax(0,1fr)_160px_96px]"
-                      >
-                        <MiniGraph seed={m.id} mastery={m.mastery} className="row-span-2 w-full rounded-md bg-rd-surface md:row-span-1" />
-                        <span className="min-w-0">
-                          <span className="block truncate font-bold">{m.title}</span>
-                          <span className="block truncate text-sm text-rd-soft">{m.source} · {m.concepts} concepts</span>
-                        </span>
-                        <span className="min-w-0"><MasteryBar value={m.mastery} label={`${m.title} mastery`} /></span>
-                        <span className="hidden text-end text-sm text-rd-faint md:block">{m.updated}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <div className="space-y-10">
-              <section aria-labelledby="due-h">
-                <h2 id="due-h" className="font-rd-serif text-[1.5rem] font-medium">Due for review</h2>
+              <section aria-labelledby="due-h" className="xl:col-start-2 xl:row-start-1">
+                <h2 id="due-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Due for review</h2>
                 <ul className="mt-3 space-y-3">
                   {dueForReview.map((d) => (
                     <li key={d.concept} className="flex items-start justify-between gap-3 border-b border-rd-line pb-3">
@@ -102,10 +73,37 @@ export default async function PreviewDashboard({
                 </ul>
               </section>
 
+              {/* All maps */}
+              <section aria-labelledby="maps-h" className="min-w-0 xl:col-start-1 xl:row-span-4 xl:row-start-2">
+                <div className="flex items-baseline justify-between">
+                  <h2 id="maps-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Your maps</h2>
+                  <span className="text-sm text-rd-faint">{maps.length} maps</span>
+                </div>
+                <ul className="mt-4 divide-y divide-rd-line border-y border-rd-line">
+                  {maps.map((m) => (
+                    <li key={m.id}>
+                      <Link
+                        href="/preview/map"
+                        className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-4 gap-y-2 rounded-lg px-2 py-4 transition-colors hover:bg-rd-surface md:grid-cols-[88px_minmax(0,1fr)_150px_92px]"
+                      >
+                        <MiniGraph seed={m.id} mastery={m.mastery} className="row-span-2 w-full rounded-md bg-rd-surface md:row-span-1" />
+                        <span className="min-w-0">
+                          <span className="block font-bold leading-snug">{m.title}</span>
+                          <span className="block truncate text-sm text-rd-soft">{m.source} · {m.concepts} concepts</span>
+                        </span>
+                        <span className="min-w-0"><MasteryBar value={m.mastery} label={`${m.title} mastery`} /></span>
+                        <span className="hidden text-end text-sm text-rd-faint md:block">{m.updated}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+
               <AddSource />
 
-              <section aria-labelledby="week-h">
-                <h2 id="week-h" className="font-rd-serif text-[1.5rem] font-medium">This week</h2>
+              <section aria-labelledby="week-h" className="xl:col-start-2 xl:row-start-3">
+                <h2 id="week-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">This week</h2>
                 <p className="mt-1 text-sm text-rd-soft">2 h 45 min studied on 5 of 7 days</p>
                 <ol className="mt-4 grid h-28 grid-cols-7 items-end gap-2" aria-label="Minutes studied per day">
                   {week.map((d) => (
@@ -122,8 +120,8 @@ export default async function PreviewDashboard({
                 </ol>
               </section>
 
-              <section aria-labelledby="act-h">
-                <h2 id="act-h" className="font-rd-serif text-[1.5rem] font-medium">Recent activity</h2>
+              <section aria-labelledby="act-h" className="xl:col-start-2 xl:row-start-4">
+                <h2 id="act-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Recent activity</h2>
                 <ul className="mt-3 space-y-3 text-[0.95rem]">
                   {activity.map((a) => (
                     <li key={a.what} className="leading-snug">
@@ -133,7 +131,6 @@ export default async function PreviewDashboard({
                   ))}
                 </ul>
               </section>
-            </div>
           </div>
         )}
       </div>
@@ -144,13 +141,13 @@ export default async function PreviewDashboard({
 function AddSource({ variant = "compact" }: { variant?: "compact" | "first-run" }) {
   const large = variant === "first-run";
   return (
-    <section id="new-map" aria-labelledby="add-h" className="scroll-mt-20 rounded-[16px] border-2 border-dashed border-rd-line p-5 focus-within:border-rd-cobalt">
+    <section id="new-map" aria-labelledby="add-h" className="scroll-mt-20 rounded-[16px] border-2 xl:col-start-2 xl:row-start-2 border-dashed border-rd-line p-5 focus-within:border-rd-cobalt">
       <h2 id="add-h" className={large ? "font-rd-serif text-[1.6rem] font-medium" : "text-[1.05rem] font-bold"}>
         {large ? "Start with something you're reading" : "Start a new map"}
       </h2>
       <p className="mt-1 text-sm text-rd-soft">A PDF, a Word file, a YouTube lecture or your own notes.</p>
       <div className={`mt-4 grid gap-2 ${large ? "sm:grid-cols-3" : ""}`}>
-        <label className="relative flex h-11 items-center gap-2 rounded-full bg-rd-cobalt px-4 font-bold text-rd-on-cobalt hover:bg-rd-cobalt-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rd-cobalt">
+        <label className="relative flex h-11 items-center gap-2 rounded-full bg-rd-cobalt px-4 text-sm font-bold text-rd-on-cobalt hover:bg-rd-cobalt-hover has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-rd-cobalt">
           <FileUp className="size-[18px]" aria-hidden="true" />
           Upload a file
           <input type="file" accept=".pdf,.doc,.docx" className="sr-only" />
@@ -172,7 +169,7 @@ function EmptyDashboard() {
       <div className="space-y-8">
         <AddSource variant="first-run" />
         <section aria-labelledby="maps-empty-h" className="rounded-[16px] bg-rd-surface p-6" style={{ boxShadow: "var(--rd-shadow)" }}>
-          <h2 id="maps-empty-h" className="font-rd-serif text-[1.5rem] font-medium">Your maps</h2>
+          <h2 id="maps-empty-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Your maps</h2>
           <p className="mt-2 max-w-[52ch] leading-relaxed text-rd-soft">
             No maps yet. Each file you add becomes a map of its concepts, and you can add more files to the same map later.
           </p>
@@ -186,7 +183,7 @@ function EmptyDashboard() {
         </section>
       </div>
       <section aria-labelledby="act-empty-h">
-        <h2 id="act-empty-h" className="font-rd-serif text-[1.5rem] font-medium">Recent activity</h2>
+        <h2 id="act-empty-h" className="font-rd-serif text-[1.5rem] font-medium text-balance">Recent activity</h2>
         <p className="mt-2 text-rd-soft">Quizzes, tutor questions and edits from people you invite will show up here.</p>
       </section>
     </div>

@@ -99,9 +99,12 @@ export default function PreviewLanding() {
         <section id="features" aria-labelledby="feat-h" className="mx-auto max-w-[1200px] px-5 py-20 sm:px-8 lg:py-28">
           <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
             <div className="lg:col-span-4">
-              <h2 id="feat-h" className="font-rd-serif text-[clamp(2rem,4.5vw,3rem)] font-medium leading-[1.1] tracking-[-0.02em] lg:sticky lg:top-10">
+              <div className="lg:sticky lg:top-10">
+              <h2 id="feat-h" className="font-rd-serif text-[clamp(2rem,4.5vw,3rem)] font-medium leading-[1.1] tracking-[-0.02em]">
                 What a map lets you do
               </h2>
+              <p className="mt-4 max-w-[30ch] leading-[1.65] text-rd-soft">Every feature works on the same map, so what you ask, quiz and share stays connected.</p>
+              </div>
             </div>
             <div className="divide-y divide-rd-line border-y border-rd-line lg:col-span-8">
               <Feature
@@ -133,7 +136,7 @@ export default function PreviewLanding() {
               >
                 <div className="flex items-center gap-3">
                   <div className="flex -space-x-2">
-                    {["SH", "OK", "LM"].map((n, i) => (
+                    {["SH", "RN", "LM"].map((n, i) => (
                       <span
                         key={n}
                         className="flex size-10 items-center justify-center rounded-full border-2 border-rd-paper text-sm font-bold"

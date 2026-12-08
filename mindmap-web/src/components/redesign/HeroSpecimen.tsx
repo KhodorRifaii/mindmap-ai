@@ -20,7 +20,7 @@ const EDGES: [string, string][] = [
 
 const TERMS = ["facilitated", "channel", "gradient", "atp"] as const;
 
-type Link = { id: string; d: string };
+type Link = { id: string; d: string; x: number; y: number };
 
 /**
  * The landing hero's one authored moment: terms on a lecture page get
@@ -34,7 +34,8 @@ export function HeroSpecimen() {
 
   const measure = useCallback(() => {
     const box = root.current?.getBoundingClientRect();
-    if (!box || !root.current) return;
+    const page = root.current?.querySelector("article")?.getBoundingClientRect();
+    if (!box || !page || !root.current) return;
     const next: Link[] = [];
     for (const id of TERMS) {
       const term = root.current.querySelector(`[data-term="${id}"]`)?.getBoundingClientRect();
@@ -43,12 +44,13 @@ export function HeroSpecimen() {
       const nx = node.left + node.width / 2 - box.left;
       const ny = node.top + node.height / 2 - box.top;
       const stacked = node.top > term.bottom + 40;
-      const sx = stacked ? term.left + term.width / 2 - box.left : term.right - box.left;
+      // Lines leave from the page edge so they never cross the text.
+      const sx = stacked ? term.left + term.width / 2 - box.left : page.right - box.left;
       const sy = stacked ? term.bottom - box.top : term.top + term.height / 2 - box.top;
       const d = stacked
         ? `M${sx},${sy} C${sx},${(sy + ny) / 2} ${nx},${(sy + ny) / 2} ${nx},${ny}`
         : `M${sx},${sy} C${(sx + nx) / 2},${sy} ${(sx + nx) / 2},${ny} ${nx},${ny}`;
-      next.push({ id, d });
+      next.push({ id, d, x: sx, y: sy });
     }
     setLinks(next);
   }, []);
@@ -80,7 +82,7 @@ export function HeroSpecimen() {
   const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
 
   return (
-    <div ref={root} className="relative grid items-center gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+    <div ref={root} className="relative grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-16">
       <article
         aria-label="Sample lecture page with highlighted concepts"
         className="relative z-10 rounded-[14px] bg-rd-surface p-6 sm:p-8"
@@ -99,7 +101,7 @@ export function HeroSpecimen() {
       </article>
 
       <figure className="relative z-10 mx-auto w-full max-w-[420px]">
-        <svg viewBox="0 0 320 250" className="w-full overflow-visible" role="img" aria-labelledby="hs-cap">
+        <svg viewBox="-10 0 340 250" className="w-full overflow-visible" role="img" aria-labelledby="hs-cap">
           {EDGES.map(([a, b]) => (
             <line
               key={a + b}
@@ -126,7 +128,7 @@ export function HeroSpecimen() {
                 x={n.x}
                 y={n.y + ("hub" in n ? 30 : 25)}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize="14"
                 fill="var(--rd-ink)"
                 style={{ fontFamily: "var(--font-rd-sans)" }}
               >
@@ -154,6 +156,9 @@ export function HeroSpecimen() {
             strokeWidth="1.5"
             strokeLinecap="round"
           />
+        ))}
+        {links.map((l) => (
+          <circle key={l.id + "-dot"} className="hs-link-dot" cx={l.x} cy={l.y} r="3.5" fill="var(--rd-mark)" stroke="var(--rd-cobalt)" strokeWidth="1.5" />
         ))}
       </svg>
     </div>

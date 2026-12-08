@@ -16,10 +16,10 @@ export type MapSummary = {
 export const studentName = "Lina";
 
 export const maps: MapSummary[] = [
-  { id: "membrane-transport", title: "Cell membrane transport", source: "BIO 201 · Lecture 7.pdf", concepts: 34, mastery: 72, updated: "2 hours ago", collaborators: ["SH", "OK"] },
+  { id: "membrane-transport", title: "Cell membrane transport", source: "BIO 201 · Lecture 7.pdf", concepts: 34, mastery: 72, updated: "2 hours ago", collaborators: ["SH", "RN"] },
   { id: "monetary-policy", title: "Monetary policy and inflation", source: "ECON 210 · Chapter 14.pdf", concepts: 28, mastery: 41, updated: "Yesterday", collaborators: ["SH"] },
   { id: "graphs-trees", title: "Graphs and trees", source: "CSC 245 · Week 9 notes", concepts: 37, mastery: 88, updated: "3 days ago", collaborators: [] },
-  { id: "reaction-mechanisms", title: "Reaction mechanisms: SN1 and SN2", source: "CHEM 230 · Lab handout.docx", concepts: 52, mastery: 18, updated: "Last week", collaborators: ["RM", "OK", "JB"] },
+  { id: "reaction-mechanisms", title: "Reaction mechanisms: SN1 and SN2", source: "CHEM 230 · Lab handout.docx", concepts: 52, mastery: 18, updated: "Last week", collaborators: ["RM", "RN", "JB"] },
   { id: "ottoman-reforms", title: "Ottoman reforms, 1839 to 1876", source: "YouTube · Lecture recording", concepts: 41, mastery: 63, updated: "Last week", collaborators: [] },
 ];
 
@@ -33,7 +33,7 @@ export const activity = [
   { who: "You", what: "scored 8 of 10 on the Cell membrane transport quiz", when: "2 hours ago" },
   { who: "Sara Haddad", what: "added 3 concepts to Monetary policy and inflation", when: "Yesterday" },
   { who: "You", what: "asked the tutor why osmosis needs no ATP", when: "Yesterday" },
-  { who: "Omar Khalil", what: "commented on Sodium-potassium pump", when: "2 days ago" },
+  { who: "Rami Nassar", what: "commented on Sodium-potassium pump", when: "2 days ago" },
 ];
 
 export const week = [
@@ -91,7 +91,7 @@ export const tutorThread = [
 
 export const presence = [
   { initials: "SH", name: "Sara Haddad", hue: "cobalt" },
-  { initials: "OK", name: "Omar Khalil", hue: "ok" },
+  { initials: "RN", name: "Rami Nassar", hue: "ok" },
 ];
 
 export const masteryLabel: Record<Mastery, string> = {

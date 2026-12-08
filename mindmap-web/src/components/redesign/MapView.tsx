@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, FileUp, ListChecks, Plus, Send, UserPlus, MonitorPlay } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -107,7 +107,7 @@ export function MapView({ empty }: { empty: boolean }) {
                 <TabsTrigger
                   key={v}
                   value={v}
-                  className="h-9 rounded-full text-sm text-rd-soft data-[state=active]:bg-rd-surface data-[state=active]:font-bold data-[state=active]:text-rd-ink data-[state=active]:shadow-sm"
+                  className="h-9 rounded-full text-sm text-rd-soft hover:text-rd-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-rd-cobalt focus-visible:ring-0 data-[state=active]:font-bold data-[state=active]:text-rd-ink data-[state=active]:shadow-[0_1px_3px_rgb(0_0_0/0.15)] data-[state=active]:[background:var(--rd-surface)]"
                 >
                   {l}
                 </TabsTrigger>
@@ -131,8 +131,15 @@ export function MapView({ empty }: { empty: boolean }) {
 
 function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: string; onSelect: (id: string) => void }) {
   const pos = new Map(nodes.map((n) => [n.id, n]));
+  const pan = useRef<HTMLDivElement>(null);
+  // On small screens the map is wider than the canvas: start centred, pan to explore.
+  useEffect(() => {
+    const el = pan.current;
+    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+  }, []);
   return (
-    <svg viewBox="-20 0 840 520" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full pb-16" role="group" aria-label="Concept map">
+    <div ref={pan} className="absolute inset-0 overflow-auto overscroll-contain pb-16">
+    <svg viewBox="-20 0 840 520" preserveAspectRatio="xMidYMid meet" className="h-full w-full min-w-[700px] lg:min-w-0" role="group" aria-label="Concept map">
       {graphEdges.map(([a, b]) => {
         const A = pos.get(a)!;
         const B = pos.get(b)!;
@@ -157,25 +164,25 @@ function Graph({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: st
               }
             }}
             className="cursor-pointer outline-none [&:focus-visible>circle.ring]:stroke-rd-cobalt"
-            style={{ transition: "transform 400ms cubic-bezier(.16,1,.3,1)" }}
           >
             {on ? <circle cx={n.x} cy={n.y} r={r + 12} fill="var(--rd-mark)" opacity="0.9" /> : null}
             <circle className="ring" cx={n.x} cy={n.y} r={r + 5} fill="none" stroke="transparent" strokeWidth="3" />
             <circle cx={n.x} cy={n.y} r={r} fill="var(--rd-surface)" stroke={masteryColor[n.mastery]} strokeWidth="3" />
             {n.mastery === "mastered" ? <circle cx={n.x} cy={n.y} r={r * 0.45} fill={masteryColor[n.mastery]} /> : null}
-            <text x={n.x} y={n.y + r + 20} textAnchor="middle" fontSize="15" fontWeight={on ? 700 : 400} fill="var(--rd-ink)" style={{ fontFamily: "var(--font-rd-sans)", paintOrder: "stroke", stroke: "var(--rd-paper)", strokeWidth: 4 }}>
+            <text x={n.x} y={n.y + r + 20} textAnchor="middle" fontSize="16" fontWeight={on ? 700 : 400} fill="var(--rd-ink)" style={{ fontFamily: "var(--font-rd-sans)", paintOrder: "stroke", stroke: "var(--rd-paper)", strokeWidth: 4 }}>
               {n.label}
             </text>
           </g>
         );
       })}
     </svg>
+    </div>
   );
 }
 
 function Legend() {
   return (
-    <ul className="absolute bottom-20 start-3 hidden flex-col gap-1 rounded-lg bg-rd-surface/95 p-3 text-xs text-rd-soft sm:flex lg:bottom-3" aria-label="Legend">
+    <ul className="absolute end-3 top-3 hidden flex-col gap-1 rounded-lg bg-rd-surface/95 p-3 text-xs text-rd-soft sm:flex" aria-label="Legend">
       {(["mastered", "learning", "review", "new"] as const).map((m) => (
         <li key={m}><MasteryTag value={m} /></li>
       ))}
@@ -215,9 +222,11 @@ function Outline({ nodes, selected, onSelect }: { nodes: GraphNode[]; selected: 
         <input
           id={id}
           type="search"
+          name="concept-search"
+          autoComplete="off"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="e.g. osmosis"
+          placeholder="e.g. osmosis…"
           disabled={nodes.length === 0}
           className="mt-2 h-11 w-full rounded-lg border border-rd-line bg-rd-paper px-3 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"
         />
@@ -304,6 +313,8 @@ function Tutor({ empty }: { empty: boolean }) {
           <label htmlFor={id} className="sr-only">Ask the tutor about this map</label>
           <input
             id={id}
+            name="tutor-question"
+            autoComplete="off"
             disabled={empty}
             placeholder="Ask about this map…"
             className="h-11 w-full rounded-full border border-rd-line bg-rd-paper px-4 text-rd-ink placeholder:text-rd-faint focus-visible:border-rd-cobalt disabled:opacity-60"

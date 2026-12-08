@@ -19,7 +19,8 @@ const mobileNav = [nav[0], nav[1], nav[2], nav[5]];
 export function AppShell({ active, children }: { active: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[248px_1fr]">
-      <aside className="sticky top-0 hidden h-dvh flex-col border-e border-rd-line bg-rd-surface px-4 py-5 lg:flex">
+      <aside className="hidden border-e border-rd-line bg-rd-surface lg:block">
+        <div className="sticky top-0 flex h-dvh flex-col px-4 py-5">
         <div className="px-2">
           <Logo href="/preview" />
         </div>
@@ -48,6 +49,7 @@ export function AppShell({ active, children }: { active: string; children: React
           </span>
           <ThemeToggle />
         </div>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -55,10 +57,10 @@ export function AppShell({ active, children }: { active: string; children: React
           <Logo href="/preview" />
           <ThemeToggle />
         </header>
-        <main id="main" className="flex-1 pb-24 lg:pb-0">{children}</main>
+        <main id="main" className="flex-1">{children}</main>
         <nav
           aria-label="App"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-rd-line bg-rd-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+          className="sticky bottom-0 z-30 grid grid-cols-5 border-t border-rd-line bg-rd-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
           {mobileNav.slice(0, 2).map((item) => <MobileItem key={item.href} {...item} active={active} />)}
           <Link href="/preview/dashboard#new-map" className="flex flex-col items-center justify-center gap-0.5 py-2 text-xs font-bold text-rd-ink">
