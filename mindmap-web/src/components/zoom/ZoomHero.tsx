@@ -14,7 +14,7 @@ const AUTOPLAY_MS = 2800;
 type Status = { tone: "info" | "error"; text: string; next?: "sample" | "paste" | "both" } | null;
 
 const ERRORS: Record<ReadErrorCode, { text: string; next: "sample" | "paste" | "both" }> = {
-  "too-large": { text: "Too large for this demo (limit 10 MB). Paste some text or try a sample.", next: "both" },
+  "too-large": { text: "Too large for this demo (limit 10 MB). Paste some text or try a sample.", next: "both" },
   empty: { text: "Nothing to read. Choose another file or paste some text.", next: "paste" },
   scan: { text: "No readable text. This preview can't read scans. Try a text PDF or paste text.", next: "paste" },
   locked: { text: "Can't open this file: it is password-protected. Try a sample instead.", next: "sample" },
@@ -363,6 +363,7 @@ export function ZoomHero({ initial }: { initial: TextModel }) {
                 <input
                   ref={fileRef}
                   type="file"
+                  name="file"
                   accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
                   className="sr-only"
                   onChange={(e) => onFiles(e.target.files, dropRef.current?.getBoundingClientRect() ?? null)}
@@ -380,7 +381,7 @@ export function ZoomHero({ initial }: { initial: TextModel }) {
                 <label htmlFor="zm-paste-box" className="zm-mono-label">
                   Your text
                 </label>
-                <textarea id="zm-paste-box" ref={pasteRef} dir="auto" rows={5} value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
+                <textarea id="zm-paste-box" name="notes" autoComplete="off" ref={pasteRef} dir="auto" rows={5} value={pasteText} onChange={(e) => setPasteText(e.target.value)} />
                 <button type="button" className="zm-btn" onClick={onPaste}>
                   Map this text
                 </button>
