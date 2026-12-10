@@ -95,6 +95,8 @@ export default function PaperStage({
   const [zoomDisplay, setZoomDisplay] = useState(100);
   const [hasCustomOrbit, setHasCustomOrbit] = useState(false);
   const [tutorPreviewOpen, setTutorPreviewOpen] = useState(false);
+  // Hero keeps the stage open: the evidence strip only appears after an explicit node/Source click
+  const [heroEvidenceOpen, setHeroEvidenceOpen] = useState(false);
 
   const controlStateRef = useRef<StageControlState>({
     zoom: 1,
@@ -358,7 +360,7 @@ export default function PaperStage({
             <Canvas
               frameloop={frameloopMode}
               dpr={[1, 1.75]}
-              camera={{ position: [0.3, 2.74, 7.95], fov: 37, near: 0.1, far: 45 }}
+              camera={{ position: [0.3, 3.45, 7.6], fov: 37, near: 0.1, far: 45 }}
               gl={{
                 antialias: true,
                 alpha: true,
@@ -387,6 +389,7 @@ export default function PaperStage({
                 activeChapter={activeChapter}
                 onSelectNode={(id) => {
                   setHoveredNodeId(null);
+                  setHeroEvidenceOpen(true);
                   onSelectNode(id);
                 }}
                 onHoverNode={setHoveredNodeId}
@@ -410,17 +413,25 @@ export default function PaperStage({
                   pointerEvents: "none",
                   willChange: "transform, opacity",
                 }}
-                className="absolute z-20 hidden rounded-xl border border-[#DDD6C9] bg-[#FCFBF8]/94 px-3.5 py-2.5 shadow-[0_10px_28px_-14px_rgba(20,20,19,0.2)] backdrop-blur-md sm:block"
+                className="absolute z-20 hidden sm:block"
               >
-                <div className="text-[12px] font-semibold leading-tight text-[#141413]">
-                  Source:
-                </div>
-                <div
-                  dir="auto"
-                  className="p3d-mono mt-0.5 whitespace-nowrap text-[12px] leading-tight text-[#4A4741]"
+                <button
+                  type="button"
+                  aria-expanded={activeChapter !== 0 || heroEvidenceOpen}
+                  aria-label={`Source: ${persistedActiveNode.citation.pageLabel}. Show cited evidence`}
+                  onClick={() => setHeroEvidenceOpen((v) => !v)}
+                  className="block rounded-xl border border-[#DDD6C9] bg-[#FCFBF8]/94 px-3.5 py-2.5 text-start shadow-[0_10px_28px_-14px_rgba(20,20,19,0.2)] backdrop-blur-md hover:border-[#B8321D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8321D]"
                 >
-                  {persistedActiveNode.citation.pageLabel}
-                </div>
+                  <span className="block text-[12px] font-semibold leading-tight text-[#141413]">
+                    Source:
+                  </span>
+                  <span
+                    dir="auto"
+                    className="p3d-mono mt-0.5 block whitespace-nowrap text-[12px] leading-tight text-[#4A4741]"
+                  >
+                    {persistedActiveNode.citation.pageLabel}
+                  </span>
+                </button>
               </div>
             ) : null}
 
@@ -445,6 +456,7 @@ export default function PaperStage({
                     aria-pressed={isSelected}
                     onClick={() => {
                       setHoveredNodeId(null);
+                      setHeroEvidenceOpen(true);
                       onSelectNode(node.id);
                     }}
                     onMouseEnter={() => setHoveredNodeId(node.id)}
@@ -474,7 +486,7 @@ export default function PaperStage({
       </div>
 
       {/* Slim Bottom Interactive Citation Bar (complementary in Chapters 03/04 — ZERO duplicate cards!) */}
-      {previewNode ? (
+      {previewNode && (activeChapter !== 0 || heroEvidenceOpen) ? (
         <div
           aria-live="polite"
           className="pointer-events-auto relative z-20 mx-3 mb-2.5 rounded-xl border border-[#DDD6C9] bg-[#FCFBF8]/92 px-3 py-2.5 shadow-[0_10px_26px_-16px_rgba(20,20,19,0.2)] backdrop-blur-md sm:mx-5 sm:mb-3.5 sm:max-w-[470px] sm:self-end sm:px-3.5 sm:py-2.5"
@@ -720,6 +732,16 @@ export default function PaperStage({
                   >
                     Open full map
                   </Link>
+                  {activeChapter === 0 ? (
+                    <button
+                      type="button"
+                      aria-label="Hide cited evidence"
+                      onClick={() => setHeroEvidenceOpen(false)}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full text-[15px] text-[#4A4741] hover:bg-[#F2EEE6] hover:text-[#141413] sm:h-[30px] sm:w-[30px]"
+                    >
+                      ×
+                    </button>
+                  ) : null}
                 </div>
               </div>
               <p

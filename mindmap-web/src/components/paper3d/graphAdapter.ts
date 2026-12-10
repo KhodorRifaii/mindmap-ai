@@ -131,13 +131,13 @@ export function paperCurveY(
 ): number {
   const u = Math.min(1, Math.max(0, (localX + 1.9) / 3.8));
   const v = Math.min(1, Math.max(0, (1.5 - localZ) / 3.0));
-  // Pronounced sculptural upward curl along the right edge & back-right corner
-  const rightCurl = Math.pow(u, 2.05) * (0.44 + 0.36 * v) * curlScale;
-  // Subtle organic belly bow across the middle + gentle back-corner wave
-  const centerDip = -Math.sin(u * Math.PI) * 0.065 * (0.35 + 0.65 * curlScale);
-  const depthArc = Math.sin(v * Math.PI) * 0.04 * curlScale;
-  // Soft upward curl along the left/front-left edge so the sheet reads as supple cotton
-  const leftEdgeCurl = Math.pow(1 - u, 2.2) * (0.11 + 0.06 * (1 - v)) * curlScale;
+  // Gentle, graceful upward lift toward the right edge & back-right corner (never folded)
+  const rightCurl = Math.pow(u, 2.6) * (0.17 + 0.13 * v) * curlScale;
+  // Barely-there belly bow so the sheet reads as supple paper, not a flat card
+  const centerDip = -Math.sin(u * Math.PI) * 0.03 * (0.35 + 0.65 * curlScale);
+  const depthArc = Math.sin(v * Math.PI) * 0.02 * curlScale;
+  // Whisper of lift on the front-left edge
+  const leftEdgeCurl = Math.pow(1 - u, 3) * 0.05 * curlScale;
   return rightCurl + centerDip + depthArc + leftEdgeCurl;
 }
 
@@ -388,15 +388,16 @@ export function buildPaperGraph(rawSource: Source): PaperGraph {
 
   // Airy, higher sculptural Hero positions modeled closely on preview-1-paper-thought.jpg
   // Node 0 is the large luminous focal sphere upper-right (directly above the vertical vermilion tether)
+  // Compact, well-framed constellation (lowered so nothing crowds the top controls)
   const HERO_PRESETS: [number, number, number][] = [
-    [1.12, 2.24, -0.06], // 0: large upper-right focal sphere
-    [-1.24, 2.26, -0.18], // 1: upper-left sphere
-    [-1.08, 1.44, 0.26], // 2: mid-left sphere (cluster of peel threads)
-    [-0.12, 2.62, -0.34], // 3: top horizontal capsule
-    [-0.36, 1.84, 0.02], // 4: center-left bridge sphere
-    [1.76, 1.58, 0.28], // 5: right-flank horizontal capsule
-    [0.64, 1.24, 0.34], // 6: lower-right sphere
-    [-1.78, 1.32, 0.12], // 7: small far-left satellite pearl
+    [1.0, 1.86, -0.06], // 0: large upper-right focal sphere
+    [-1.06, 1.82, -0.18], // 1: upper-left sphere
+    [-0.94, 1.16, 0.26], // 2: mid-left sphere
+    [-0.06, 2.12, -0.34], // 3: top horizontal capsule
+    [-0.3, 1.48, 0.02], // 4: center bridge sphere
+    [1.56, 1.2, 0.28], // 5: right-flank horizontal capsule
+    [0.5, 0.98, 0.34], // 6: lower-right sphere just above the page
+    [-1.56, 1.06, 0.12], // 7: small far-left satellite pearl
   ];
 
   const CLUSTER_CENTERS: [number, number, number][] = [
@@ -411,10 +412,10 @@ export function buildPaperGraph(rawSource: Source): PaperGraph {
     return [base[0], base[1], base[2]] as [number, number, number];
   });
 
-  const relaxedHero = relaxPositions(initialHero, 0.78, {
-    x: [-1.88, 1.88],
-    y: [1.14, 2.7],
-    z: [-0.72, 0.72],
+  const relaxedHero = relaxPositions(initialHero, 0.72, {
+    x: [-1.72, 1.72],
+    y: [0.94, 2.16],
+    z: [-0.66, 0.66],
   });
 
   const initialCluster = rawPhrases.map((p, idx) => {

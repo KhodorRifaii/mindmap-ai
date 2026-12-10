@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
 import {
   paperCurveY,
   type PaperGraph,
@@ -47,18 +48,19 @@ const PAPER_Y_BASE = -0.84;
 const STACK_ROT_Y = -0.54;
 const SCAN_SEGS = 28;
 
-// 9 visibly fanned, staggered warm-white archival sheets with ambient inter-sheet darkening
+// Tight 7-sheet bright-white -> ivory stack, disciplined fan (±0.8°–1.8°), gentle curl falloff
 const SHEET_SPECS = [
   { curl: 1.0, rotY: 0.0, ox: 0.0, oz: 0.0, oy: 0.0, color: "#FFFFFF" },
-  { curl: 0.56, rotY: 0.036, ox: -0.028, oz: 0.022, oy: -0.044, color: "#FAF8F2" },
-  { curl: 0.3, rotY: -0.032, ox: -0.056, oz: 0.046, oy: -0.088, color: "#F4F0E7" },
-  { curl: 0.19, rotY: 0.058, ox: -0.082, oz: 0.068, oy: -0.128, color: "#F7F4EC" },
-  { curl: 0.13, rotY: -0.044, ox: -0.106, oz: 0.088, oy: -0.168, color: "#EFEAE0" },
-  { curl: 0.09, rotY: 0.028, ox: -0.13, oz: 0.108, oy: -0.206, color: "#F3EFE6" },
-  { curl: 0.07, rotY: -0.052, ox: -0.152, oz: 0.128, oy: -0.244, color: "#EAE4D9" },
-  { curl: 0.05, rotY: 0.042, ox: -0.174, oz: 0.146, oy: -0.28, color: "#EEE9DF" },
-  { curl: 0.035, rotY: -0.024, ox: -0.196, oz: 0.164, oy: -0.316, color: "#E5DFD3" },
+  { curl: 0.72, rotY: 0.016, ox: -0.022, oz: 0.018, oy: -0.046, color: "#FBF9F4" },
+  { curl: 0.52, rotY: -0.014, ox: -0.04, oz: 0.034, oy: -0.09, color: "#F7F4ED" },
+  { curl: 0.38, rotY: 0.026, ox: -0.058, oz: 0.05, oy: -0.172, color: "#F4F0E8" },
+  { curl: 0.27, rotY: -0.02, ox: -0.074, oz: 0.064, oy: -0.172, color: "#F1ECE3" },
+  { curl: 0.19, rotY: 0.031, ox: -0.09, oz: 0.078, oy: -0.21, color: "#EFEAE0" },
+  { curl: 0.13, rotY: -0.024, ox: -0.104, oz: 0.09, oy: -0.246, color: "#EDE8DD" },
 ] as const;
+
+/** Max peel threads (vermilion) besides the one straight citation tether. */
+const MAX_PEEL_THREADS = 4;
 
 /** Builds a curved cotton paper PlaneGeometry matching paperCurveY(). */
 function createCurvedPaperGeometry(curlScale: number): THREE.PlaneGeometry {
@@ -156,8 +158,8 @@ function stageXZToPaperLocal(wx: number, wz: number): [number, number] {
 }
 
 /**
- * Builds an organic calligraphic S-curve peel thread lifting tangentially off the printed page
- * and sweeping gracefully into its floating porcelain pearl (never a stiff vertical puppet string).
+ * Calm peel thread: lifts almost straight up off the printed line, then eases into its node
+ * with one soft bend (cubic bezier, no sideways S-bows, never arcs above the node).
  */
 function buildPeelTube(
   anchor: THREE.Vector3,
@@ -166,28 +168,19 @@ function buildPeelTube(
   idx: number
 ): THREE.TubeGeometry {
   const end = new THREE.Vector3(target[0], target[1], target[2]);
-  const sideSign = end.x >= 0 ? 1 : -1;
-  const altSign = idx % 2 === 0 ? 1 : -1;
-  // Tangent lift off page along subtle sweeping S-bow
-  const p1 = new THREE.Vector3(
-    anchor.x + sideSign * (0.28 + (idx % 3) * 0.08),
-    anchor.y + 0.34,
-    anchor.z + altSign * 0.24
-  );
+  const h = Math.max(0.35, end.y - anchor.y);
+  const lean = (idx % 2 === 0 ? 1 : -1) * 0.14;
+  const p1 = new THREE.Vector3(anchor.x + lean, anchor.y + h * 0.45, anchor.z);
   const p2 = new THREE.Vector3(
-    THREE.MathUtils.lerp(anchor.x, end.x, 0.48) + sideSign * 0.34,
-    THREE.MathUtils.lerp(anchor.y, end.y, 0.54) + 0.12,
-    THREE.MathUtils.lerp(anchor.z, end.z, 0.48) - altSign * 0.26
+    THREE.MathUtils.lerp(end.x, anchor.x, 0.18) + lean,
+    end.y - h * 0.38,
+    THREE.MathUtils.lerp(end.z, anchor.z, 0.18)
   );
-  const p3 = new THREE.Vector3(
-    THREE.MathUtils.lerp(anchor.x, end.x, 0.86) - sideSign * 0.14,
-    end.y - 0.36,
-    THREE.MathUtils.lerp(anchor.z, end.z, 0.86) + altSign * 0.08
-  );
-  const curve = new THREE.CatmullRomCurve3([anchor, p1, p2, p3, end]);
-  return new THREE.TubeGeometry(curve, 36, radius, 6, false);
+  const curve = new THREE.CubicBezierCurve3(anchor, p1, p2, end);
+  return new THREE.TubeGeometry(curve, 40, radius, 6, false);
 }
 
+/** Delicate low graphite arc between two nodes (small lift, stays inside the constellation). */
 function buildEdgeTube(
   fromPos: [number, number, number],
   toPos: [number, number, number],
@@ -197,10 +190,17 @@ function buildEdgeTube(
   const b = new THREE.Vector3(...toPos);
   const mid = a.clone().add(b).multiplyScalar(0.5);
   const dist = a.distanceTo(b);
-  mid.y += Math.min(0.52, dist * 0.2);
-  mid.z -= Math.min(0.22, dist * 0.07);
-  const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+  mid.y += Math.min(0.14, dist * 0.06);
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
   return new THREE.TubeGeometry(curve, 28, radius, 6, false);
+}
+
+/** Paper-local anchor under a node, pulled toward the page centre so threads peel from print. */
+function peelAnchorFor(node: PaperNode): THREE.Vector3 {
+  const [lx0, lz0] = stageXZToPaperLocal(node.heroPos[0], node.heroPos[2]);
+  const lx = THREE.MathUtils.clamp(lx0 * 0.58, -1.35, 1.35);
+  const lz = THREE.MathUtils.clamp(lz0 * 0.6 + 0.3, -0.9, 0.95);
+  return paperLocalToStage(lx, paperCurveY(lx, lz, 1.0) + 0.004, lz);
 }
 
 function createMorphTube(
@@ -217,87 +217,17 @@ function createMorphTube(
   return heroGeo;
 }
 
-/**
- * Custom GLSL ES 3.00 Fresnel luminous translucent porcelain/glass pearl ShaderMaterial.
- * Gives soft silky warm-cream specular lighting + glowing frosted rim (never heavy grey plastic).
- */
-function createPorcelainPearlMaterial(variant: "active" | "neighbor" | "ambient"): THREE.ShaderMaterial {
-  const coreColor =
-    variant === "active"
-      ? new THREE.Color("#FFFDFB")
-      : variant === "neighbor"
-        ? new THREE.Color("#FCFBF8")
-        : new THREE.Color("#F8F5EE");
-  const shadeColor =
-    variant === "active"
-      ? new THREE.Color("#EAE0D8")
-      : variant === "neighbor"
-        ? new THREE.Color("#E1DBD1")
-        : new THREE.Color("#DAD4C9");
-  const rimColor =
-    variant === "active"
-      ? new THREE.Color("#FFF4F0")
-      : new THREE.Color("#FFFFFF");
-  const tintAmount = variant === "active" ? 0.16 : 0.0;
-  const baseAlpha = variant === "ambient" ? 0.88 : 0.94;
-
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: true,
-    uniforms: {
-      uCore: { value: coreColor },
-      uShade: { value: shadeColor },
-      uRim: { value: rimColor },
-      uTint: { value: tintAmount },
-      uAlpha: { value: baseAlpha },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
-      void main() {
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vNormalView = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mvPos.xyz);
-        gl_Position = projectionMatrix * mvPos;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uCore;
-      uniform vec3 uShade;
-      uniform vec3 uRim;
-      uniform float uTint;
-      uniform float uAlpha;
-      varying vec3 vNormalView;
-      varying vec3 vViewDir;
-      void main() {
-        vec3 N = normalize(vNormalView);
-        vec3 V = normalize(vViewDir);
-        // Studio softbox key upper-left + gentle bottom bounce
-        vec3 L = normalize(vec3(-0.55, 0.78, 0.62));
-        float ndl = dot(N, L) * 0.5 + 0.5;
-        float wrap = smoothstep(0.08, 0.96, ndl);
-        vec3 col = mix(uShade, uCore, wrap);
-
-        // Luminous porcelain Fresnel glass rim
-        float ndv = max(dot(N, V), 0.0);
-        float fresnel = pow(1.0 - ndv, 2.25);
-        col = mix(col, uRim, fresnel * 0.72);
-
-        // Soft warm studio specular highlight upper-left
-        vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 34.0);
-        col += vec3(1.0, 0.995, 0.985) * spec * 0.42;
-
-        // Whisper of warm coral inner translucency on active/hovered pearl
-        col = mix(col, vec3(0.99, 0.93, 0.91), uTint * (0.45 + 0.55 * fresnel));
-
-        // Translucent frosted porcelain edge softness
-        float alpha = mix(uAlpha, 0.99, fresnel * 0.5 + spec * 0.5);
-        gl_FragColor = vec4(col, alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `,
+/** Real PBR porcelain: soft taupe shading + glossy clearcoat highlights from the studio env. */
+function createPorcelainMaterial(active: boolean): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
+    color: active ? "#F7F0EA" : "#F6F3EC",
+    roughness: 0.22,
+    metalness: 0.05,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.15,
+    emissive: active ? "#D9432B" : "#000000",
+    emissiveIntensity: active ? 0.025 : 0,
   });
 }
 
@@ -314,7 +244,13 @@ export default function PaperScene({
   sourceBadgeElRef,
   invalidateRef,
 }: PaperSceneProps) {
-  const { gl, invalidate } = useThree();
+  const { gl, invalidate, camera } = useThree();
+
+  // Grid lives on layer 1 (excluded from the ContactShadows depth pass); main camera sees it
+  useEffect(() => {
+    camera.layers.enable(1);
+    invalidate();
+  }, [camera, invalidate]);
 
   const rigRef = useRef<THREE.Group>(null);
   const stackGroupRef = useRef<THREE.Group>(null);
@@ -343,57 +279,23 @@ export default function PaperScene({
     invalidate();
   }, [graph.key, activeNodeId, hoveredNodeId, activeChapter, invalidate]);
 
-  // 1. Shared sculpted paper geometries, perimeter lines, curved scan ribbon, shadows, grid & porcelain shaders
+  // 1. Shared paper geometries, perimeter lines, curved scan ribbon, grid & PBR porcelain materials
   const sharedAssets = useMemo(() => {
     const sheetGeos = SHEET_SPECS.map((spec) => createCurvedPaperGeometry(spec.curl));
     const borderGeos = SHEET_SPECS.map((spec) => createPaperBorderGeometry(spec.curl));
     const borderMat = new THREE.LineBasicMaterial({
-      color: "#C4BCB0",
-      transparent: true,
-      opacity: 0.9,
-    });
-    const topBorderMat = new THREE.LineBasicMaterial({
       color: "#D3CCC0",
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.85,
+    });
+    const topBorderMat = new THREE.LineBasicMaterial({
+      color: "#CFC8BC",
+      transparent: true,
+      opacity: 0.9,
     });
 
     const scanLineGeo = createCurvedScanRibbon(3.68, 0.014);
     const scanGlowGeo = createCurvedScanRibbon(3.64, 0.11);
-
-    // Richer, multi-lobe grounded studio contact shadow on the perspective drafting grid
-    const shadowCanvas = document.createElement("canvas");
-    shadowCanvas.width = 512;
-    shadowCanvas.height = 512;
-    const sctx = shadowCanvas.getContext("2d");
-    if (sctx) {
-      const g1 = sctx.createRadialGradient(256, 266, 40, 256, 266, 245);
-      g1.addColorStop(0, "rgba(44, 36, 25, 0.30)");
-      g1.addColorStop(0.45, "rgba(44, 36, 25, 0.18)");
-      g1.addColorStop(0.78, "rgba(44, 36, 25, 0.06)");
-      g1.addColorStop(1, "rgba(44, 36, 25, 0)");
-      sctx.fillStyle = g1;
-      sctx.fillRect(0, 0, 512, 512);
-    }
-    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-    shadowTex.colorSpace = THREE.SRGBColorSpace;
-
-    // Inter-sheet ambient shadow wedge under curling top sheets (sheets #2 & #3)
-    const wedgeCanvas = document.createElement("canvas");
-    wedgeCanvas.width = 256;
-    wedgeCanvas.height = 256;
-    const wctx = wedgeCanvas.getContext("2d");
-    if (wctx) {
-      const wg = wctx.createLinearGradient(0, 0, 256, 0);
-      wg.addColorStop(0, "rgba(38, 32, 23, 0.04)");
-      wg.addColorStop(0.45, "rgba(38, 32, 23, 0.09)");
-      wg.addColorStop(0.8, "rgba(38, 32, 23, 0.22)");
-      wg.addColorStop(1, "rgba(38, 32, 23, 0.32)");
-      wctx.fillStyle = wg;
-      wctx.fillRect(0, 0, 256, 256);
-    }
-    const wedgeTex = new THREE.CanvasTexture(wedgeCanvas);
-    wedgeTex.colorSpace = THREE.SRGBColorSpace;
 
     // Diagonal 45° / isometric drafting grid ShaderMaterial aligned with the paper stack
     const gridMaterial = new THREE.ShaderMaterial({
@@ -436,9 +338,8 @@ export default function PaperScene({
 
     const plumbGeo = new THREE.CylinderGeometry(0.0058, 0.0058, 1, 8, 1);
 
-    const pearlActiveMat = createPorcelainPearlMaterial("active");
-    const pearlNeighborMat = createPorcelainPearlMaterial("neighbor");
-    const pearlAmbientMat = createPorcelainPearlMaterial("ambient");
+    const pearlActiveMat = createPorcelainMaterial(true);
+    const pearlMat = createPorcelainMaterial(false);
 
     return {
       sheetGeos,
@@ -447,13 +348,10 @@ export default function PaperScene({
       topBorderMat,
       scanLineGeo,
       scanGlowGeo,
-      shadowTex,
-      wedgeTex,
       gridMaterial,
       plumbGeo,
       pearlActiveMat,
-      pearlNeighborMat,
-      pearlAmbientMat,
+      pearlMat,
     };
   }, []);
 
@@ -465,13 +363,10 @@ export default function PaperScene({
       sharedAssets.topBorderMat.dispose();
       sharedAssets.scanLineGeo.dispose();
       sharedAssets.scanGlowGeo.dispose();
-      sharedAssets.shadowTex.dispose();
-      sharedAssets.wedgeTex.dispose();
       sharedAssets.gridMaterial.dispose();
       sharedAssets.plumbGeo.dispose();
       sharedAssets.pearlActiveMat.dispose();
-      sharedAssets.pearlNeighborMat.dispose();
-      sharedAssets.pearlAmbientMat.dispose();
+      sharedAssets.pearlMat.dispose();
     };
   }, [sharedAssets]);
 
@@ -533,10 +428,8 @@ export default function PaperScene({
 
     const peelGeos = new Map<number, THREE.TubeGeometry>();
     graph.nodes.forEach((node, idx) => {
-      const [lx, lz] = node.pageAnchorXZ;
-      const ly = paperCurveY(lx, lz, 1.0);
-      const anchor = paperLocalToStage(lx, ly, lz);
-      const radius = node.isPrimary ? 0.0062 : 0.0044;
+      const anchor = peelAnchorFor(node);
+      const radius = node.isPrimary ? 0.0064 : 0.0056;
       const heroGeo = buildPeelTube(anchor, node.heroPos, radius, idx);
       const clusterGeo = buildPeelTube(anchor, node.clusterPos, radius, idx);
       peelGeos.set(node.id, createMorphTube(heroGeo, clusterGeo));
@@ -547,7 +440,7 @@ export default function PaperScene({
       const a = nodeById.get(edge.from);
       const b = nodeById.get(edge.to);
       if (!a || !b) continue;
-      const radius = edge.isPrimary ? 0.0058 : 0.0042;
+      const radius = edge.isPrimary ? 0.0042 : 0.0034;
       const heroGeo = buildEdgeTube(a.heroPos, b.heroPos, radius);
       const clusterGeo = buildEdgeTube(a.clusterPos, b.clusterPos, radius);
       edgeGeos.set(edge.id, createMorphTube(heroGeo, clusterGeo));
@@ -555,6 +448,16 @@ export default function PaperScene({
 
     return { peelGeos, edgeGeos, nodeById };
   }, [graph]);
+
+  // Only 3–4 calm vermilion peel threads: the non-active nodes floating closest to the page
+  const peelNodeIds = useMemo(() => {
+    const ids = graph.nodes
+      .filter((n) => n.id !== activeNodeId)
+      .sort((a, b) => a.heroPos[1] - b.heroPos[1])
+      .slice(0, MAX_PEEL_THREADS)
+      .map((n) => n.id);
+    return new Set(ids);
+  }, [graph, activeNodeId]);
 
   useEffect(() => {
     return () => {
@@ -570,6 +473,8 @@ export default function PaperScene({
   const scratchProj = useMemo(() => new THREE.Vector3(), []);
   const scratchNodePos = useMemo(() => new THREE.Vector3(), []);
   const pillSizesRef = useRef<Map<number, { w: number; h: number }>>(new Map());
+  // Camera parallax freezes while a node/pill is hovered so the target never slides under the cursor
+  const frozenPointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const sourceBadgeSizeRef = useRef<{ w: number; h: number }>({ w: 142, h: 56 });
   const labelScreenBuf = useRef<
     {
@@ -608,7 +513,7 @@ export default function PaperScene({
   // Camera keyframes across [0: Hero, 1: Capture, 2: Connect, 3: Learn, 4: Master]
   const CAM_KEYS = useMemo(
     () => [
-      { pos: [0.3, 2.74, 7.95] as const, look: [0.14, 0.44, 0.0] as const },
+      { pos: [0.3, 3.45, 7.6] as const, look: [0.16, 0.5, 0.0] as const },
       { pos: [0.16, 3.05, 7.05] as const, look: [0.04, 0.04, 0.0] as const },
       { pos: [-0.26, 2.48, 7.95] as const, look: [0.02, 1.24, 0.0] as const },
       { pos: [0.58, 2.28, 6.25] as const, look: [0.18, 1.22, -0.04] as const },
@@ -684,8 +589,12 @@ export default function PaperScene({
         : 1.0;
     const zoomScale =
       aspectPullback / THREE.MathUtils.clamp(ctrl.zoom, 0.72, 1.48);
-    targetCamX = targetCamX * zoomScale + ctrl.pointerX * 0.22;
-    targetCamY = targetCamY * zoomScale + ctrl.pointerY * 0.14;
+    if (hoveredNodeId === null) {
+      frozenPointerRef.current.x = ctrl.pointerX;
+      frozenPointerRef.current.y = ctrl.pointerY;
+    }
+    targetCamX = targetCamX * zoomScale + frozenPointerRef.current.x * 0.22;
+    targetCamY = targetCamY * zoomScale + frozenPointerRef.current.y * 0.14;
     targetCamZ = targetCamZ * zoomScale;
 
     scratchCamTarget.set(targetCamX, targetCamY, targetCamZ);
@@ -712,21 +621,21 @@ export default function PaperScene({
       );
     }
 
-    // 3. Fan out the 9 sculpted paper sheets during Chapter 01 (Capture)
+    // 3. Fan out the 7 paper sheets during Chapter 01 (Capture)
     for (let i = 0; i < SHEET_SPECS.length; i++) {
       const sheetGrp = sheetRefs.current[i];
       if (!sheetGrp) continue;
       const spec = SHEET_SPECS[i];
-      const fanY = -i * captureBlend * 0.092;
+      const fanY = -i * captureBlend * 0.06;
       sheetGrp.position.y = THREE.MathUtils.lerp(
         sheetGrp.position.y,
         spec.oy + fanY,
         Math.min(1, damp * 1.2)
       );
-      sheetGrp.position.x = spec.ox - i * captureBlend * 0.02;
-      sheetGrp.position.z = spec.oz + i * captureBlend * 0.016;
-      sheetGrp.rotation.y = spec.rotY + i * captureBlend * 0.01;
-      sheetGrp.rotation.z = -i * captureBlend * 0.012;
+      sheetGrp.position.x = spec.ox - i * captureBlend * 0.014;
+      sheetGrp.position.z = spec.oz + i * captureBlend * 0.012;
+      sheetGrp.rotation.y = spec.rotY + i * captureBlend * 0.006;
+      sheetGrp.rotation.z = -i * captureBlend * 0.006;
     }
 
     // 4. Curved vermilion Capture scan ribbon gliding cleanly above the curled top sheet (Rami #8)
@@ -1050,38 +959,62 @@ export default function PaperScene({
 
   return (
     <>
-      {/* Studio museum daylight lighting tuned for crisp sculpted cotton paper & sheet shadows */}
-      <ambientLight intensity={0.54} color="#FFFDF9" />
-      <hemisphereLight args={["#FFFFFF", "#D4CBBB", 1.24]} />
-      <directionalLight position={[-4.4, 9.2, 5.4]} intensity={1.82} color="#FFFFFF" />
-      <directionalLight position={[5.6, 4.2, 2.2]} intensity={0.72} color="#FFF8EE" />
+      {/* Warm studio: 3 softbox Lightformers baked once into a PBR env map (frames=1, zero idle cost) */}
+      <Environment resolution={256} frames={1} background={false}>
+        <Lightformer
+          form="rect"
+          intensity={2.4}
+          color="#FFF7EC"
+          position={[0, 6, 1.5]}
+          rotation-x={Math.PI / 2}
+          scale={[7, 4, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.1}
+          color="#FBF1E2"
+          position={[6, 1.8, 2]}
+          rotation-y={-Math.PI / 2}
+          scale={[4, 5, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.7}
+          color="#EEF0F2"
+          position={[-5, 2.4, -4]}
+          rotation-y={Math.PI / 3}
+          scale={[3, 6, 1]}
+        />
+      </Environment>
+      <ambientLight intensity={0.22} color="#FFFDF9" />
+      <hemisphereLight args={["#FFFFFF", "#DAD1C2", 0.9]} />
+      <directionalLight position={[-3.6, 8.6, 5.2]} intensity={1.45} color="#FFFFFF" />
 
-      {/* Faint diagonal 45° architectural drafting floor grid */}
+      {/* Faint diagonal drafting floor grid (layer 1 so ContactShadows never captures it) */}
       <mesh
         position={[0, -1.5, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
         material={sharedAssets.gridMaterial}
+        layers={1}
       >
         <planeGeometry args={[16, 16]} />
       </mesh>
 
-      {/* Rich soft studio contact shadow directly grounded beneath the fanned paper stack */}
-      <mesh
-        position={[-0.12, -1.48, 0.16]}
-        rotation={[-Math.PI / 2, 0, STACK_ROT_Y]}
-      >
-        <planeGeometry args={[5.7, 4.6]} />
-        <meshBasicMaterial
-          map={sharedAssets.shadowTex}
-          transparent
-          depthWrite={false}
-          opacity={0.96}
-        />
-      </mesh>
-
       {/* Main interactive sculptural rig */}
       <group ref={rigRef}>
-        {/* 9-sheet sculpted warm-white cotton paper stack with pronounced curl & fanned stagger */}
+        {/* Soft studio contact shadow under the stack; re-baked only on React updates (Capture: live) */}
+        <ContactShadows
+          position={[0.18, -1.47, 0.42]}
+          scale={8}
+          resolution={512}
+          blur={2.6}
+          far={1.4}
+          opacity={0.9}
+          color="#3B3228"
+          frames={activeChapter === 1 ? Infinity : 2}
+        />
+
+        {/* Tight 7-sheet bright-white/ivory stack with a gentle corner curl */}
         <group
           ref={stackGroupRef}
           position={[0, PAPER_Y_BASE, 0]}
@@ -1103,39 +1036,26 @@ export default function PaperScene({
                     emissiveMap={paperCanvasBundle.tex}
                     color="#FFFFFF"
                     emissive="#FFFFFF"
-                    emissiveIntensity={0.34}
-                    roughness={0.86}
+                    emissiveIntensity={0.62}
+                    roughness={0.88}
                     metalness={0.0}
+                    envMapIntensity={0.7}
                     side={THREE.DoubleSide}
                   />
                 ) : (
                   <meshStandardMaterial
                     color={spec.color}
-                    emissive="#F6F2E8"
-                    emissiveIntensity={idx <= 2 ? 0.18 : 0.12}
+                    emissive={spec.color}
+                    emissiveIntensity={0.42}
                     roughness={0.9}
                     metalness={0.0}
+                    envMapIntensity={0.7}
                     side={THREE.DoubleSide}
                   />
                 )}
               </mesh>
 
-              {/* Ambient inter-sheet shadow cast by curling top pages onto sheets #2 and #3 */}
-              {idx === 1 || idx === 2 ? (
-                <mesh
-                  geometry={sharedAssets.sheetGeos[idx]}
-                  position={[0, 0.0035, 0]}
-                >
-                  <meshBasicMaterial
-                    map={sharedAssets.wedgeTex}
-                    transparent
-                    depthWrite={false}
-                    opacity={idx === 1 ? 0.92 : 0.52}
-                  />
-                </mesh>
-              ) : null}
-
-              {/* Crisp razor-thin paper edge border outlining every individual fanned sheet */}
+              {/* Crisp thin paper edge on every sheet */}
               <lineLoop
                 geometry={sharedAssets.borderGeos[idx]}
                 material={
@@ -1162,20 +1082,12 @@ export default function PaperScene({
           </group>
         </group>
 
-        {/* Organic calligraphic S-curve ink threads peeling tangentially off printed lines */}
+        {/* 3–4 calm vermilion threads peeling up off printed lines into the nearest nodes */}
         {graph.nodes.map((node) => {
+          if (!peelNodeIds.has(node.id)) return null;
           const geo = graphGeometries.peelGeos.get(node.id);
           if (!geo) return null;
-          // The persisted active node carries the ONE signature straight vertical vermilion tether
-          if (node.id === activeNodeId) return null;
           const isHovered = hoveredNodeId === node.id;
-          const isLinked =
-            graphGeometries.nodeById
-              .get(focusNodeId)
-              ?.neighbors.includes(node.id) ?? false;
-          const useVermilion = isHovered || node.isPrimary || isLinked;
-          const opacity = isHovered ? 0.98 : isLinked ? 0.84 : 0.46;
-
           return (
             <mesh
               key={`peel-tube-${node.id}`}
@@ -1190,30 +1102,29 @@ export default function PaperScene({
               geometry={geo}
               morphTargetInfluences={[0]}
             >
-              <meshStandardMaterial
-                color={useVermilion ? "#D9432B" : "#847F76"}
-                roughness={0.45}
+              <meshBasicMaterial
+                color="#D9432B"
                 transparent
-                opacity={opacity}
+                opacity={isHovered ? 1 : 0.95}
               />
             </mesh>
           );
         })}
 
-        {/* Signature razor-straight vertical vermilion citation tether from focal sphere to highlighted sentence */}
+        {/* ONE straight vertical vermilion citation tether from focal sphere to the highlighted line */}
         <mesh ref={plumbLineRef} geometry={sharedAssets.plumbGeo}>
           <meshBasicMaterial color="#D9432B" />
         </mesh>
         <mesh ref={plumbDotRef}>
-          <sphereGeometry args={[0.026, 16, 16]} />
+          <sphereGeometry args={[0.024, 16, 16]} />
           <meshBasicMaterial color="#D9432B" />
         </mesh>
         <mesh ref={pulseBeadRef}>
-          <sphereGeometry args={[0.02, 12, 12]} />
+          <sphereGeometry args={[0.018, 12, 12]} />
           <meshBasicMaterial color="#D9432B" />
         </mesh>
 
-        {/* Ultra-thin architectural node-to-node constellation arcs */}
+        {/* Delicate warm-graphite node-to-node curves */}
         {graph.edges.map((edge) => {
           const geo = graphGeometries.edgeGeos.get(edge.id);
           if (!geo) return null;
@@ -1233,29 +1144,18 @@ export default function PaperScene({
               geometry={geo}
               morphTargetInfluences={[0]}
             >
-              <meshStandardMaterial
-                color={touchesFocus ? "#D9432B" : "#8D887F"}
-                roughness={0.48}
+              <meshBasicMaterial
+                color={touchesFocus ? "#857F75" : "#9A948A"}
                 transparent
-                opacity={touchesFocus ? 0.88 : 0.42}
+                opacity={touchesFocus ? 0.78 : 0.55}
               />
             </mesh>
           );
         })}
 
-        {/* Airy luminous translucent porcelain/glass 3D nodes (spheres + sleek capsules) */}
+        {/* PBR porcelain nodes (spheres + capsules) */}
         {graph.nodes.map((node) => {
           const isFocused = focusNodeId === node.id;
-          const isNeighbor =
-            graphGeometries.nodeById
-              .get(focusNodeId)
-              ?.neighbors.includes(node.id) ?? false;
-          const pearlMat = isFocused
-            ? sharedAssets.pearlActiveMat
-            : isNeighbor
-              ? sharedAssets.pearlNeighborMat
-              : sharedAssets.pearlAmbientMat;
-
           return (
             <group
               key={`node-3d-${node.id}`}
@@ -1269,7 +1169,7 @@ export default function PaperScene({
                 rotation={
                   node.shape === "capsule" ? [0, 0, Math.PI / 2 - 0.14] : [0, 0, 0]
                 }
-                material={pearlMat}
+                material={isFocused ? sharedAssets.pearlActiveMat : sharedAssets.pearlMat}
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectNode(node.id);
@@ -1288,30 +1188,8 @@ export default function PaperScene({
                     args={[node.radius * 0.58, node.radius * 1.12, 16, 32]}
                   />
                 ) : (
-                  <sphereGeometry args={[node.radius, 36, 28]} />
+                  <sphereGeometry args={[node.radius, 48, 32]} />
                 )}
-              </mesh>
-
-              {/* Soft luminous alabaster halo aura around porcelain pearl */}
-              <mesh
-                scale={isFocused ? 1.16 : 1.08}
-                rotation={
-                  node.shape === "capsule" ? [0, 0, Math.PI / 2 - 0.14] : [0, 0, 0]
-                }
-              >
-                {node.shape === "capsule" ? (
-                  <capsuleGeometry
-                    args={[node.radius * 0.58, node.radius * 1.12, 12, 22]}
-                  />
-                ) : (
-                  <sphereGeometry args={[node.radius, 24, 18]} />
-                )}
-                <meshBasicMaterial
-                  color={isFocused ? "#FDECE6" : "#FFFFFF"}
-                  transparent
-                  opacity={isFocused ? 0.24 : 0.12}
-                  depthWrite={false}
-                />
               </mesh>
             </group>
           );
