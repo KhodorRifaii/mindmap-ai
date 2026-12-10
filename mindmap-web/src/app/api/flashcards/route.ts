@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
+import { requireMapAccess } from "@/lib/mapAuth";
 
 export async function GET(request: Request) {
   try {
@@ -10,6 +11,9 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const mapId = searchParams.get("mapId");
     if (!mapId) return NextResponse.json({ error: "mapId required" }, { status: 400 });
+
+    const access = await requireMapAccess(mapId, user.id, "read");
+    if (!access.ok) return access.response;
 
     const flashcards = await prisma.flashcard.findMany({
       where: { mapId },

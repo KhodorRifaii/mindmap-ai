@@ -2,30 +2,75 @@ import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma/client";
 
-function resolveBase(request: Request, origin: string): string {
-  const host =
-    request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-
-  if (!host) return origin;
-
-  const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
-  const proto =
-    request.headers.get("x-forwarded-proto") ?? (isLocal ? "http" : "https");
-
-  return `${proto}://${host}`;
+function isLocalOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
 }
 
-function safeNext(raw: string | null): string {
+function resolveBase(requestOrigin: string): string {
+  const allowedOrigins = new Set<string>();
+
+  const configuredRaw = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  let configuredOrigin: string | null = null;
+  if (configuredRaw) {
+    try {
+      const parsed = new URL(configuredRaw);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        configuredOrigin = parsed.origin;
+        allowedOrigins.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed NEXT_PUBLIC_APP_URL
+    }
+  }
+
+  // Never trust raw X-Forwarded-Host / X-Forwarded-Proto headers.
+  // In non-production on localhost/127.0.0.1, allow requestOrigin directly.
+  if (process.env.NODE_ENV !== "production" && isLocalOrigin(requestOrigin)) {
+    return requestOrigin;
+  }
+
+  if (configuredOrigin && allowedOrigins.has(configuredOrigin)) {
+    return configuredOrigin;
+  }
+
+  return requestOrigin;
+}
+
+function safeNext(raw: string | null, base: string): string {
   if (!raw) return "/dashboard";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/dashboard";
-  return raw;
+  if (
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.includes("\\") ||
+    /[\u0000-\u001f\u007f]/.test(raw)
+  ) {
+    return "/dashboard";
+  }
+
+  try {
+    const resolved = new URL(raw, base);
+    if (resolved.origin !== new URL(base).origin) {
+      return "/dashboard";
+    }
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return "/dashboard";
+  }
 }
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = safeNext(searchParams.get("next"));
-  const base = resolveBase(request, origin);
+  const base = resolveBase(origin);
+  const next = safeNext(searchParams.get("next"), base);
 
   if (code) {
     const supabase = await createClient();
@@ -47,11 +92,11 @@ export async function GET(request: Request) {
         },
       });
 
-      return NextResponse.redirect(`${base}${next}`);
+      return NextResponse.redirect(new URL(next, base));
     }
 
     console.error("[GET /auth/callback] exchange failed", error);
   }
 
-  return NextResponse.redirect(`${base}/login?error=auth_failed`);
+  return NextResponse.redirect(new URL("/login?error=auth_failed", base));
 }

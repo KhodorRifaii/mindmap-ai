@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
+import { requireMapAccess } from "@/lib/mapAuth";
+
+const PUBLIC_USER_SELECT = {
+  id: true,
+  name: true,
+  avatarUrl: true,
+} as const;
 
 export async function GET(request: Request) {
   try {
@@ -12,9 +19,12 @@ export async function GET(request: Request) {
     const nodeId = searchParams.get("nodeId");
     if (!mapId) return NextResponse.json({ error: "mapId required" }, { status: 400 });
 
+    const access = await requireMapAccess(mapId, user.id, "read");
+    if (!access.ok) return access.response;
+
     const comments = await prisma.comment.findMany({
       where: { mapId, ...(nodeId ? { nodeId } : {}) },
-      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      include: { user: { select: PUBLIC_USER_SELECT } },
       orderBy: { createdAt: "asc" },
     });
 
@@ -31,8 +41,37 @@ export async function POST(request: Request) {
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { mapId, nodeId, parentId, body } = await request.json();
-    if (!mapId || !body?.trim()) {
+    if (typeof mapId !== "string" || !mapId.trim() || typeof body !== "string" || !body.trim()) {
       return NextResponse.json({ error: "mapId and body required" }, { status: 400 });
+    }
+
+    const access = await requireMapAccess(mapId, user.id, "read");
+    if (!access.ok) return access.response;
+
+    if (nodeId) {
+      if (typeof nodeId !== "string") {
+        return NextResponse.json({ error: "Invalid nodeId" }, { status: 400 });
+      }
+      const node = await prisma.node.findFirst({
+        where: { id: nodeId, mapId },
+        select: { id: true },
+      });
+      if (!node) {
+        return NextResponse.json({ error: "Node not found" }, { status: 404 });
+      }
+    }
+
+    if (parentId) {
+      if (typeof parentId !== "string") {
+        return NextResponse.json({ error: "Invalid parentId" }, { status: 400 });
+      }
+      const parent = await prisma.comment.findFirst({
+        where: { id: parentId, mapId },
+        select: { id: true },
+      });
+      if (!parent) {
+        return NextResponse.json({ error: "Parent comment not found" }, { status: 404 });
+      }
     }
 
     const avatarUrl = user.user_metadata?.avatar_url ?? user.user_metadata?.picture ?? undefined;
@@ -60,7 +99,7 @@ export async function POST(request: Request) {
         userId:   user.id,
         body:     body.trim().slice(0, 2000),
       },
-      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      include: { user: { select: PUBLIC_USER_SELECT } },
     });
 
     return NextResponse.json({ comment }, { status: 201 });

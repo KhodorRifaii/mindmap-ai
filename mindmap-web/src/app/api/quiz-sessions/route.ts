@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
+import { requireMapAccess } from "@/lib/mapAuth";
 import { z } from "zod";
 
 const schema = z.object({
@@ -23,6 +24,22 @@ export async function POST(request: Request) {
     if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
 
     const { mapId, score, total, answers } = parsed.data;
+
+    const access = await requireMapAccess(mapId, user.id, "read");
+    if (!access.ok) return access.response;
+
+    if (answers.length > 0) {
+      const uniqueFlashcardIds = Array.from(new Set(answers.map((a) => a.flashcardId)));
+      const matchingCount = await prisma.flashcard.count({
+        where: { id: { in: uniqueFlashcardIds }, mapId },
+      });
+      if (matchingCount !== uniqueFlashcardIds.length) {
+        return NextResponse.json(
+          { error: "One or more flashcards do not belong to this map" },
+          { status: 400 }
+        );
+      }
+    }
 
     const session = await prisma.quizSession.create({
       data: {

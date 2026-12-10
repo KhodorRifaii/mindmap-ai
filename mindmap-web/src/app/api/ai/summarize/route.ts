@@ -1,24 +1,35 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { getUserFromRequest } from "@/lib/supabase/api-auth";
 import { prisma } from "@/lib/prisma/client";
-import { anthropic, MODEL, MAX_TOKENS } from "@/lib/ai/client";
+import { requireMapAccess } from "@/lib/mapAuth";
+import { anthropic, MODEL } from "@/lib/ai/client";
 import { PROMPTS } from "@/lib/ai/prompts";
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const { nodeId } = await request.json();
+    if (typeof nodeId !== "string" || !nodeId.trim()) {
+      return NextResponse.json({ error: "nodeId required" }, { status: 400 });
+    }
 
     const node = await prisma.node.findUnique({
-      where:   { id: nodeId },
-      include: { map: { include: { nodes: { select: { label: true } } } } },
+      where:  { id: nodeId },
+      select: { id: true, mapId: true, label: true },
     });
     if (!node) return NextResponse.json({ error: "Node not found" }, { status: 404 });
 
-    const context = node.map.nodes.map((n) => n.label).filter((l) => l !== node.label);
+    const access = await requireMapAccess(node.mapId, user.id, "write");
+    if (!access.ok) return access.response;
+
+    const siblingNodes = await prisma.node.findMany({
+      where:  { mapId: node.mapId },
+      select: { label: true },
+    });
+
+    const context = siblingNodes.map((n) => n.label).filter((l) => l !== node.label);
 
     const response = await anthropic.messages.create({
       model:      MODEL,
@@ -28,7 +39,7 @@ export async function POST(request: Request) {
 
     const summary = response.content[0].type === "text" ? response.content[0].text : "";
 
-    await prisma.node.update({ where: { id: nodeId }, data: { summary } });
+    await prisma.node.update({ where: { id: node.id }, data: { summary } });
 
     return NextResponse.json({ summary });
   } catch (err) {
