@@ -888,7 +888,7 @@ html:has(.p3d-page) body > .z-\[9999\] {
   width: 100%;
   min-height: 46px;
   border-radius: 12px;
-  border: 1px solid #C8C0B1;
+  border: 1px solid #857E72;
   background-color: #FAF8F3;
   color: #141413;
   color-scheme: light;
@@ -899,7 +899,7 @@ html:has(.p3d-page) body > .z-\[9999\] {
   opacity: 1;
 }
 .p3d-input:hover {
-  border-color: #857E72;
+  border-color: #5E5A52;
 }
 .p3d-input:focus,
 .p3d-input:focus-visible {

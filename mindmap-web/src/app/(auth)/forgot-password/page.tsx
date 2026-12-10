@@ -24,6 +24,7 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
 
   const {
     register,
@@ -59,9 +60,15 @@ export default function ForgotPasswordPage() {
   const onSubmit = (v: FormValues) => send(v.email);
 
   const onResend = async () => {
-    if (cooldown > 0) return;
+    if (cooldown > 0 || resending) return;
     const email = sentTo ?? getValues("email");
-    if (email) await send(email);
+    if (!email) return;
+    setResending(true);
+    try {
+      await send(email);
+    } finally {
+      setResending(false);
+    }
   };
 
   return (
@@ -110,10 +117,10 @@ export default function ForgotPasswordPage() {
             <button
               type="button"
               onClick={onResend}
-              disabled={cooldown > 0 || isSubmitting}
+              disabled={cooldown > 0 || resending || isSubmitting}
               className="p3d-pill-outline flex min-h-[46px] w-full rounded-xl px-4 text-[14px] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? (
+              {resending || isSubmitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : null}
               <span>

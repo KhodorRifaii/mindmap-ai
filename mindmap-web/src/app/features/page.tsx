@@ -124,6 +124,7 @@ function PillarDiagram({ kind }: { kind: CorePillar["diagram"] }) {
     return (
       <svg
         viewBox="0 0 360 88"
+        style={{ direction: "ltr" }}
         className="h-20 w-full"
         aria-hidden="true"
       >
@@ -148,6 +149,7 @@ function PillarDiagram({ kind }: { kind: CorePillar["diagram"] }) {
     return (
       <svg
         viewBox="0 0 360 88"
+        style={{ direction: "ltr" }}
         className="h-20 w-full"
         aria-hidden="true"
       >
@@ -164,6 +166,7 @@ function PillarDiagram({ kind }: { kind: CorePillar["diagram"] }) {
     return (
       <svg
         viewBox="0 0 360 88"
+        style={{ direction: "ltr" }}
         className="h-20 w-full"
         aria-hidden="true"
       >
@@ -181,6 +184,7 @@ function PillarDiagram({ kind }: { kind: CorePillar["diagram"] }) {
   return (
     <svg
       viewBox="0 0 360 88"
+      style={{ direction: "ltr" }}
       className="h-20 w-full"
       aria-hidden="true"
     >

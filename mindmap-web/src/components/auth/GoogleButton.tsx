@@ -16,7 +16,7 @@ export default function GoogleButton({
       type="button"
       onClick={onClick}
       disabled={loading}
-      className={`flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl border border-[#C8C0B1] bg-[#FAF8F3] px-4 py-2.5 text-[14px] font-medium text-[#141413] transition-colors hover:border-[#857E72] hover:bg-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl border border-[#857E72] bg-[#FAF8F3] px-4 py-2.5 text-[14px] font-medium text-[#141413] transition-colors hover:border-[#5E5A52] hover:bg-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin text-[#4A4741]" aria-hidden="true" />

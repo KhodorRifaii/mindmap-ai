@@ -17,6 +17,7 @@ function PaperAuthSpecimenSVG() {
   return (
     <svg
       viewBox="0 0 540 390"
+      style={{ direction: "ltr" }}
       className="h-auto w-full"
       role="img"
       aria-label="Editorial paper-and-ink diagram showing stacked document sheets connected by a vermilion citation thread to three spatial concept nodes"

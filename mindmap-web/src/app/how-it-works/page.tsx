@@ -90,6 +90,7 @@ function CapturePlateSVG() {
   return (
     <svg
       viewBox="0 0 640 400"
+      style={{ direction: "ltr" }}
       className="h-auto w-full"
       role="img"
       aria-label="Architectural diagram of Stage 01 Capture: five stacked cotton paper sheets fanning open as two highlighted claims lift upward with page citations"
@@ -227,7 +228,7 @@ function CapturePlateSVG() {
       })}
 
       {/* Lifted claim callout tethers */}
-      <g className="hiw-line-accent">
+      <g>
         <line
           x1="232"
           y1="266"
@@ -328,6 +329,7 @@ function ConnectPlateSVG() {
   return (
     <svg
       viewBox="0 0 640 400"
+      style={{ direction: "ltr" }}
       className="h-auto w-full"
       role="img"
       aria-label="Architectural diagram of Stage 02 Connect: two spatial concept clusters linked by taut graphite and vermilion bezier threads above a drafting plane"
@@ -426,7 +428,6 @@ function ConnectPlateSVG() {
       />
       {/* Active cross-cluster vermilion bridge */}
       <path
-        className="hiw-line-accent"
         d="M 210 166 C 284 112, 358 108, 432 150"
         fill="none"
         stroke="#D9432B"
@@ -487,6 +488,7 @@ function LearnPlateSVG() {
   return (
     <svg
       viewBox="0 0 640 400"
+      style={{ direction: "ltr" }}
       className="h-auto w-full"
       role="img"
       aria-label="Architectural diagram of Stage 03 Learn: an AI tutor answer card tethered vertically by a vermilion plumb line to the exact highlighted sentence on Page 7"
@@ -590,7 +592,6 @@ function LearnPlateSVG() {
 
       {/* Vertical Vermilion Plumb Line connecting Tutor Card -> Source Sheet */}
       <line
-        className="hiw-line-accent"
         x1="320"
         y1="198"
         x2="320"
@@ -674,6 +675,7 @@ function MasterPlateSVG() {
   return (
     <svg
       viewBox="0 0 640 400"
+      style={{ direction: "ltr" }}
       className="h-auto w-full"
       role="img"
       aria-label="Architectural diagram of Stage 04 Master: an unvisited graph bridge generating an active-recall prompt card alongside its flipped cited verification state"
@@ -929,6 +931,9 @@ export default function HowItWorksPage() {
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {
         gsap.utils.toArray<HTMLElement>(".hiw-plate").forEach((plate) => {
+          if (plate.getBoundingClientRect().top < window.innerHeight * 0.92) {
+            return;
+          }
           gsap.from(plate, {
             y: 18,
             duration: 0.65,
@@ -964,7 +969,7 @@ export default function HowItWorksPage() {
           className="mx-auto max-w-[1360px] border-b border-[#E3DDD2] px-4 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-20"
         >
           <div className="grid items-end gap-10 lg:grid-cols-12 lg:gap-12">
-            <div className="lg:col-span-7">
+            <div className="min-w-0 lg:col-span-7">
               <h1
                 id="hiw-hero-heading"
                 className="p3d-serif text-[clamp(2.5rem,6vw,4.6rem)] font-normal leading-[1.03] tracking-[-0.02em] text-[#141413] text-balance"
@@ -997,7 +1002,7 @@ export default function HowItWorksPage() {
             </div>
 
             {/* Right 4-Stage Architectural Jump Ledger */}
-            <div className="lg:col-span-5">
+            <div className="min-w-0 lg:col-span-5">
               <nav
                 aria-label="Walkthrough stages"
                 className="p3d-vellum-card rounded-2xl p-4 sm:p-5"
@@ -1015,15 +1020,15 @@ export default function HowItWorksPage() {
                     <li key={stage.id}>
                       <a
                         href={`#${stage.id}`}
-                        className="flex min-h-[46px] items-center justify-between gap-3 py-2 text-[14px] text-[#141413] no-underline transition-colors hover:text-[#B8321D]"
+                        className="flex min-h-[46px] min-w-0 items-center justify-between gap-3 py-2 text-[14px] text-[#141413] no-underline transition-colors hover:text-[#B8321D]"
                       >
-                        <span className="flex items-baseline gap-3">
+                        <span className="flex shrink-0 items-baseline gap-3">
                           <span className="p3d-mono text-[12px] font-medium text-[#B8321D]">
                             {stage.index.slice(0, 2)}
                           </span>
                           <span className="font-semibold">{stage.name}</span>
                         </span>
-                        <span className="p3d-mono truncate text-[11.5px] text-[#5E5A52]">
+                        <span className="p3d-mono min-w-0 truncate text-[11.5px] text-[#5E5A52]">
                           {stage.outputLabel}
                         </span>
                       </a>
