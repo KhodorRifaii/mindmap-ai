@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useMotionValue, useSpring, useTransform, useAnimationFrame } from "framer-motion";
 
 type OrbitNode = { radius: number; phase: number; size: number; variant: "violet" | "cyan" };
@@ -30,6 +31,7 @@ const PALETTE = {
 } as const;
 
 export default function CustomCursor() {
+  const pathname = usePathname();
   const [hidden, setHidden] = useState(true);
   const [active, setActive] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -90,7 +92,8 @@ export default function CustomCursor() {
     };
   }, [x, y]);
 
-  if (!mounted) return null;
+  // The redesign preview keeps the native cursor.
+  if (!mounted || pathname?.startsWith("/preview")) return null;
 
   return (
     <>

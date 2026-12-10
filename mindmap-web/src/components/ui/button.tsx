@@ -24,6 +24,13 @@ const buttonVariants = cva(
           "text-[#f87171] border-[rgba(248,113,113,.25)] hover:bg-[rgba(248,113,113,.18)] [background:rgba(248,113,113,.1)]",
         link:
           "text-[#a78bfa] underline-offset-4 hover:underline hover:text-[#c4b5fd]",
+        // Redesign preview variants (tokens scoped to .rd in globals.css)
+        ink:
+          "bg-rd-cobalt text-rd-on-cobalt font-semibold shadow-none hover:bg-rd-cobalt-hover focus-visible:ring-0",
+        paper:
+          "bg-rd-surface text-rd-ink border-rd-line hover:border-rd-ink focus-visible:ring-0",
+        quiet:
+          "text-rd-soft hover:text-rd-ink hover:bg-rd-sunk focus-visible:ring-0",
       },
       size: {
         default: "h-9 gap-1.5 px-4",
