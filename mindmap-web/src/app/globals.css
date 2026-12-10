@@ -626,3 +626,257 @@
 @keyframes zm-band-in { from { transform: rotate(-80deg); } to { transform: rotate(0deg); } }
 @keyframes zm-spin { to { transform: rotate(360deg); } }
 @keyframes zm-spin-var { to { --zm-spin: -360deg; } }
+
+/* ── Phase 1: "Paper → Thought" Warm Editorial 3D Landing & SiteNav ── */
+.p3d-tokens,
+.p3d-page,
+.p3d-nav,
+.p3d-drawer {
+  --p3d-paper: #F2EEE6;
+  --p3d-paper-elev: #F7F4ED;
+  --p3d-grid: #E3DDD2;
+  --p3d-border: #D6CFC2;
+  --p3d-border-strong: #857E72;
+  --p3d-vellum: rgba(252, 250, 245, 0.84);
+  --p3d-vellum-strong: rgba(252, 250, 245, 0.94);
+  --p3d-vellum-solid: #FAF8F3;
+  --p3d-ink: #141413;
+  --p3d-soft: #4A4741;
+  --p3d-muted: #5E5A52;
+  --p3d-accent: #D9432B;
+  --p3d-accent-text: #B8321D;
+  --p3d-accent-wash: rgba(217, 67, 43, 0.14);
+}
+
+html:has(.p3d-page) {
+  background-color: #F2EEE6;
+  color-scheme: light;
+  scroll-padding-top: 80px;
+}
+
+/* Hide global dark-mode neon atom cursor overlays when Paper → Thought is mounted */
+html:has(.p3d-page) body > .z-\[9997\],
+html:has(.p3d-page) body > .z-\[9998\],
+html:has(.p3d-page) body > .z-\[9999\] {
+  display: none !important;
+}
+
+.p3d-page {
+  background-color: var(--p3d-paper);
+  color: var(--p3d-ink);
+  color-scheme: light;
+  font-family: var(--font-p3d-sans), system-ui, -apple-system, sans-serif;
+  caret-color: var(--p3d-accent-text);
+  overflow-x: clip;
+  /* Subtle warm paper grain via delicate dot matrix + architectural drafting tint */
+  background-image:
+    radial-gradient(rgba(20, 20, 19, 0.032) 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+}
+
+.p3d-nav,
+.p3d-drawer {
+  font-family: var(--font-p3d-sans), system-ui, -apple-system, sans-serif;
+  color: var(--p3d-ink);
+  color-scheme: light;
+}
+
+.p3d-page ::selection,
+.p3d-nav ::selection,
+.p3d-drawer ::selection {
+  background: rgba(217, 67, 43, 0.22);
+  color: #141413;
+}
+
+.p3d-page :focus-visible,
+.p3d-nav :focus-visible,
+.p3d-drawer :focus-visible {
+  outline: 2px solid var(--p3d-accent-text);
+  outline-offset: 3px;
+}
+
+.p3d-page [lang="ar"],
+.p3d-page :lang(ar) {
+  font-family: var(--font-p3d-arabic), "Noto Naskh Arabic", serif;
+}
+
+/* Restore native cursor on Paper → Thought surfaces (global rule hides cursor for dark app) */
+@media (pointer: fine) {
+  html:has(.p3d-page),
+  .p3d-page,
+  .p3d-page *,
+  .p3d-nav,
+  .p3d-nav *,
+  .p3d-drawer,
+  .p3d-drawer * {
+    cursor: auto !important;
+  }
+  .p3d-page a,
+  .p3d-page a *,
+  .p3d-page button:not(:disabled),
+  .p3d-page button:not(:disabled) *,
+  .p3d-page label,
+  .p3d-page [role="button"],
+  .p3d-nav a,
+  .p3d-nav a *,
+  .p3d-nav button:not(:disabled),
+  .p3d-nav button:not(:disabled) *,
+  .p3d-drawer a,
+  .p3d-drawer a *,
+  .p3d-drawer button:not(:disabled),
+  .p3d-drawer button:not(:disabled) * {
+    cursor: pointer !important;
+  }
+  .p3d-page .p3d-grab,
+  .p3d-page .p3d-grab canvas {
+    cursor: grab !important;
+  }
+  .p3d-page .p3d-grab:active,
+  .p3d-page .p3d-grab canvas:active {
+    cursor: grabbing !important;
+  }
+}
+
+.p3d-serif {
+  font-family: var(--font-p3d-serif), Georgia, "Times New Roman", serif;
+}
+
+.p3d-mono {
+  font-family: var(--font-p3d-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.p3d-skip {
+  position: fixed;
+  inset-inline-start: 16px;
+  top: -120px;
+  z-index: 90;
+  padding: 10px 16px;
+  border-radius: 9999px;
+  background: #141413;
+  color: #F2EEE6;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.p3d-skip:focus {
+  top: 12px;
+}
+
+.p3d-vellum-card {
+  background: var(--p3d-vellum);
+  border: 1px solid var(--p3d-border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.p3d-pill-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background-color: var(--p3d-ink);
+  color: var(--p3d-paper);
+  border: 1px solid var(--p3d-ink);
+  font-weight: 500;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.p3d-pill-solid:hover {
+  background-color: #292826;
+  border-color: #292826;
+}
+.p3d-pill-solid:active {
+  transform: translateY(1px);
+}
+
+.p3d-pill-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background-color: rgba(252, 250, 245, 0.72);
+  color: var(--p3d-ink);
+  border: 1px solid var(--p3d-border);
+  font-weight: 500;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.p3d-pill-outline:hover {
+  background-color: #FAF8F3;
+  border-color: var(--p3d-border-strong);
+}
+.p3d-pill-outline:active {
+  transform: translateY(1px);
+}
+
+.p3d-pill-dashed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background-color: rgba(252, 250, 245, 0.56);
+  color: var(--p3d-ink);
+  border: 1px dashed var(--p3d-border-strong);
+  font-weight: 500;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+.p3d-pill-dashed:hover,
+.p3d-pill-dashed[data-over="true"] {
+  background-color: #FAF8F3;
+  border-color: var(--p3d-accent-text);
+}
+
+.p3d-nav-link {
+  position: relative;
+  color: var(--p3d-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+  padding-block: 6px;
+  touch-action: manipulation;
+  transition: color 180ms ease;
+}
+.p3d-nav-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 1px;
+  height: 1.5px;
+  background-color: var(--p3d-accent);
+  transform: scaleX(0);
+  transform-origin: inline-start;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.p3d-nav-link:hover::after,
+.p3d-nav-link[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+.p3d-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p3d-pill-solid,
+  .p3d-pill-outline,
+  .p3d-pill-dashed,
+  .p3d-nav-link,
+  .p3d-nav-link::after,
+  .p3d-skip {
+    transition: none !important;
+  }
+}
