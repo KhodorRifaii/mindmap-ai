@@ -57,6 +57,11 @@ interface PaperStageProps {
   scrollStateRef: MutableRefObject<StageScrollState>;
   /** Active scroll chapter index (0 = Hero, 1 = Capture, 2 = Connect, 3 = Learn, 4 = Master) */
   activeChapter: number;
+  /** Single source of truth for Chapter 04 Master active-recall reveal (synced with left panel) */
+  quizRevealed: boolean;
+  onToggleQuizReveal: () => void;
+  /** Exposed R3F invalidate() ref so ScrollTrigger can trigger on-demand renders while paused */
+  invalidateRef: MutableRefObject<(() => void) | null>;
 }
 
 export default function PaperStage({
@@ -65,6 +70,9 @@ export default function PaperStage({
   onSelectNode,
   scrollStateRef,
   activeChapter,
+  quizRevealed,
+  onToggleQuizReveal,
+  invalidateRef,
 }: PaperStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const labelElsRef = useRef<Map<number, HTMLButtonElement>>(new Map());
@@ -83,13 +91,10 @@ export default function PaperStage({
   const [paused, setPaused] = useState<boolean>(
     () => safeSessionGet(PAUSE_STORAGE_KEY) === "1"
   );
+  const [stageInView, setStageInView] = useState<boolean>(true);
   const [zoomDisplay, setZoomDisplay] = useState(100);
   const [hasCustomOrbit, setHasCustomOrbit] = useState(false);
   const [tutorPreviewOpen, setTutorPreviewOpen] = useState(false);
-  const [revealedQuizKey, setRevealedQuizKey] = useState<string | null>(null);
-
-  const currentQuizKey = `${graph.key}:${activeNodeId}`;
-  const quizRevealed = revealedQuizKey === currentQuizKey;
 
   const controlStateRef = useRef<StageControlState>({
     zoom: 1,
@@ -97,7 +102,7 @@ export default function PaperStage({
     orbitPitch: 0,
     pointerX: 0,
     pointerY: 0,
-    paused: false,
+    paused: safeSessionGet(PAUSE_STORAGE_KEY) === "1",
     active: true,
   });
 
@@ -117,7 +122,8 @@ export default function PaperStage({
 
   useEffect(() => {
     controlStateRef.current.paused = paused;
-  }, [paused]);
+    invalidateRef.current?.();
+  }, [paused, invalidateRef]);
 
   useEffect(() => {
     return () => {
@@ -126,7 +132,7 @@ export default function PaperStage({
     };
   }, []);
 
-  // Pause WebGL frame updates when off-screen or tab is hidden
+  // Rami #2: Track visibility in React state so `<Canvas frameloop>` switches to `"demand"` off-screen
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -134,7 +140,10 @@ export default function PaperStage({
     let visible = document.visibilityState === "visible";
 
     const syncActive = () => {
-      controlStateRef.current.active = inView && visible;
+      const next = inView && visible;
+      controlStateRef.current.active = next;
+      setStageInView(next);
+      if (next) invalidateRef.current?.();
     };
 
     const io = new IntersectionObserver(
@@ -156,25 +165,30 @@ export default function PaperStage({
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, []);
+  }, [invalidateRef]);
 
   const togglePause = useCallback(() => {
     setPaused((prev) => {
       const next = !prev;
       controlStateRef.current.paused = next;
       safeSessionSet(PAUSE_STORAGE_KEY, next ? "1" : "0");
+      invalidateRef.current?.();
       return next;
     });
-  }, []);
+  }, [invalidateRef]);
 
-  const adjustZoom = useCallback((delta: number) => {
-    const next = Math.min(
-      1.42,
-      Math.max(0.74, Math.round((controlStateRef.current.zoom + delta) * 100) / 100)
-    );
-    controlStateRef.current.zoom = next;
-    setZoomDisplay(Math.round(next * 100));
-  }, []);
+  const adjustZoom = useCallback(
+    (delta: number) => {
+      const next = Math.min(
+        1.42,
+        Math.max(0.74, Math.round((controlStateRef.current.zoom + delta) * 100) / 100)
+      );
+      controlStateRef.current.zoom = next;
+      setZoomDisplay(Math.round(next * 100));
+      invalidateRef.current?.();
+    },
+    [invalidateRef]
+  );
 
   const resetView = useCallback(() => {
     controlStateRef.current.zoom = 1;
@@ -182,10 +196,10 @@ export default function PaperStage({
     controlStateRef.current.orbitPitch = 0;
     setZoomDisplay(100);
     setHasCustomOrbit(false);
-  }, []);
+    invalidateRef.current?.();
+  }, [invalidateRef]);
 
   const onStagePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    // Ignore pointer drag when clicking UI controls or concept pills
     if ((e.target as HTMLElement).closest("button, a")) return;
     dragStateRef.current = {
       dragging: true,
@@ -216,22 +230,32 @@ export default function PaperStage({
         -0.28,
         Math.min(0.34, dragStateRef.current.basePitch + dy * 0.0035)
       );
+      invalidateRef.current?.();
     }
   };
 
   const stopDragging = () => {
     if (dragStateRef.current.dragging) {
       dragStateRef.current.dragging = false;
-      setHasCustomOrbit(Math.abs(controlStateRef.current.orbitYaw) > 0.02);
+      // Rami #9: check both horizontal yaw AND vertical pitch so vertical drags show Reset
+      setHasCustomOrbit(
+        Math.abs(controlStateRef.current.orbitYaw) > 0.02 ||
+          Math.abs(controlStateRef.current.orbitPitch) > 0.02
+      );
     }
   };
 
-  const focusNodeId = hoveredNodeId ?? activeNodeId;
-  const activeNode =
-    graph.nodes.find((n) => n.id === focusNodeId) ?? graph.nodes[0];
+  // Separate persisted active node (anchors Source card) from hover preview
+  const persistedActiveNode =
+    graph.nodes.find((n) => n.id === activeNodeId) ?? graph.nodes[0];
+  const previewNode =
+    (hoveredNodeId !== null
+      ? graph.nodes.find((n) => n.id === hoveredNodeId)
+      : null) ?? persistedActiveNode;
+
   const activeNodeIndex = Math.max(
     0,
-    graph.nodes.findIndex((n) => n.id === (activeNode?.id ?? -1))
+    graph.nodes.findIndex((n) => n.id === (persistedActiveNode?.id ?? -1))
   );
 
   const stepNode = useCallback(
@@ -239,12 +263,14 @@ export default function PaperStage({
       if (graph.nodes.length <= 1) return;
       const nextIdx =
         (activeNodeIndex + dir + graph.nodes.length) % graph.nodes.length;
+      setHoveredNodeId(null);
       onSelectNode(graph.nodes[nextIdx].id);
     },
     [graph.nodes, activeNodeIndex, onSelectNode]
   );
 
   const showFallback = reducedMotion || !webglAvailable;
+  const frameloopMode = stageInView && !paused ? "always" : "demand";
 
   return (
     <div
@@ -270,7 +296,7 @@ export default function PaperStage({
                 type="button"
                 aria-label="Zoom in 3D view"
                 onClick={() => adjustZoom(0.12)}
-                className="inline-flex h-[34px] w-[36px] items-center justify-center rounded-s-full text-[15px] font-medium text-[#141413] hover:bg-[#F2EEE6]"
+                className="inline-flex h-[36px] w-[38px] items-center justify-center rounded-s-full text-[15px] font-medium text-[#141413] hover:bg-[#F2EEE6] sm:h-[34px] sm:w-[36px]"
               >
                 +
               </button>
@@ -279,7 +305,7 @@ export default function PaperStage({
                 type="button"
                 aria-label="Zoom out 3D view"
                 onClick={() => adjustZoom(-0.12)}
-                className="inline-flex h-[34px] w-[36px] items-center justify-center rounded-e-full text-[15px] font-medium text-[#141413] hover:bg-[#F2EEE6]"
+                className="inline-flex h-[36px] w-[38px] items-center justify-center rounded-e-full text-[15px] font-medium text-[#141413] hover:bg-[#F2EEE6] sm:h-[34px] sm:w-[36px]"
               >
                 −
               </button>
@@ -289,7 +315,7 @@ export default function PaperStage({
               <button
                 type="button"
                 onClick={resetView}
-                className="pointer-events-auto inline-flex h-[34px] items-center rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[11.5px] font-medium text-[#141413] hover:border-[#857E72]"
+                className="pointer-events-auto inline-flex h-[36px] items-center rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[12px] font-medium text-[#141413] hover:border-[#857E72] sm:h-[34px]"
               >
                 Reset
               </button>
@@ -300,7 +326,7 @@ export default function PaperStage({
               aria-pressed={paused}
               aria-label={paused ? "Resume 3D motion" : "Pause 3D motion"}
               onClick={togglePause}
-              className="pointer-events-auto inline-flex h-[34px] items-center gap-1.5 rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[11.5px] font-medium text-[#141413] hover:border-[#857E72]"
+              className="pointer-events-auto inline-flex h-[36px] items-center gap-1.5 rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[12px] font-medium text-[#141413] hover:border-[#857E72] sm:h-[34px]"
             >
               <span
                 aria-hidden="true"
@@ -313,7 +339,7 @@ export default function PaperStage({
           </>
         ) : null}
 
-        <span className="pointer-events-auto inline-flex h-[34px] items-center rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[11.5px] font-medium text-[#4A4741] backdrop-blur-md">
+        <span className="pointer-events-auto inline-flex h-[36px] items-center rounded-full border border-[#D6CFC2] bg-[#FAF8F3]/90 px-3 text-[12px] font-medium text-[#4A4741] backdrop-blur-md sm:h-[34px]">
           {showFallback ? "Static / Editorial" : "3D / Interactive"}
         </span>
       </div>
@@ -323,21 +349,22 @@ export default function PaperStage({
         {showFallback ? (
           <PaperFallbackSVG
             graph={graph}
-            activeNodeId={activeNode?.id ?? 0}
+            activeNodeId={persistedActiveNode?.id ?? 0}
             onSelectNode={onSelectNode}
             reason={reducedMotion ? "reduced-motion" : "no-webgl"}
           />
         ) : (
           <>
             <Canvas
+              frameloop={frameloopMode}
               dpr={[1, 1.75]}
-              camera={{ position: [0.22, 2.75, 7.65], fov: 37, near: 0.1, far: 45 }}
+              camera={{ position: [0.3, 2.74, 7.95], fov: 37, near: 0.1, far: 45 }}
               gl={{
                 antialias: true,
                 alpha: true,
                 powerPreference: "high-performance",
                 toneMapping: THREE.ACESFilmicToneMapping,
-                toneMappingExposure: 1.12,
+                toneMappingExposure: 1.1,
               }}
               onCreated={({ gl }) => {
                 gl.setClearColor(0x000000, 0);
@@ -355,19 +382,24 @@ export default function PaperStage({
             >
               <PaperScene
                 graph={graph}
-                activeNodeId={activeNode?.id ?? 0}
+                activeNodeId={persistedActiveNode?.id ?? 0}
                 hoveredNodeId={hoveredNodeId}
-                onSelectNode={onSelectNode}
+                activeChapter={activeChapter}
+                onSelectNode={(id) => {
+                  setHoveredNodeId(null);
+                  onSelectNode(id);
+                }}
                 onHoverNode={setHoveredNodeId}
                 scrollStateRef={scrollStateRef}
                 controlStateRef={controlStateRef}
                 labelElsRef={labelElsRef}
                 sourceBadgeElRef={sourceBadgeElRef}
+                invalidateRef={invalidateRef}
               />
             </Canvas>
 
-            {/* Anchored floating Source badge beside the primary focal pearl (desktop >= 640px) */}
-            {activeNode ? (
+            {/* Anchored floating Source badge strictly tied to persisted activeNode (desktop >= 640px) */}
+            {persistedActiveNode ? (
               <div
                 ref={sourceBadgeElRef}
                 style={{
@@ -387,19 +419,20 @@ export default function PaperStage({
                   dir="auto"
                   className="p3d-mono mt-0.5 whitespace-nowrap text-[12px] leading-tight text-[#4A4741]"
                 >
-                  {activeNode.citation.pageLabel}
+                  {persistedActiveNode.citation.pageLabel}
                 </div>
               </div>
             ) : null}
 
-            {/* Minimal clean white concept tag chips projected from 3D nodes (no cluttered dots) */}
+            {/* Minimal clean white concept tag chips projected from 3D nodes (stable under hover!) */}
             <div
               role="group"
               aria-label="Extracted 3D knowledge graph concepts"
               className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
             >
               {graph.nodes.map((node) => {
-                const isSelected = activeNode?.id === node.id;
+                const isSelected = persistedActiveNode?.id === node.id;
+                const isHovered = hoveredNodeId === node.id;
                 return (
                   <button
                     key={`proj-pill-${node.id}`}
@@ -410,9 +443,14 @@ export default function PaperStage({
                     type="button"
                     dir="auto"
                     aria-pressed={isSelected}
-                    onClick={() => onSelectNode(node.id)}
+                    onClick={() => {
+                      setHoveredNodeId(null);
+                      onSelectNode(node.id);
+                    }}
                     onMouseEnter={() => setHoveredNodeId(node.id)}
-                    onMouseLeave={() => setHoveredNodeId(null)}
+                    onMouseLeave={() =>
+                      setHoveredNodeId((prev) => (prev === node.id ? null : prev))
+                    }
                     style={{
                       left: 0,
                       top: 0,
@@ -420,10 +458,10 @@ export default function PaperStage({
                       visibility: "hidden",
                       willChange: "transform, opacity",
                     }}
-                    className={`pointer-events-auto absolute inline-flex min-h-[26px] max-w-[138px] items-center rounded-[6px] border px-2 py-0.5 text-[11px] font-medium tracking-[-0.005em] shadow-[0_3px_10px_-4px_rgba(20,20,19,0.14)] backdrop-blur-md transition-colors sm:max-w-[152px] sm:text-[11.5px] ${
-                      isSelected
+                    className={`pointer-events-auto absolute inline-flex min-h-[28px] max-w-[140px] items-center rounded-[6px] border px-2.5 py-0.5 text-[11.5px] font-medium tracking-[-0.005em] shadow-[0_3px_10px_-4px_rgba(20,20,19,0.14)] backdrop-blur-md transition-colors sm:max-w-[154px] sm:text-[12px] ${
+                      isSelected || isHovered
                         ? "border-[#B8321D] bg-[#FCFBF8] text-[#141413]"
-                        : "border-[#DDD6C9] bg-[#FCFBF8]/92 text-[#23211E] hover:border-[#857E72] hover:text-[#141413]"
+                        : "border-[#DDD6C9] bg-[#FCFBF8]/92 text-[#23211E] hover:border-[#B8321D] hover:text-[#141413]"
                     }`}
                   >
                     <span className="truncate">{node.label}</span>
@@ -435,91 +473,175 @@ export default function PaperStage({
         )}
       </div>
 
-      {/* Slim Bottom Interactive Citation / Tutor / Active-Recall Bar (keeps paper stack unobstructed) */}
-      {activeNode ? (
+      {/* Slim Bottom Interactive Citation Bar (complementary in Chapters 03/04 — ZERO duplicate cards!) */}
+      {previewNode ? (
         <div
           aria-live="polite"
-          className="pointer-events-auto relative z-20 mx-3 mb-2.5 rounded-xl border border-[#DDD6C9] bg-[#FCFBF8]/92 px-3 py-2.5 shadow-[0_10px_26px_-16px_rgba(20,20,19,0.2)] backdrop-blur-md sm:mx-5 sm:mb-3.5 sm:max-w-[460px] sm:self-end sm:px-3.5 sm:py-2.5"
+          className="pointer-events-auto relative z-20 mx-3 mb-2.5 rounded-xl border border-[#DDD6C9] bg-[#FCFBF8]/92 px-3 py-2.5 shadow-[0_10px_26px_-16px_rgba(20,20,19,0.2)] backdrop-blur-md sm:mx-5 sm:mb-3.5 sm:max-w-[470px] sm:self-end sm:px-3.5 sm:py-2.5"
         >
           {activeChapter === 4 ? (
-            /* Chapter 04 · Master: Active-Recall Study Quiz Card */
+            /* Chapter 04 · Master: Sleek synced status strip (left panel owns full interactive quiz cards) */
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={
+                    quizRevealed
+                      ? "font-bold text-[#B8321D]"
+                      : "text-[#5E5A52]"
+                  }
+                >
+                  {quizRevealed ? "✓" : "○"}
+                </span>
+                <span
+                  dir="auto"
+                  className="max-w-[150px] truncate text-[12.5px] font-semibold text-[#141413]"
+                >
+                  {persistedActiveNode.label}
+                </span>
+                <span aria-hidden="true" className="text-[#857E72]">
+                  ·
+                </span>
+                <span
+                  dir="auto"
+                  className="p3d-mono truncate text-[11.5px] text-[#4A4741]"
+                >
+                  {persistedActiveNode.citation.pageLabel}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {graph.nodes.length > 1 ? (
+                  <div
+                    role="group"
+                    aria-label="Cycle concepts"
+                    className="inline-flex items-center rounded-full border border-[#D6CFC2] bg-[#F2EEE6]/80"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Previous concept"
+                      onClick={() => stepNode(-1)}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-s-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
+                    >
+                      ‹
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="p3d-mono px-1.5 text-[11.5px] text-[#4A4741]"
+                    >
+                      {activeNodeIndex + 1}/{graph.nodes.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next concept"
+                      onClick={() => stepNode(1)}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-e-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
+                    >
+                      ›
+                    </button>
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  aria-pressed={quizRevealed}
+                  onClick={onToggleQuizReveal}
+                  className={`min-h-[34px] rounded-full border px-3 py-0.5 text-[12px] font-medium sm:min-h-[30px] ${
+                    quizRevealed
+                      ? "border-[#B8321D] bg-[#FAF8F3] text-[#B8321D]"
+                      : "border-[#D6CFC2] bg-[#F2EEE6] text-[#141413] hover:border-[#857E72]"
+                  }`}
+                >
+                  {quizRevealed ? "Verified ✓" : "Flip card"}
+                </button>
+              </div>
+            </div>
+          ) : activeChapter === 3 ? (
+            /* Chapter 03 · Learn: Sleek pinpoint strip synced with left Grounded Q&A (zero duplicate Q&A) */
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="p3d-mono text-[11.5px] font-medium text-[#B8321D]">
+                  Cited on page
+                </span>
+                <span aria-hidden="true" className="text-[#857E72]">
+                  ·
+                </span>
+                <span
+                  dir="auto"
+                  className="max-w-[140px] truncate text-[12.5px] font-semibold text-[#141413]"
+                >
+                  {previewNode.label}
+                </span>
+                <span
+                  dir="auto"
+                  className="p3d-mono hidden truncate text-[11.5px] text-[#4A4741] sm:inline"
+                >
+                  ({previewNode.citation.pageLabel})
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {graph.nodes.length > 1 ? (
+                  <div
+                    role="group"
+                    aria-label="Cycle concepts"
+                    className="inline-flex items-center rounded-full border border-[#D6CFC2] bg-[#F2EEE6]/80"
+                  >
+                    <button
+                      type="button"
+                      aria-label="Previous concept"
+                      onClick={() => stepNode(-1)}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-s-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
+                    >
+                      ‹
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="p3d-mono px-1.5 text-[11.5px] text-[#4A4741]"
+                    >
+                      {activeNodeIndex + 1}/{graph.nodes.length}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Next concept"
+                      onClick={() => stepNode(1)}
+                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-e-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
+                    >
+                      ›
+                    </button>
+                  </div>
+                ) : null}
+                <Link
+                  href="/register"
+                  className="inline-flex min-h-[34px] items-center text-[12px] font-medium text-[#B8321D] underline underline-offset-4 hover:text-[#141413] sm:min-h-[30px]"
+                >
+                  Open full map
+                </Link>
+              </div>
+            </div>
+          ) : tutorPreviewOpen ? (
+            /* Hero interactive "Ask Tutor" toggle view */
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="p3d-mono inline-flex items-center gap-1.5 text-[11px] font-medium text-[#B8321D]">
-                  <span aria-hidden="true">✓</span> Active Recall ·{" "}
-                  {activeNode.quiz.detail}
+                <span className="p3d-mono text-[11.5px] font-medium text-[#B8321D]">
+                  Cited Tutor · {previewNode.tutor.citedLabel}
                 </span>
                 <button
                   type="button"
-                  onClick={() =>
-                    setRevealedQuizKey((prev) =>
-                      prev === currentQuizKey ? null : currentQuizKey
-                    )
-                  }
-                  className="rounded-full border border-[#D6CFC2] bg-[#F2EEE6] px-2.5 py-0.5 text-[11.5px] font-medium text-[#141413] hover:border-[#857E72]"
+                  onClick={() => setTutorPreviewOpen(false)}
+                  className="min-h-[32px] rounded-full border border-[#D6CFC2] bg-[#F2EEE6] px-2.5 py-0.5 text-[12px] font-medium text-[#141413] hover:border-[#857E72]"
                 >
-                  {quizRevealed ? "Hide answer" : "Reveal answer"}
+                  Back to source
                 </button>
               </div>
               <p
                 dir="auto"
-                className="line-clamp-3 text-[13px] leading-[1.5] text-[#141413]"
+                className="text-[13px] font-semibold leading-[1.4] text-[#141413]"
               >
-                {quizRevealed
-                  ? activeNode.citation.segments.map((seg, idx) =>
-                      seg.highlight ? (
-                        <mark
-                          key={idx}
-                          className="rounded bg-[#D9432B]/18 px-1 font-semibold text-[#141413]"
-                        >
-                          ✓ {seg.text}
-                        </mark>
-                      ) : (
-                        <span key={idx}>{seg.text}</span>
-                      )
-                    )
-                  : activeNode.quiz.promptSegments.map((seg, idx) =>
-                      seg.highlight ? (
-                        <span
-                          key={idx}
-                          className="p3d-mono mx-0.5 inline-block rounded border border-dashed border-[#B8321D] bg-[#D9432B]/10 px-1.5 text-[12px] font-medium text-[#B8321D]"
-                        >
-                          {seg.text}
-                        </span>
-                      ) : (
-                        <span key={idx}>{seg.text}</span>
-                      )
-                    )}
-              </p>
-            </div>
-          ) : activeChapter === 3 || tutorPreviewOpen ? (
-            /* Chapter 03 · Learn (or "Ask Tutor" toggled in Hero): Grounded AI Tutor Card */
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="p3d-mono text-[11px] font-medium text-[#B8321D]">
-                  Cited Tutor · {activeNode.tutor.citedLabel}
-                </span>
-                {activeChapter !== 3 ? (
-                  <button
-                    type="button"
-                    onClick={() => setTutorPreviewOpen(false)}
-                    className="rounded-full border border-[#D6CFC2] bg-[#F2EEE6] px-2.5 py-0.5 text-[11.5px] font-medium text-[#141413] hover:border-[#857E72]"
-                  >
-                    Back to source
-                  </button>
-                ) : null}
-              </div>
-              <p
-                dir="auto"
-                className="text-[12.5px] font-semibold leading-[1.4] text-[#141413]"
-              >
-                {activeNode.tutor.question}
+                {previewNode.tutor.question}
               </p>
               <p
                 dir="auto"
                 className="line-clamp-3 rounded-lg border border-[#E3DDD2] bg-[#F2EEE6]/70 px-2.5 py-1.5 text-[12.5px] leading-[1.48] text-[#4A4741]"
               >
-                {activeNode.citation.segments.map((seg, idx) =>
+                {previewNode.citation.segments.map((seg, idx) =>
                   seg.highlight ? (
                     <mark
                       key={idx}
@@ -535,23 +657,23 @@ export default function PaperStage({
             </div>
           ) : (
             /* Default Hero / Capture / Connect Citation Bar */
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
                     dir="auto"
-                    className="max-w-[130px] truncate text-[12px] font-semibold text-[#141413] sm:max-w-[170px]"
+                    className="max-w-[135px] truncate text-[12.5px] font-semibold text-[#141413] sm:max-w-[170px]"
                   >
-                    {activeNode.label}
+                    {previewNode.label}
                   </span>
                   <span aria-hidden="true" className="text-[#857E72]">
                     ·
                   </span>
                   <span
                     dir="auto"
-                    className="p3d-mono truncate text-[11px] text-[#4A4741]"
+                    className="p3d-mono truncate text-[11.5px] text-[#4A4741]"
                   >
-                    {activeNode.citation.pageLabel}
+                    {previewNode.citation.pageLabel}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -565,13 +687,13 @@ export default function PaperStage({
                         type="button"
                         aria-label="Previous concept"
                         onClick={() => stepNode(-1)}
-                        className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-s-full text-[13px] text-[#141413] hover:bg-[#FAF8F3]"
+                        className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-s-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
                       >
                         ‹
                       </button>
                       <span
                         aria-hidden="true"
-                        className="p3d-mono px-1 text-[10px] text-[#5E5A52]"
+                        className="p3d-mono px-1.5 text-[11.5px] text-[#4A4741]"
                       >
                         {activeNodeIndex + 1}/{graph.nodes.length}
                       </span>
@@ -579,7 +701,7 @@ export default function PaperStage({
                         type="button"
                         aria-label="Next concept"
                         onClick={() => stepNode(1)}
-                        className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-e-full text-[13px] text-[#141413] hover:bg-[#FAF8F3]"
+                        className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-e-full text-[14px] text-[#141413] hover:bg-[#FAF8F3] sm:h-[30px] sm:w-[30px]"
                       >
                         ›
                       </button>
@@ -588,13 +710,13 @@ export default function PaperStage({
                   <button
                     type="button"
                     onClick={() => setTutorPreviewOpen(true)}
-                    className="rounded-full border border-[#D6CFC2] bg-[#F2EEE6] px-2.5 py-0.5 text-[11.5px] font-medium text-[#141413] hover:border-[#B8321D] hover:text-[#B8321D]"
+                    className="min-h-[34px] rounded-full border border-[#D6CFC2] bg-[#F2EEE6] px-2.5 py-0.5 text-[12px] font-medium text-[#141413] hover:border-[#B8321D] hover:text-[#B8321D] sm:min-h-[30px]"
                   >
                     Ask Tutor
                   </button>
                   <Link
                     href="/register"
-                    className="text-[11.5px] font-medium text-[#B8321D] underline underline-offset-4 hover:text-[#141413]"
+                    className="inline-flex min-h-[34px] items-center text-[12px] font-medium text-[#B8321D] underline underline-offset-4 hover:text-[#141413] sm:min-h-[30px]"
                   >
                     Open full map
                   </Link>
@@ -602,10 +724,10 @@ export default function PaperStage({
               </div>
               <p
                 dir="auto"
-                className="line-clamp-2 text-[12px] leading-[1.45] text-[#4A4741]"
+                className="line-clamp-2 text-[12.5px] leading-[1.48] text-[#4A4741]"
               >
                 “
-                {activeNode.citation.segments.map((seg, idx) =>
+                {previewNode.citation.segments.map((seg, idx) =>
                   seg.highlight ? (
                     <mark
                       key={idx}

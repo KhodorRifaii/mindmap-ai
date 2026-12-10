@@ -113,7 +113,9 @@ export default function LandingPage() {
   const [dragOver, setDragOver] = useState(false);
   const [fileFeedback, setFileFeedback] = useState<{
     tone: "info" | "error";
-    message: string;
+    prefix?: string;
+    label?: string;
+    suffix: string;
   } | null>(null);
 
   const [activeChapter, setActiveChapter] = useState<number>(0);
@@ -125,6 +127,7 @@ export default function LandingPage() {
     chapterFloat: 0,
     scanProgress: 0,
   });
+  const stageInvalidateRef = useRef<(() => void) | null>(null);
 
   const activeNode =
     graph.nodes.find((n) => n.id === activeNodeId) ?? graph.nodes[0];
@@ -142,7 +145,9 @@ export default function LandingPage() {
     setFlippedQuizIds({});
     setFileFeedback({
       tone: "info",
-      message: `Loaded sample “${found.label}” · ${nextGraph.nodes.length} concepts across ${nextGraph.sentenceCount} sentences.`,
+      prefix: "Loaded sample “",
+      label: found.label,
+      suffix: `” · ${nextGraph.nodes.length} concepts across ${nextGraph.sentenceCount} sentences.`,
     });
   }, []);
 
@@ -151,7 +156,9 @@ export default function LandingPage() {
     setBusyReading(true);
     setFileFeedback({
       tone: "info",
-      message: `Reading “${formatFileName(file.name, 34)}” locally…`,
+      prefix: "Reading “",
+      label: formatFileName(file.name, 34),
+      suffix: "” locally…",
     });
 
     try {
@@ -172,7 +179,7 @@ export default function LandingPage() {
         setBusyReading(false);
         setFileFeedback({
           tone: "error",
-          message:
+          suffix:
             "Not enough distinct phrases found to build a 3D map. Try a longer PDF or lecture notes.",
         });
         return;
@@ -186,7 +193,7 @@ export default function LandingPage() {
       setBusyReading(false);
       setFileFeedback({
         tone: "info",
-        message: `Mapped ${nextGraph.nodes.length} ${
+        suffix: `Mapped ${nextGraph.nodes.length} ${
           nextGraph.nodes.length === 1 ? "concept" : "concepts"
         } from ${nextGraph.sentenceCount} ${
           nextGraph.sentenceCount === 1 ? "sentence" : "sentences"
@@ -199,7 +206,7 @@ export default function LandingPage() {
         err instanceof ReadError ? err.code : "corrupt";
       setFileFeedback({
         tone: "error",
-        message: READ_ERROR_MESSAGES[code],
+        suffix: READ_ERROR_MESSAGES[code],
       });
     }
   }, []);
@@ -237,29 +244,21 @@ export default function LandingPage() {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Subtle entrance on Hero copy without hiding SSR text before hydration
-        gsap.fromTo(
-          ".p3d-hero-enter",
-          { opacity: 0.01, y: 12 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.65,
-            stagger: 0.07,
-            ease: "power3.out",
-            clearProps: "transform,opacity",
-          }
-        );
+        // Above-the-fold Hero h1 & copy stay solid at opacity: 1 from frame 0 (Rami #3: zero SSR flash-out!)
 
         // Hero -> Chapter 0 baseline
         ScrollTrigger.create({
           trigger: "#p3d-hero-block",
           start: "top top",
           end: "bottom center",
-          onEnter: () => setActiveChapter(0),
+          onEnter: () => {
+            setActiveChapter(0);
+            stageInvalidateRef.current?.();
+          },
           onEnterBack: () => {
             scrollStateRef.current.chapterFloat = 0;
             setActiveChapter(0);
+            stageInvalidateRef.current?.();
           },
         });
 
@@ -278,16 +277,22 @@ export default function LandingPage() {
             start: "top 75%",
             end: "bottom 35%",
             scrub: true,
-            onEnter: () => setActiveChapter(targetChapter),
-            onEnterBack: () => setActiveChapter(targetChapter),
+            onEnter: () => {
+              setActiveChapter(targetChapter);
+              stageInvalidateRef.current?.();
+            },
+            onEnterBack: () => {
+              setActiveChapter(targetChapter);
+              stageInvalidateRef.current?.();
+            },
             onUpdate: (self) => {
-              // Smoothly advance chapterFloat from (targetChapter - 1) to targetChapter in first half, hold in second half
               const ramp = Math.min(1, self.progress * 1.55);
               scrollStateRef.current.chapterFloat =
                 targetChapter - 1 + ramp;
               if (targetChapter === 1) {
                 scrollStateRef.current.scanProgress = self.progress;
               }
+              stageInvalidateRef.current?.();
             },
           });
         });
@@ -472,7 +477,7 @@ export default function LandingPage() {
                     ) : null}
                   </div>
 
-                  {/* Live Document Parse / Error Status */}
+                  {/* Live Document Parse / Error Status (Rami #10: <bdi> isolates RTL Arabic sample titles) */}
                   {fileFeedback ? (
                     <p
                       role="status"
@@ -484,7 +489,11 @@ export default function LandingPage() {
                           : "text-[#4A4741]"
                       }`}
                     >
-                      {fileFeedback.message}
+                      {fileFeedback.prefix ?? null}
+                      {fileFeedback.label ? (
+                        <bdi>{fileFeedback.label}</bdi>
+                      ) : null}
+                      {fileFeedback.suffix}
                     </p>
                   ) : (
                     <p className="text-[12px] leading-[1.45] text-[#5E5A52]">
@@ -504,6 +513,11 @@ export default function LandingPage() {
                 onSelectNode={setActiveNodeId}
                 scrollStateRef={scrollStateRef}
                 activeChapter={activeChapter}
+                quizRevealed={!!flippedQuizIds[activeNode?.id ?? 0]}
+                onToggleQuizReveal={() => {
+                  if (activeNode) toggleQuizFlip(activeNode.id);
+                }}
+                invalidateRef={stageInvalidateRef}
               />
             </div>
 
@@ -903,12 +917,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── FINAL EDITORIAL CTA ── */}
+        {/* ── FINAL EDITORIAL CTA (generous breathing space below sticky nav even at scroll bottom) ── */}
         <section
           aria-labelledby="heading-final-cta"
-          className="mx-auto max-w-[1360px] px-4 py-16 sm:px-8 sm:py-24 lg:px-12"
+          style={{ scrollMarginTop: "96px" }}
+          className="mx-auto max-w-[1360px] px-4 pt-20 pb-14 sm:px-8 sm:pt-24 sm:pb-16 lg:px-12"
         >
-          <div className="p3d-vellum-card relative overflow-hidden rounded-3xl px-6 py-12 text-center sm:px-12 sm:py-16">
+          <div className="p3d-vellum-card relative overflow-hidden rounded-3xl px-6 py-10 text-center sm:px-12 sm:py-12">
             <h2
               id="heading-final-cta"
               className="p3d-serif mx-auto max-w-[20ch] text-[clamp(2.2rem,5vw,3.9rem)] font-normal leading-[1.04] tracking-[-0.02em] text-[#141413] text-balance"

@@ -120,9 +120,9 @@ export function formatFileName(name: string, maxChars = 36): string {
 
 /**
  * Shared height function for the curved sheets of the 3D paper stack.
- * Matches preview-1-paper-thought.jpg: grounded front-left, graceful upward
- * breeze curl toward the right & back-right corner. Keeping this pure math in
- * one place guarantees 3D threads peel off the exact vertex height of the top page.
+ * Matches preview-1-paper-thought.jpg: subtle organic center belly bow,
+ * gentle front-left edge lift, and a pronounced sweeping upward breeze curl
+ * toward the right & back-right corners.
  */
 export function paperCurveY(
   localX: number,
@@ -131,12 +131,14 @@ export function paperCurveY(
 ): number {
   const u = Math.min(1, Math.max(0, (localX + 1.9) / 3.8));
   const v = Math.min(1, Math.max(0, (1.5 - localZ) / 3.0));
-  const rightCurl = Math.pow(u, 2.2) * (0.34 + 0.3 * v) * curlScale;
-  const centerBow =
-    (Math.sin(u * Math.PI) * 0.05 + Math.sin(v * Math.PI) * 0.025) *
-    (0.45 + 0.55 * curlScale);
-  const leftEdgeLift = Math.pow(1 - u, 2.5) * 0.055 * curlScale;
-  return rightCurl + centerBow + leftEdgeLift;
+  // Pronounced sculptural upward curl along the right edge & back-right corner
+  const rightCurl = Math.pow(u, 2.05) * (0.44 + 0.36 * v) * curlScale;
+  // Subtle organic belly bow across the middle + gentle back-corner wave
+  const centerDip = -Math.sin(u * Math.PI) * 0.065 * (0.35 + 0.65 * curlScale);
+  const depthArc = Math.sin(v * Math.PI) * 0.04 * curlScale;
+  // Soft upward curl along the left/front-left edge so the sheet reads as supple cotton
+  const leftEdgeCurl = Math.pow(1 - u, 2.2) * (0.11 + 0.06 * (1 - v)) * curlScale;
+  return rightCurl + centerDip + depthArc + leftEdgeCurl;
 }
 
 const AR_DIACRITICS_RE = /[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/u;
@@ -214,7 +216,7 @@ export function highlightSentence(
     return [{ text: sentence, highlight: false }];
   }
 
-  let endNorm = Math.min(normHay.length, at + normNeedle.length);
+  let endNorm = Math.min(normHay.length, at + stemNeedle.length);
   while (endNorm < normHay.length && /[\p{L}-]/u.test(normHay[endNorm])) {
     endNorm++;
   }
@@ -363,23 +365,23 @@ export function buildPaperGraph(rawSource: Source): PaperGraph {
     }));
   }
 
-  // Build readable lines for the 2-column 3D top sheet texture from the key sentences
+  // Build dense readable lines for the 2-column 3D top sheet texture from the key sentences
   const pageLines: { text: string; sentenceIndex: number }[] = [];
   const maxCharsPerLine = model.lang === "ar" ? 30 : 34;
   for (const s of model.sentences) {
-    if (pageLines.length >= 30) break;
+    if (pageLines.length >= 44) break;
     const words = s.text.split(/\s+/);
     let line = "";
     for (const w of words) {
       if (line && line.length + 1 + w.length > maxCharsPerLine) {
         pageLines.push({ text: line, sentenceIndex: s.index });
         line = w;
-        if (pageLines.length >= 30) break;
+        if (pageLines.length >= 44) break;
       } else {
         line = line ? `${line} ${w}` : w;
       }
     }
-    if (line && pageLines.length < 30) {
+    if (line && pageLines.length < 44) {
       pageLines.push({ text: line, sentenceIndex: s.index });
     }
   }
@@ -506,18 +508,20 @@ export function buildPaperGraph(rawSource: Source): PaperGraph {
     );
 
     const isPrimary = idx < 3;
-    // Sculptural rhythm matching preview-1-paper-thought.jpg: focal pearl + spheres + 2 floating capsules
+    // Refined jewel-like porcelain pearl & sleek capsule scale matching preview-1-paper-thought.jpg
     const shape: "sphere" | "capsule" = idx === 3 || idx === 5 ? "capsule" : "sphere";
     const radius =
       idx === 0
-        ? 0.35
+        ? 0.34
         : idx === 1
-          ? 0.24
+          ? 0.21
           : idx === 2
-            ? 0.21
-            : idx === 7
-              ? 0.145
-              : 0.175 + phrase.score * 0.05;
+            ? 0.185
+            : idx === 3 || idx === 5
+              ? 0.16
+              : idx === 7
+                ? 0.12
+                : 0.14 + phrase.score * 0.04;
 
     return {
       id: phrase.id,

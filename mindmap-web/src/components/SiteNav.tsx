@@ -3,21 +3,22 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { gsap } from "gsap";
-import { useGSAP } from "@gsap/react";
 import PaperMark from "@/components/paper3d/PaperMark";
 import { paperFontVariables } from "@/components/paper3d/fonts";
-
-gsap.registerPlugin(useGSAP);
 
 const LINKS = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/features", label: "Features" },
 ] as const;
 
-export default function SiteNav({ animateIn = false }: { animateIn?: boolean }) {
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export default function SiteNav({ animateIn: _animateIn = false }: { animateIn?: boolean }) {
+  void _animateIn;
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
   const toggleBtnRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const drawerId = useId();
@@ -31,7 +32,7 @@ export default function SiteNav({ animateIn = false }: { animateIn?: boolean }) 
     });
   }, []);
 
-  // Escape & body scroll lock while mobile drawer is open
+  // Escape, Tab/Shift+Tab focus trap, & body scroll lock while mobile drawer is open (Rami #6)
   useEffect(() => {
     if (!drawerOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -42,6 +43,32 @@ export default function SiteNav({ animateIn = false }: { animateIn?: boolean }) 
       if (e.key === "Escape") {
         e.preventDefault();
         closeDrawer();
+        return;
+      }
+      if (e.key === "Tab") {
+        const panel = drawerPanelRef.current;
+        if (!panel) return;
+        const focusables = Array.from(
+          panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !panel.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!active || active === last || !panel.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
     const onResize = () => {
@@ -56,29 +83,6 @@ export default function SiteNav({ animateIn = false }: { animateIn?: boolean }) 
       document.body.style.overflow = prevOverflow;
     };
   }, [drawerOpen, closeDrawer]);
-
-  useGSAP(
-    () => {
-      if (!animateIn) return;
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.fromTo(
-          ".p3d-nav-anim",
-          { opacity: 0, y: -6 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.45,
-            stagger: 0.04,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-          }
-        );
-      });
-      return () => mm.revert();
-    },
-    { scope: navRef, dependencies: [animateIn] }
-  );
 
   return (
     <>
@@ -197,7 +201,10 @@ export default function SiteNav({ animateIn = false }: { animateIn?: boolean }) 
             onClick={closeDrawer}
             className="absolute inset-0 bg-[#141413]/35 backdrop-blur-[2px]"
           />
-          <div className="absolute inset-x-0 top-0 border-b border-[#D6CFC2] bg-[#F2EEE6] px-4 pt-3 pb-6 shadow-[0_18px_40px_-16px_rgba(20,20,19,0.22)]">
+          <div
+            ref={drawerPanelRef}
+            className="absolute inset-x-0 top-0 border-b border-[#D6CFC2] bg-[#F2EEE6] px-4 pt-3 pb-6 shadow-[0_18px_40px_-16px_rgba(20,20,19,0.22)]"
+          >
             <div className="flex h-12 items-center justify-between border-b border-[#E3DDD2] pb-2">
               <Link
                 href="/"
