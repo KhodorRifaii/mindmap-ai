@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { motion, useMotionValue, useSpring, useTransform, useAnimationFrame } from "framer-motion";
+import {
+  motion,
+  useMotionValue,
+  useSpring,
+  useTransform,
+  useAnimationFrame,
+  type MotionValue,
+} from "framer-motion";
 
 type OrbitNode = { radius: number; phase: number; size: number; variant: "violet" | "cyan" };
 
@@ -30,8 +37,28 @@ const PALETTE = {
   },
 } as const;
 
+const PAPER_PUBLIC_ROUTES = new Set([
+  "/",
+  "/how-it-works",
+  "/features",
+  "/login",
+  "/register",
+  "/forgot-password",
+]);
+
 export default function CustomCursor() {
   const pathname = usePathname();
+  if (
+    !pathname ||
+    PAPER_PUBLIC_ROUTES.has(pathname) ||
+    pathname.startsWith("/preview")
+  ) {
+    return null;
+  }
+  return <CustomCursorActive />;
+}
+
+function CustomCursorActive() {
   const [hidden, setHidden] = useState(true);
   const [active, setActive] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -92,8 +119,7 @@ export default function CustomCursor() {
     };
   }, [x, y]);
 
-  // The redesign preview keeps the native cursor.
-  if (!mounted || pathname?.startsWith("/preview")) return null;
+  if (!mounted) return null;
 
   return (
     <>
@@ -123,7 +149,15 @@ export default function CustomCursor() {
   );
 }
 
-function CenterAtom({ x, y, active, pressed, hidden }: any) {
+interface CenterAtomProps {
+  x: MotionValue<number>;
+  y: MotionValue<number>;
+  active: boolean;
+  pressed: boolean;
+  hidden: boolean;
+}
+
+function CenterAtom({ x, y, active, pressed, hidden }: CenterAtomProps) {
   return (
     <motion.div
       className="pointer-events-none fixed left-0 top-0 z-[9999] -translate-x-1/2 -translate-y-1/2 rounded-full"
@@ -145,7 +179,16 @@ function CenterAtom({ x, y, active, pressed, hidden }: any) {
   );
 }
 
-function OrbitDot({ centerX, centerY, angle, node, scale, palette }: any) {
+interface OrbitDotProps {
+  centerX: MotionValue<number>;
+  centerY: MotionValue<number>;
+  angle: MotionValue<number>;
+  node: OrbitNode;
+  scale: MotionValue<number>;
+  palette: (typeof PALETTE)[OrbitNode["variant"]];
+}
+
+function OrbitDot({ centerX, centerY, angle, node, scale, palette }: OrbitDotProps) {
   const px = useTransform([centerX, angle, scale], ([cx, a, s]: number[]) => cx + Math.cos(a + node.phase) * node.radius * s);
   const py = useTransform([centerY, angle, scale], ([cy, a, s]: number[]) => cy + Math.sin(a + node.phase) * node.radius * s);
 
@@ -164,7 +207,16 @@ function OrbitDot({ centerX, centerY, angle, node, scale, palette }: any) {
   );
 }
 
-function Bond({ centerX, centerY, angle, node, active, color }: any) {
+interface BondProps {
+  centerX: MotionValue<number>;
+  centerY: MotionValue<number>;
+  angle: MotionValue<number>;
+  node: OrbitNode;
+  active: boolean;
+  color: string;
+}
+
+function Bond({ centerX, centerY, angle, node, active, color }: BondProps) {
   const x2 = useTransform([centerX, angle], ([cx, a]: number[]) => cx + Math.cos(a + node.phase) * node.radius);
   const y2 = useTransform([centerY, angle], ([cy, a]: number[]) => cy + Math.sin(a + node.phase) * node.radius);
 

@@ -1,61 +1,96 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import {
+  SUPABASE_MISSING_ENV_MESSAGE,
+  createOptionalClient,
+} from "@/lib/supabase/client";
 import { useAuthStore } from "@/store/authStore";
 
 export function useAuth() {
   const router = useRouter();
-  const supabase = createClient();
+  const supabase = useMemo(() => createOptionalClient(), []);
   const { user, setUser, setLoading } = useAuthStore();
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user);
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+
+    supabase.auth
+      .getUser()
+      .then(({ data: { user: currentUser } }) => {
+        setUser(currentUser);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        setUser(session?.user ?? null);
-        setLoading(false);
-      }
-    );
-
     return () => subscription.unsubscribe();
-  }, []);
+  }, [supabase, setLoading, setUser]);
 
   const signInWithEmail = async (email: string, password: string) => {
+    if (!supabase) {
+      throw new Error(SUPABASE_MISSING_ENV_MESSAGE);
+    }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (error) throw error;
-    router.push("/dashboard");
-    router.refresh();
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      router.push("/dashboard");
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
   };
 
   const signInWithGoogle = async () => {
-    await supabase.auth.signInWithOAuth({
+    if (!supabase) {
+      throw new Error(SUPABASE_MISSING_ENV_MESSAGE);
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
     });
+    if (error) throw error;
   };
 
   const signUp = async (email: string, password: string, name: string) => {
+    if (!supabase) {
+      throw new Error(SUPABASE_MISSING_ENV_MESSAGE);
+    }
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: name } },
-    });
-    setLoading(false);
-    if (error) throw error;
-    router.push("/dashboard");
-    router.refresh();
+    try {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: name } },
+      });
+      if (error) throw error;
+      router.push("/dashboard");
+      router.refresh();
+    } finally {
+      setLoading(false);
+    }
   };
 
   const resetPassword = async (email: string) => {
+    if (!supabase) {
+      throw new Error(SUPABASE_MISSING_ENV_MESSAGE);
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/auth/callback?next=/update-password`,
     });
@@ -63,10 +98,19 @@ export function useAuth() {
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     router.push("/login");
     router.refresh();
   };
 
-  return { user, signInWithEmail, signInWithGoogle, signUp, signOut, resetPassword };
+  return {
+    user,
+    signInWithEmail,
+    signInWithGoogle,
+    signUp,
+    signOut,
+    resetPassword,
+  };
 }
