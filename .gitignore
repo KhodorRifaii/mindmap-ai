@@ -1,1 +1,6 @@
 .vercel
+
+# Local agent instructions & workspace metadata
+CLAUDE.md
+AGENTS.md
+.claude/

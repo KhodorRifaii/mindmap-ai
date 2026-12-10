@@ -14,14 +14,14 @@ export async function GET(
     const map = await prisma.map.findUnique({
       where: { id },
       include: {
-        owner: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        owner: { select: { id: true, name: true, avatarUrl: true } },
         nodes: { orderBy: { createdAt: "asc" } },
         edges: true,
         collaborators: {
           select: {
             role: true,
             userId: true,
-            user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+            user: { select: { id: true, name: true, avatarUrl: true } },
           },
         },
       },
